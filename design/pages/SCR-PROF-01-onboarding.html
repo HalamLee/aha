@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCR-PROF-01 프로필 등록 · 아하 시안</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+.mock-note { background: var(--gray-900); color: #fff; font-size: 12px; padding: 6px 16px; text-align: center; }
+
+.ic-co { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-sm); color: var(--color-text-sub); font-weight: 600; margin-bottom: 4px; }
+.ic-co .dot { color: var(--gray-300); }
+.ic-co time { font-weight: 400; color: var(--color-text-muted); }
+.ic-title a { color: var(--color-text); }
+.ic-memo { display: flex; gap: 6px; margin-top: 12px; font-size: var(--text-sm); color: var(--color-text-sub); background: var(--color-surface-sunken); padding: 8px 12px; border-radius: var(--radius-md); }
+.ic-memo .icon { color: var(--lime-600); margin-top: 2px; }
+.ic-actions { display: flex; gap: 6px; align-items: center; }
+.ic-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; font-size: var(--text-sm); font-weight: 600; }
+.icon-btn { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-sub); cursor: pointer; }
+.icon-btn[aria-pressed="true"] { background: var(--lime-100); border-color: var(--lime-600); color: var(--lime-800); }
+.icon-btn[aria-pressed="true"] .icon { fill: var(--lime-800); }
+.info-card.closed { background: var(--gray-50); }
+.info-card.closed .ic-logo, .info-card.closed .ic-title a, .info-card.closed .ic-co { color: var(--color-text-muted); }
+.dday.closed { background: var(--gray-200); color: var(--gray-800); }
+.dday.always { background: var(--gray-100); color: var(--gray-800); }
+.ic-loc { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-sm); color: var(--color-text-sub); margin-left: 4px; }
+.new-badge { display: inline-block; vertical-align: 2px; margin-right: 6px; font-size: 11px; font-weight: 800; letter-spacing: .03em; color: #fff; background: var(--lime-800); border-radius: 4px; padding: 1px 5px; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.p1 { font-size: 11px; font-weight: 700; color: var(--color-text-muted); border: 1px solid var(--color-border); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.list-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; font-size: var(--text-sm); color: var(--color-text-muted); }
+.list-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.info-card .ic-side { align-self: stretch; justify-content: space-between; }
+@media (max-width: 640px) { .info-card .ic-side { align-self: auto; } }
+.mock-note b { color: var(--lime-300); }
+.write-row { display: flex; gap: 8px; align-items: center; }
+.write-row .hint { font-size: var(--text-sm); color: var(--color-text-sub); display: inline-flex; gap: 4px; align-items: center; }
+.toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.check { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.check input { appearance: none; width: 24px; height: 24px; flex: none; border: 1.5px solid var(--gray-500); border-radius: 7px; background: #fff; display: grid; place-items: center; margin: 0; cursor: pointer; }
+.check input:checked { background: var(--lime-800); border-color: var(--lime-800); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); background-size: 16px; background-repeat: no-repeat; background-position: center; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.seg label { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--gray-300); border-radius: var(--radius-md); font-weight: 600; color: var(--color-text-sub); cursor: pointer; background: #fff; text-align: center; padding: 4px 8px; }
+.seg label.on { background: var(--lime-100); border-color: var(--lime-600); color: var(--lime-900); box-shadow: inset 0 0 0 1px var(--lime-600); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: #fff; }
+.switch .tg { width: 44px; height: 26px; border-radius: 999px; background: var(--gray-300); position: relative; flex: none; }
+.switch .tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); }
+.switch .tg.on { background: var(--lime-800); }
+.switch .tg.on::after { left: 21px; }
+.chip.picked .icon { width: 14px; height: 14px; }
+
+.form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; align-items: start; }
+.form-card { background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: 32px; }
+.fsec + .fsec { margin-top: 36px; padding-top: 32px; border-top: 1px solid var(--color-border); }
+.fsec h2 { font-size: var(--text-h3); }
+.fsec .fdesc { font-size: var(--text-sm); color: var(--color-text-sub); margin: 6px 0 20px; }
+.fsec .field + .field { margin-top: 24px; }
+.fsec.optional { background: var(--gray-50); margin-left: -16px; margin-right: -16px; padding: 24px 16px; border-radius: var(--radius-lg); border-top: 0; }
+.picker-meta { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--color-text-muted); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.preview { position: sticky; top: 88px; }
+.preview .cap { font-size: var(--text-sm); font-weight: 700; color: var(--color-text-sub); margin-bottom: 10px; display: flex; gap: 6px; align-items: center; }
+.preview .note { font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 10px; }
+.form-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 32px; }
+.form-actions .right { display: flex; gap: 8px; }
+.onb-head { margin-bottom: 24px; }
+.onb-head .pill { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-sm); font-weight: 700; color: var(--lime-900); background: var(--lime-100); padding: 4px 12px; border-radius: 999px; margin-bottom: 12px; }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1023px) { .form-layout { grid-template-columns: 1fr; } .preview { position: static; max-width: 360px; } }
+@media (max-width: 767px) {
+  .form-card { padding: 20px 16px; border-radius: var(--radius-lg); }
+  .fsec.optional { margin-left: -8px; margin-right: -8px; padding: 20px 8px; }
+  .two { grid-template-columns: 1fr; }
+  .form-actions { flex-direction: column-reverse; }
+  .form-actions .right { flex-direction: column-reverse; }
+  .form-actions .btn { width: 100%; }
+  .seg { grid-template-columns: 1fr 1fr 1fr; }
+}
+
+
+/* 2026-12-19 수강생 목록 피드백: 사진 아바타 · 칩 줄바꿈 · 위쪽 정렬 */
+.avatar.photo { background: linear-gradient(135deg,#dfe7e1,#b9c8be); position: relative; overflow: hidden; color: transparent; }
+.avatar.photo::after { content: ""; position: absolute; left: 50%; top: 24%; width: 38%; height: 38%; transform: translateX(-50%); border-radius: 50%; background: #fff9; box-shadow: 0 calc(var(--size) * .42) 0 calc(var(--size) * .08) #fff9; }
+.profile-grid { align-items: start; }
+.profile-card .kv dd { flex-wrap: wrap; }
+.profile-card .gender { font-size: var(--text-sm); color: var(--color-text-sub); }
+.photo-field { display: flex; gap: 16px; align-items: center; }
+.photo-drop { width: 96px; height: 96px; border-radius: 50%; flex: none; display: grid; place-items: center; text-align: center; font-size: 12px; font-weight: 600; color: var(--color-text-sub); border: 1.5px dashed var(--gray-400); background: var(--gray-50); }
+.photo-drop.has { border: 0; }
+.photo-drop.has.avatar { --size: 96px; width: 96px; height: 96px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a2.12 2.12 0 1 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-news" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8Z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+<symbol id="i-idcard" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2M15 12h2M7 16h10"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></symbol>
+</defs>
+</svg>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="SCR-BOARD-01-board.html">게시판</a><a href="SCR-MEM-01-members.html">수강생</a><a href="SCR-JOB-01-jobs.html">채용</a><a href="SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 로그아웃"><span class="avatar avatar-xs a5">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header>
+<main><div class="container page">
+  <div class="onb-head"><span class="pill"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-idcard"/></svg>1분이면 끝나요</span><h1>나를 소개하는 카드를 만들어요</h1><p class="help" style="margin-top:8px;font-size:var(--text-body)">필수 항목(<span style="color:var(--color-danger)">*</span>)만 채우면 글쓰기와 수강생 보기가 열려요.</p></div>
+  <div class="form-layout"><div><div class="form-card">
+  <section class="fsec"><h2>기본 정보</h2><p class="fdesc">카드 맨 위에 보이는 정보예요.</p>
+    <div class="field"><span class="label">프로필 사진<span class="req">*</span></span><div class="photo-field"><span class="photo-drop " aria-label="사진 미리보기">사진을<br>올려 주세요</span><div><button type="button" class="btn btn-secondary">사진 올리기</button><p class="help">이미지 파일만, 5MB 이하. 가운데를 정사각형으로 잘라 256px로 줄여 저장해요. 수강생 카드에 보여요.</p><p class="help" style="color:var(--color-danger)">사진을 올려 주세요(필수)</p></div></div></div>
+    <div class="field"><label class="label" for="nm">이름<span class="req">*</span></label><input class="input" id="nm" value="송유진"><p class="help">구글 계정 이름을 미리 넣었어요. 바꿔도 돼요.</p></div>
+    <div class="field"><label class="label" for="st">상태 메시지<span class="opt">선택</span></label><input class="input" id="st" value="" placeholder="예: 포트폴리오 같이 봐요"><p class="count">0 / 50</p></div>
+  </section>
+  <section class="fsec"><h2>성별<span class="req" style="color:var(--color-danger)">*</span></h2><p class="fdesc">필수 항목이에요. 수강생 카드에 항상 보여요.</p><div><div class="seg" style="grid-template-columns:1fr 1fr"><label class=""><input type="radio" class="sr-only" name="gender">여성</label><label class=""><input type="radio" class="sr-only" name="gender">남성</label></div></div></section>
+  <section class="fsec"><h2>참여 목적<span class="req" style="color:var(--color-danger)">*</span></h2><p class="fdesc">이 과정에서 기대하는 것을 하나 골라 주세요.</p>
+    <div class="seg"><label class=""><input type="radio" class="sr-only" name="g7590411480375258980">교육</label><label class=""><input type="radio" class="sr-only" name="g7590411480375258980">취업</label><label class="on"><input type="radio" class="sr-only" name="g7590411480375258980" checked>둘 다</label></div>
+  </section>
+  <section class="fsec"><h2>이전 경험</h2><p class="fdesc">어떤 일을 해 왔는지 알면 말 걸기가 쉬워져요.</p>
+    <div class="field"><div class="picker-meta"><span class="label">이전 직무<span class="req">*</span></span><span>1개 선택 · 개수 제한 없음</span></div><div class="chip-wrap"><button type="button" class="chip" aria-pressed="false">서비스 기획·PM</button><button type="button" class="chip" aria-pressed="false">PO</button><button type="button" class="chip" aria-pressed="false">사업 기획·전략</button><button type="button" class="chip" aria-pressed="false">사업개발·제휴</button><button type="button" class="chip picked" aria-pressed="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>마케팅·그로스</button><button type="button" class="chip" aria-pressed="false">데이터 분석</button><button type="button" class="chip" aria-pressed="false">UX·UI 디자인</button><button type="button" class="chip" aria-pressed="false">개발</button><button type="button" class="chip" aria-pressed="false">금융 영업·창구</button><button type="button" class="chip" aria-pressed="false">금융 심사·리스크</button><button type="button" class="chip" aria-pressed="false">회계·재무</button><button type="button" class="chip" aria-pressed="false">운영·CS</button><button type="button" class="chip" aria-pressed="false">교육·연구</button><button type="button" class="chip" aria-pressed="false">공공·행정</button><button type="button" class="chip" aria-pressed="false">기타</button><button type="button" class="chip" aria-pressed="false">경력 없음</button></div></div>
+    <div class="field"><div class="picker-meta"><span class="label">이전 도메인(전공)<span class="opt">선택</span></span><span>고른 만큼 모두 보여요</span></div><div class="chip-wrap"><button type="button" class="chip" aria-pressed="false">핀테크</button><button type="button" class="chip" aria-pressed="false">금융(은행·증권·보험·카드)</button><button type="button" class="chip" aria-pressed="false">커머스</button><button type="button" class="chip" aria-pressed="false">에듀테크</button><button type="button" class="chip" aria-pressed="false">헬스케어</button><button type="button" class="chip" aria-pressed="false">프롭테크</button><button type="button" class="chip" aria-pressed="false">모빌리티</button><button type="button" class="chip" aria-pressed="false">푸드테크</button><button type="button" class="chip" aria-pressed="false">콘텐츠·미디어</button><button type="button" class="chip" aria-pressed="false">AI·SaaS</button><button type="button" class="chip" aria-pressed="false">게임</button><button type="button" class="chip" aria-pressed="false">공공·행정</button><button type="button" class="chip" aria-pressed="false">제조</button><button type="button" class="chip" aria-pressed="false">기타</button><button type="button" class="chip" aria-pressed="false">경영·경제 전공</button><button type="button" class="chip" aria-pressed="false">공학 전공</button><button type="button" class="chip" aria-pressed="false">인문·사회 전공</button><button type="button" class="chip" aria-pressed="false">자연과학 전공</button><button type="button" class="chip" aria-pressed="false">예체능·디자인 전공</button></div></div>
+  </section>
+  <section class="fsec"><h2>희망 분야</h2><p class="fdesc">카드에 고른 것이 전부 보여요. 개수 제한은 없어요.</p>
+    <div class="field"><div class="picker-meta"><span class="label">희망 직무<span class="req">*</span></span><span>1개 선택 · 개수 제한 없음</span></div><div class="chip-wrap"><button type="button" class="chip picked" aria-pressed="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>서비스 기획·PM</button><button type="button" class="chip" aria-pressed="false">PO</button><button type="button" class="chip" aria-pressed="false">사업 기획·전략</button><button type="button" class="chip" aria-pressed="false">사업개발·제휴</button><button type="button" class="chip" aria-pressed="false">마케팅·그로스</button><button type="button" class="chip" aria-pressed="false">데이터 분석</button><button type="button" class="chip" aria-pressed="false">UX·UI 디자인</button><button type="button" class="chip" aria-pressed="false">개발</button><button type="button" class="chip" aria-pressed="false">금융 영업·창구</button><button type="button" class="chip" aria-pressed="false">금융 심사·리스크</button><button type="button" class="chip" aria-pressed="false">회계·재무</button><button type="button" class="chip" aria-pressed="false">운영·CS</button><button type="button" class="chip" aria-pressed="false">교육·연구</button><button type="button" class="chip" aria-pressed="false">공공·행정</button><button type="button" class="chip" aria-pressed="false">기타</button></div></div>
+    <div class="field"><div class="picker-meta"><span class="label">희망 도메인<span class="opt">선택</span></span><span>고른 만큼 모두 보여요</span></div><div class="chip-wrap"><button type="button" class="chip" aria-pressed="false">핀테크</button><button type="button" class="chip" aria-pressed="false">금융(은행·증권·보험·카드)</button><button type="button" class="chip" aria-pressed="false">커머스</button><button type="button" class="chip" aria-pressed="false">에듀테크</button><button type="button" class="chip" aria-pressed="false">헬스케어</button><button type="button" class="chip" aria-pressed="false">프롭테크</button><button type="button" class="chip" aria-pressed="false">모빌리티</button><button type="button" class="chip" aria-pressed="false">푸드테크</button><button type="button" class="chip" aria-pressed="false">콘텐츠·미디어</button><button type="button" class="chip" aria-pressed="false">AI·SaaS</button><button type="button" class="chip" aria-pressed="false">게임</button><button type="button" class="chip" aria-pressed="false">공공·행정</button><button type="button" class="chip" aria-pressed="false">제조</button><button type="button" class="chip" aria-pressed="false">기타</button></div></div>
+  </section>
+  <section class="fsec optional"><h2>선택 항목</h2><p class="fdesc">선택 항목이에요. 입력하면 프로필을 등록한 수강생에게 보여요. 입력하지 않아도 모든 기능을 쓸 수 있어요.</p>
+    <div class="field"><span class="label">거주 지역<span class="opt">선택 · 수강생 카드에 보여요</span></span>
+      <div class="two"><select class="select" aria-label="시/도"><option>시/도 선택</option></select><select class="select" aria-label="구·시·군" disabled><option>구·시·군 선택</option></select></div></div>
+    
+  </section>
+</div>
+    <div class="form-actions"><a class="btn btn-ghost" href="SCR-HOME-01-home-noprofile.html">나중에 하기</a><div class="right"><a class="btn btn-primary btn-lg" href="SCR-HOME-01-home.html">등록하기</a></div></div></div>
+  <aside class="preview"><p class="cap"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-eye"/></svg>다른 수강생에게 이렇게 보여요</p><a class="profile-card" href="#">
+  <div class="who"><span class="avatar avatar-lg photo"></span><div><div class="name">송유진</div><div class="gender">여성</div></div></div>
+  <p class="status" style="color:var(--color-text-muted)">아직 상태 메시지가 없어요</p>
+  <dl class="kv"><dt>희망</dt><dd><span class="tag tag-job">서비스 기획·PM</span></dd></dl>
+  <span class="goal">교육 + 취업 둘 다</span>
+</a><p class="note">수강생 카드에는 사진과 성별이 항상 보이고, 거주 지역은 입력한 경우에만 보여요.</p></aside></div>
+</div></main><footer class="site-footer">
+  <div class="container">
+    <span>아하 · 영등포 새싹 핀테크 기획자 과정 수강생 커뮤니티</span>
+    <nav style="display:flex;gap:16px;flex-wrap:wrap"><a href="SCR-ETC-01-privacy.html" style="color:inherit;font-weight:600">개인정보 처리방침</a><a href="SCR-ETC-02-terms.html" style="color:inherit">이용약관</a><a href="#" style="color:inherit">운영진 문의</a></nav>
+  </div>
+</footer>
+</body>
+</html>

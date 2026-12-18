@@ -1,0 +1,96 @@
+import type { Comment, Db, Job, News, Post, User } from '../mock'
+import { deadlineOf } from '../lib/time'
+
+// 화면이 데이터를 읽는 방법을 한곳에 모았어요.
+
+export type DemoState = 'guest' | 'noprofile' | 'member' | 'admin'
+
+export function stateOf(user: User | undefined): DemoState {
+  if (!user) return 'guest'
+  if (!user.profile) return 'noprofile'
+  return user.isAdmin ? 'admin' : 'member'
+}
+
+export const userById = (db: Db, id: string) => db.users.find((u) => u.id === id)
+export const displayName = (u?: User) => u?.profile?.name ?? u?.googleName ?? '탈퇴한 수강생'
+/** 아바타 글자: 성을 뺀 이름의 첫 글자("송유진" → "유") */
+export const initialOf = (name: string) => (name.length >= 3 ? name[1] : name[0] ?? '?')
+
+/** 최신순, 삭제 제외 */
+export const visiblePosts = (db: Db): Post[] =>
+  db.posts.filter((p) => !p.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+/** 목록 번호: 오래된 글이 1번 */
+export function postNumbers(db: Db): Record<string, number> {
+  const asc = [...visiblePosts(db)].reverse()
+  return Object.fromEntries(asc.map((p, i) => [p.id, i + 1]))
+}
+
+export const heartsOf = (db: Db, key: string) => db.hearts[key] ?? []
+
+/** BOARD-07: 보이는 댓글 + 대댓글 수(삭제 제외) */
+export const commentCount = (db: Db, postId: string) => db.comments.filter((c) => c.postId === postId && !c.deletedAt).length
+
+export interface Thread { comment: Comment; replies: Comment[] }
+
+/** BOARD-08: 대댓글이 남은 삭제 댓글만 자리를 남겨요 */
+export function threadsOf(db: Db, postId: string): Thread[] {
+  const all = db.comments.filter((c) => c.postId === postId).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  return all
+    .filter((c) => !c.parentId)
+    .map((c) => ({ comment: c, replies: all.filter((r) => r.parentId === c.id && !r.deletedAt) }))
+    .filter((t) => !t.comment.deletedAt || t.replies.length > 0)
+}
+
+export const isScrapped = (db: Db, userId: string | undefined, type: 'post' | 'job' | 'news', id: string) =>
+  !!userId && db.scraps.some((s) => s.userId === userId && s.type === type && s.targetId === id)
+
+/** 등록한 수강생 목록(관리자 계정 제외): 프로필 등록 최신순, 나는 맨 앞, 정지된 사람 제외 */
+export function memberList(db: Db, meId?: string): User[] {
+  const list = db.users.filter((u) => u.profile && !u.isAdmin && u.status === 'active')
+    .sort((a, b) => b.profile!.registeredAt.localeCompare(a.profile!.registeredAt))
+  const me = list.find((u) => u.id === meId)
+  return me ? [me, ...list.filter((u) => u !== me)] : list
+}
+
+const dayMs = 86_400_000
+const isLive = (j: Job) => !j.hidden && !j.deletedAt
+
+/** JOB-01 정렬: 마감 안 된 것(핀테크 먼저 → 최근 등록) → 마감(최신 마감일 순). 마감 30일 지난 건 빼요 */
+export function jobList(db: Db) {
+  const live = db.jobs.filter(isLive).map((j) => ({ job: j, dl: deadlineOf(j.deadline, j.recruitClosed) }))
+  const open = live.filter((x) => !x.dl.closed)
+    // 마감 임박순(상시 채용은 맨 뒤), 같은 날이면 최근 올라온 공고 먼저
+    .sort((a, b) => a.dl.days - b.dl.days || b.job.postedAt.localeCompare(a.job.postedAt))
+  const closed = live.filter((x) => x.dl.closed && (!x.job.deadline || Date.now() - new Date(x.job.deadline).getTime() < 30 * dayMs))
+    .sort((a, b) => (b.job.deadline ?? '').localeCompare(a.job.deadline ?? ''))
+  return { open, closed }
+}
+
+/** HOME-01: 마감 안 된 것 중 D-7 안 먼저 5개 (홈 카드 높이를 게시판 카드와 맞춰요) */
+export function homeJobs(db: Db) {
+  const { open } = jobList(db)
+  const soon = open.filter((x) => x.dl.days <= 7).sort((a, b) => a.dl.days - b.dl.days)
+  return [...soon, ...open.filter((x) => x.dl.days > 7)].slice(0, 5)
+}
+
+const liveNews = (db: Db) => db.news.filter((n) => !n.hidden && !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+
+/** SRC-03: 전체 탭에는 개발 소식을 최대 3개만 섞어요 */
+export function newsList(db: Db, category: string | null): News[] {
+  const all = liveNews(db)
+  if (category === 'fintech' || category === 'pm' || category === 'dev') return all.filter((n) => n.category === category)
+  let dev = 0
+  return all.filter((n) => n.category !== 'dev' || ++dev <= 3)
+}
+
+/** HOME-01: 핀테크 2 · PM 1 · 개발 1, 모자라면 다른 분류 최신 글로 채워 5개까지 */
+export function homeNews(db: Db): News[] {
+  const all = liveNews(db)
+  const want: [News['category'], number][] = [['fintech', 2], ['pm', 1], ['dev', 1]]
+  const picked = want.flatMap(([c, n]) => all.filter((x) => x.category === c).slice(0, n))
+  const rest = all.filter((x) => !picked.includes(x))
+  return [...picked, ...rest].slice(0, 5)
+}
+
+export const failedSources = (db: Db) => db.sources.filter((s) => s.status === 'fail')

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#a8e04a">
+<title>아하 기획 문서</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="../design/tokens.css">
+<link rel="stylesheet" href="viewer.css">
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+</head>
+<body>
+<header class="bar" id="bar">
+  <a class="bar-home" href="#" id="home" aria-label="목차로 가기">← 목차</a>
+  <span class="bar-title" id="bar-title">아하 기획 문서</span>
+</header>
+<main id="app" class="wrap"></main>
+<button class="totop" id="totop" aria-label="맨 위로" hidden>↑</button>
+<script>
+(function () {
+  var DOCS = [
+    { id: 'prd', title: 'PRD', desc: '무엇을 왜 만드는지, 누구를 위한 건지 정리한 제품 요구사항', path: '../docs/PRD.md' },
+    { id: 'spec', title: 'SPEC', desc: '기능마다 어떻게 동작해야 하는지 적은 상세 명세', path: '../docs/SPEC.md' },
+    { id: 'ia', title: 'IA', desc: '화면 구조와 메뉴 흐름, 화면 간 이동 지도', path: '../docs/IA.md' },
+    { id: 'analytics', title: 'ANALYTICS', desc: '무엇을 어떻게 측정할지, 이벤트와 지표 설계', path: '../docs/ANALYTICS.md' },
+    { id: 'sources', title: '소식·채용 수집 방식', desc: '뉴스레터와 채용 공고를 어디서 어떻게 모으는지 정리', path: '../docs/CONTENT-SOURCES.md' },
+    { id: 'design', title: 'DESIGN', desc: '색·글꼴·간격 같은 디자인 규칙', path: '../DESIGN.md' },
+    { id: 'meeting', title: '회의 요약', desc: '기획 회의에서 나온 이야기를 정리한 원자료', path: '../docs/source/meeting-summary.md' },
+    { id: 'whiteboard', title: '화이트보드', desc: '화이트보드 사진과 받아쓴 내용', path: '../docs/source/whiteboard-transcription.md',
+      image: '../docs/source/whiteboard.jpg' }
+  ];
+  var app = document.getElementById('app');
+  var barTitle = document.getElementById('bar-title');
+  var homeBtn = document.getElementById('home');
+  var totop = document.getElementById('totop');
+  var token = 0;
+
+  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base',
+    themeVariables: { primaryColor: '#e9f6cf', primaryBorderColor: '#3f6f10', primaryTextColor: '#1a1f16',
+      lineColor: '#5b6455', edgeLabelBackground: '#ffffff', tertiaryColor: '#ffffff', fontFamily: 'Pretendard Variable, Pretendard, sans-serif', fontSize: '15px' },
+    flowchart: { useMaxWidth: false, htmlLabels: true } });
+
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+  function fmtTime(h) {
+    if (!h) return '';
+    var d = new Date(h); if (isNaN(d)) return '';
+    return d.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+  }
+  function load(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) return { missing: true };
+      return r.text().then(function (t) { return { text: t, modified: r.headers.get('Last-Modified') }; });
+    }).catch(function () { return { missing: true }; });
+  }
+  function head(url) {
+    return fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      return r.ok ? { ok: true, modified: r.headers.get('Last-Modified') } : { ok: false };
+    }).catch(function () { return { ok: false }; });
+  }
+
+  /* ---------- 목차 화면 ---------- */
+  function showList() {
+    var my = ++token;
+    document.title = '아하 기획 문서';
+    barTitle.textContent = '아하 기획 문서';
+    homeBtn.hidden = true;
+    app.innerHTML =
+      '<h1 class="list-h">아하 기획 문서</h1>' +
+      '<p class="lead">문서를 열 때마다 최신 내용을 불러와요.</p>' +
+      '<a class="design-btn" id="design-btn" href="../design/index.html"><span class="db-t">디자인 시안 보기</span><span class="db-s" id="design-sub">시안 화면을 열어요</span></a>' +
+      '<ul class="cards" id="cards"></ul>';
+    var ul = document.getElementById('cards');
+    DOCS.forEach(function (d) {
+      var li = document.createElement('li');
+      li.innerHTML = '<a class="card" href="#' + d.id + '"><span class="card-t">' + esc(d.title) +
+        '</span><span class="card-d">' + esc(d.desc) + '</span><span class="card-m" data-m="' + d.id + '">확인하는 중…</span></a>';
+      ul.appendChild(li);
+      head(d.path).then(function (r) {
+        if (my !== token) return;
+        var m = ul.querySelector('[data-m="' + d.id + '"]');
+        if (!m) return;
+        if (r.ok) m.textContent = r.modified ? '마지막 수정 ' + fmtTime(r.modified) : '읽을 수 있어요';
+        else { m.textContent = '아직 작성 중이에요'; m.classList.add('pending'); }
+      });
+    });
+    head('../design/index.html').then(function (r) {
+      if (my !== token) return;
+      if (!r.ok) {
+        var b = document.getElementById('design-btn');
+        b.classList.add('disabled'); b.removeAttribute('href'); b.setAttribute('aria-disabled', 'true');
+        document.getElementById('design-sub').textContent = '디자인 시안을 만드는 중이에요';
+      }
+    });
+  }
+
+  /* ---------- 문서 화면 ---------- */
+  function slug(t) { return t.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-'); }
+  function resolve(base, rel) { try { return new URL(rel, base).href; } catch (e) { return rel; } }
+
+  function showDoc(d) {
+    var my = ++token;
+    document.title = d.title + ' · 아하 기획 문서';
+    barTitle.textContent = d.title;
+    homeBtn.hidden = false;
+    app.innerHTML = '<p class="state">불러오는 중…</p>';
+    window.scrollTo(0, 0);
+    load(d.path).then(function (res) {
+      if (my !== token) return;
+      if (res.missing) {
+        app.innerHTML = '<div class="empty"><p class="empty-t">아직 작성 중이에요</p><p>' + esc(d.title) +
+          ' 문서가 곧 올라와요. 잠시 뒤 새로고침해 보세요.</p><a class="btn" href="#">목차로 가기</a></div>';
+        return;
+      }
+      var docUrl = new URL(d.path, location.href).href;
+      var html = DOMPurify.sanitize(marked.parse(res.text, { gfm: true, breaks: false }));
+      var box = document.createElement('article');
+      box.className = 'md';
+      box.innerHTML = html;
+      app.innerHTML = '';
+      var meta = document.createElement('p');
+      meta.className = 'doc-meta';
+      meta.textContent = res.modified ? '마지막 수정 ' + fmtTime(res.modified) : '';
+      app.appendChild(meta);
+      if (d.image) {
+        var fig = document.createElement('figure');
+        fig.className = 'photo';
+        fig.innerHTML = '<a href="' + d.image + '" target="_blank" rel="noopener"><img alt="화이트보드 사진" src="' + d.image + '"></a><figcaption>사진을 누르면 크게 볼 수 있어요</figcaption>';
+        app.appendChild(fig);
+      }
+      app.appendChild(box);
+      fixContent(box, docUrl);
+      buildToc(box);
+      renderMermaid(box);
+    });
+  }
+
+  function fixContent(box, docUrl) {
+    box.querySelectorAll('img').forEach(function (im) {
+      var s = im.getAttribute('src') || '';
+      if (!/^(https?:|data:)/.test(s)) im.src = resolve(docUrl, s);
+    });
+    box.querySelectorAll('a[href]').forEach(function (a) {
+      var h = a.getAttribute('href');
+      if (h.charAt(0) === '#') return;
+      if (/^(https?:|mailto:)/.test(h)) { a.target = '_blank'; a.rel = 'noopener'; return; }
+      var abs = resolve(docUrl, h);
+      var hit = DOCS.filter(function (x) { return new URL(x.path, location.href).href === abs.split('#')[0]; })[0];
+      a.setAttribute('href', hit ? '#' + hit.id : abs);
+    });
+    box.querySelectorAll('table').forEach(function (t) {
+      var w = document.createElement('div'); w.className = 'scrollbox'; w.tabIndex = 0;
+      t.parentNode.insertBefore(w, t); w.appendChild(t);
+      // 좁은 화면에서는 표의 줄마다 카드로 바꿔 보여 줘요. 칸 이름을 각 칸에 붙여 둬요.
+      var heads = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      if (heads.length) {
+        w.classList.add('cards');
+        t.querySelectorAll('tbody tr').forEach(function (tr) {
+          Array.prototype.forEach.call(tr.children, function (td, i) { if (heads[i]) td.setAttribute('data-label', heads[i]); });
+        });
+      }
+    });
+    box.querySelectorAll('pre').forEach(function (p) { p.tabIndex = 0; });
+    var used = {};
+    box.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function (h) {
+      var s = slug(h.textContent) || 'section', n = s, i = 1;
+      while (used[n]) n = s + '-' + (++i);
+      used[n] = 1; h.id = n;
+    });
+  }
+
+  function buildToc(box) {
+    var hs = box.querySelectorAll('h2');
+    if (hs.length < 3) return;
+    var det = document.createElement('details');
+    det.className = 'toc';
+    var items = '';
+    hs.forEach(function (h) { items += '<li><a href="#" data-go="' + h.id + '">' + esc(h.textContent) + '</a></li>'; });
+    det.innerHTML = '<summary>목차 (' + hs.length + '개 섹션)</summary><ol>' + items + '</ol>';
+    det.addEventListener('click', function (e) {
+      var a = e.target.closest('a[data-go]');
+      if (!a) return;
+      e.preventDefault();
+      det.open = false;
+      goTo(a.getAttribute('data-go'));
+    });
+    box.parentNode.insertBefore(det, box);
+  }
+
+  function goTo(id) {
+    var el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderMermaid(box) {
+    var blocks = box.querySelectorAll('pre > code.language-mermaid');
+    var nodes = [];
+    blocks.forEach(function (c) {
+      var pre = c.parentNode;
+      var wrap = document.createElement('div'); wrap.className = 'scrollbox diagram';
+      var m = document.createElement('div'); m.className = 'mermaid'; m.textContent = c.textContent;
+      wrap.appendChild(m); pre.parentNode.replaceChild(wrap, pre); nodes.push(m);
+    });
+    if (!nodes.length) return;
+    mermaid.run({ nodes: nodes }).catch(function (err) {
+      nodes.forEach(function (n) {
+        if (!n.querySelector('svg')) {
+          var src = n.textContent;
+          n.parentNode.innerHTML = '<p class="state">그림을 그리지 못해 원문을 보여드려요.</p><pre><code></code></pre>';
+        }
+      });
+      console.warn(err);
+    });
+  }
+
+  /* ---------- 라우팅 ---------- */
+  function route() {
+    var id = decodeURIComponent(location.hash.replace(/^#/, ''));
+    var d = DOCS.filter(function (x) { return x.id === id; })[0];
+    if (d) showDoc(d); else { showList(); window.scrollTo(0, 0); }
+  }
+  window.addEventListener('hashchange', route);
+  app.addEventListener('click', function (e) {
+    var a = e.target.closest('.md a[href^="#"]');
+    if (!a) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (DOCS.some(function (x) { return x.id === id; })) return;
+    e.preventDefault(); goTo(id);
+  });
+  window.addEventListener('scroll', function () { totop.hidden = window.scrollY < 400; }, { passive: true });
+  totop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  route();
+})();
+</script>
+</body>
+</html>

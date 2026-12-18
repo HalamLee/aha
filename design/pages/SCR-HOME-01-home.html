@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCR-HOME-01 홈 (프로필 등록 완료) · 아하 시안</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+.mock-note { background: var(--gray-900); color: #fff; font-size: 12px; padding: 6px 16px; text-align: center; }
+
+.ic-co { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-sm); color: var(--color-text-sub); font-weight: 600; margin-bottom: 4px; }
+.ic-co .dot { color: var(--gray-300); }
+.ic-co time { font-weight: 400; color: var(--color-text-muted); }
+.ic-title a { color: var(--color-text); }
+.ic-memo { display: flex; gap: 6px; margin-top: 12px; font-size: var(--text-sm); color: var(--color-text-sub); background: var(--color-surface-sunken); padding: 8px 12px; border-radius: var(--radius-md); }
+.ic-memo .icon { color: var(--lime-600); margin-top: 2px; }
+.ic-actions { display: flex; gap: 6px; align-items: center; }
+.ic-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; font-size: var(--text-sm); font-weight: 600; }
+.icon-btn { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-sub); cursor: pointer; }
+.icon-btn[aria-pressed="true"] { background: var(--lime-100); border-color: var(--lime-600); color: var(--lime-800); }
+.icon-btn[aria-pressed="true"] .icon { fill: var(--lime-800); }
+.info-card.closed { background: var(--gray-50); }
+.info-card.closed .ic-logo, .info-card.closed .ic-title a, .info-card.closed .ic-co { color: var(--color-text-muted); }
+.dday.closed { background: var(--gray-200); color: var(--gray-800); }
+.dday.always { background: var(--gray-100); color: var(--gray-800); }
+.ic-loc { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-sm); color: var(--color-text-sub); margin-left: 4px; }
+.new-badge { display: inline-block; vertical-align: 2px; margin-right: 6px; font-size: 11px; font-weight: 800; letter-spacing: .03em; color: #fff; background: var(--lime-800); border-radius: 4px; padding: 1px 5px; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.p1 { font-size: 11px; font-weight: 700; color: var(--color-text-muted); border: 1px solid var(--color-border); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.list-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; font-size: var(--text-sm); color: var(--color-text-muted); }
+.list-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.info-card .ic-side { align-self: stretch; justify-content: space-between; }
+@media (max-width: 640px) { .info-card .ic-side { align-self: auto; } }
+.mock-note b { color: var(--lime-300); }
+.write-row { display: flex; gap: 8px; align-items: center; }
+.write-row .hint { font-size: var(--text-sm); color: var(--color-text-sub); display: inline-flex; gap: 4px; align-items: center; }
+.toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.check { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.check input { appearance: none; width: 24px; height: 24px; flex: none; border: 1.5px solid var(--gray-500); border-radius: 7px; background: #fff; display: grid; place-items: center; margin: 0; cursor: pointer; }
+.check input:checked { background: var(--lime-800); border-color: var(--lime-800); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); background-size: 16px; background-repeat: no-repeat; background-position: center; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.seg label { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--gray-300); border-radius: var(--radius-md); font-weight: 600; color: var(--color-text-sub); cursor: pointer; background: #fff; text-align: center; padding: 4px 8px; }
+.seg label.on { background: var(--lime-100); border-color: var(--lime-600); color: var(--lime-900); box-shadow: inset 0 0 0 1px var(--lime-600); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: #fff; }
+.switch .tg { width: 44px; height: 26px; border-radius: 999px; background: var(--gray-300); position: relative; flex: none; }
+.switch .tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); }
+.switch .tg.on { background: var(--lime-800); }
+.switch .tg.on::after { left: 21px; }
+.chip.picked .icon { width: 14px; height: 14px; }
+
+.hero { background: var(--lime-100); border-bottom: 1px solid var(--lime-200); }
+.hero-in { display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; align-items: center; padding-top: 56px; padding-bottom: 56px; }
+.eyebrow { font-size: var(--text-sm); font-weight: 700; color: var(--lime-800); margin-bottom: 12px; }
+.display { font-size: var(--text-display); line-height: 1.25; letter-spacing: -0.03em; color: var(--lime-900); }
+.hero-sub { margin: 16px 0 28px; font-size: var(--text-body-lg); color: var(--lime-800); max-width: 440px; }
+.hero-facts { display: grid; gap: 12px; }
+.hero-facts li { display: flex; gap: 14px; align-items: center; background: #fff; border-radius: var(--radius-lg); padding: 16px 18px; border: 1px solid var(--lime-200); }
+.hf-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--lime-400); color: var(--lime-900); display: grid; place-items: center; flex: none; }
+.hero-facts b { display: block; }
+.hero-facts span { font-size: var(--text-sm); color: var(--color-text-sub); }
+.greet { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
+.greet h1 { font-size: 1.5rem; }
+.home-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.home-card { padding: 20px 20px 8px; }
+.home-card h2 { font-size: var(--text-h3); display: flex; align-items: center; gap: 8px; }
+.home-card h2 .icon { color: var(--lime-700); }
+.hl li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--color-border); min-height: 52px; }
+.hl li:first-child { border-top: 0; }
+.hl li > a:not(.btn) { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--color-text); font-weight: 500; flex: 1; }
+.hl li > a:not(.btn):hover { text-decoration: none; color: var(--lime-800); }
+.hl-lock .btn { flex: none; }
+.hl .hl-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl .hl-co { font-size: var(--text-xs); color: var(--color-text-muted); font-weight: 600; flex: none; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl .hl-m { font-size: var(--text-xs); color: var(--color-text-muted); flex: none; }
+.hl .tag, .hl .dday { flex: none; }
+.hl li.hl-lock { flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 16px; margin: 4px 0 12px; border: 1px dashed var(--gray-300); border-radius: var(--radius-md); background: var(--gray-50); }
+.hl-lock .lock-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--lime-100); color: var(--lime-800); display: grid; place-items: center; flex: none; }
+.hl-lock div { flex: 1; min-width: 160px; }
+.hl-lock b { display: block; font-size: var(--text-body); }
+.hl-lock div span { font-size: var(--text-sm); color: var(--color-text-sub); }
+.home-table { margin-top: 48px; }
+@media (max-width: 1023px) {
+  .home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-cards > :last-child { grid-column: 1 / -1; }
+  .hero-in { grid-template-columns: 1fr; gap: 28px; }
+}
+@media (max-width: 767px) {
+  .home-cards { grid-template-columns: minmax(0, 1fr); }
+  .hero-in { padding-top: 32px; padding-bottom: 32px; }
+  .display { font-size: 1.75rem; }
+  .hero .google-button { width: 100%; }
+  .greet h1 { font-size: 1.25rem; }
+  .hl .hl-m { display: none; }
+  .home-table { margin-top: 36px; }
+}
+
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a2.12 2.12 0 1 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-news" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8Z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+<symbol id="i-idcard" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2M15 12h2M7 16h10"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></symbol>
+</defs>
+</svg>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="SCR-BOARD-01-board.html">게시판</a><a href="SCR-MEM-01-members.html">수강생</a><a href="SCR-JOB-01-jobs.html">채용</a><a href="SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 로그아웃"><span class="avatar avatar-xs ">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header>
+<main><div class="container page">
+  <div class="greet"><h1>유진님, 오늘은 누구랑 이야기해 볼까요?</h1><a class="btn btn-primary hide-mobile" href="SCR-BOARD-03-write.html"><svg class="icon " aria-hidden="true"><use href="#i-pen"/></svg>글쓰기</a></div>
+  <div class="home-cards">
+    <section class="card home-card"><div class="section-head"><h2><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>게시판 최신 글</h2><a href="SCR-BOARD-01-board.html">더 보기<svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></div><ul class="hl"><li><a href="SCR-BOARD-02-post.html"><span class="tag tag-info">정보</span><span class="hl-t">PM 포트폴리오에 문제 정의를 어떻게 쓰셨나요?</span></a><span class="hl-m">박도윤 · 12.18</span></li><li><a href="SCR-BOARD-02-post.html"><span class="tag tag-meet">모임</span><span class="hl-t">금요일 수업 끝나고 문래동에서 저녁 드실 분</span></a><span class="hl-m">강소율 · 12.18</span></li><li><a href="SCR-BOARD-02-post.html"><span class="tag tag-free">자유</span><span class="hl-t">오늘 결제 플로우 실습, 다들 몇 단계 나왔어요?</span></a><span class="hl-m">윤서아 · 12.17</span></li><li><a href="SCR-BOARD-02-post.html"><span class="tag tag-info">정보</span><span class="hl-t">송금 앱 세 곳의 이체 확인 화면을 비교해 정리했어요</span></a><span class="hl-m">한예린 · 12.17</span></li><li><a href="SCR-BOARD-02-post.html"><span class="tag tag-free">자유</span><span class="hl-t">포트폴리오 피드백 서로 봐주실 분 구해요 (2명)</span></a><span class="hl-m">최지안 · 12.16</span></li></ul></section>
+    <section class="card home-card"><div class="section-head"><h2><svg class="icon " aria-hidden="true"><use href="#i-briefcase"/></svg>채용 공고</h2><a href="SCR-JOB-01-jobs.html">더 보기<svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></div><ul class="hl"><li><a href="#" target="_blank" rel="noopener"><span class="hl-co">온새미로페이</span><span class="hl-t">간편결제 서비스 기획자</span></a><span class="dday soon">오늘 마감</span></li><li><a href="#" target="_blank" rel="noopener"><span class="hl-co">바름자산</span><span class="hl-t">자산관리 앱 PM·PO</span></a><span class="dday soon">D-3</span></li><li><a href="#" target="_blank" rel="noopener"><span class="hl-co">한올카드</span><span class="hl-t">카드 혜택 서비스 기획 (계약직)</span></a><span class="dday">D-12</span></li><li><a href="#" target="_blank" rel="noopener"><span class="hl-co">루프머니</span><span class="hl-t">데이터 기반 그로스 기획 인턴</span></a><span class="dday always">상시</span></li></ul></section>
+    <section class="card home-card"><div class="section-head"><h2><svg class="icon " aria-hidden="true"><use href="#i-news"/></svg>소식</h2><a href="SCR-NEWS-01-news.html">더 보기<svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></div><ul class="hl"><li><a href="#" target="_blank" rel="noopener"><span class="tag tag-job">핀테크</span><span class="hl-co">핀테크 한입</span><span class="hl-t">마이데이터 2.0, 기획자가 알아 둘 세 가지 변화</span></a></li><li><a href="#" target="_blank" rel="noopener"><span class="tag tag-job">핀테크</span><span class="hl-co">페이먼츠 브리프</span><span class="hl-t">오프라인 간편결제, 다음 격전지는 어디일까</span></a></li><li><a href="#" target="_blank" rel="noopener"><span class="tag tag-free">PM</span><span class="hl-co">PM 노트 주간</span><span class="hl-t">PRD를 한 장으로 줄이는 법: 문제·목표·범위만 남기고 나머지는 링크로</span></a></li><li><a href="#" target="_blank" rel="noopener"><span class="tag tag-info">개발</span><span class="hl-co">GeekNews</span><span class="hl-t">기획자도 알아 두면 좋은 API 버전 관리 방식 정리</span></a></li></ul></section>
+  </div>
+  <section class="home-table"><div class="section-head"><h2>게시판 최신 글</h2><a href="SCR-BOARD-01-board.html">게시판으로<svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></div>
+  <div class="post-list compact"><div class="post-list-head"><span class="num">No.</span><span>분류</span><span>제목</span><span>작성자</span><span>날짜</span></div><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">128</span><span class="cat"><span class="tag tag-info">정보</span></span><span class="title"><span>PM 포트폴리오에 문제 정의를 어떻게 쓰셨나요?</span><span class="comments" aria-label="댓글 8개">[8]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a2">도</span><span>박도윤</span></span><span class="m-stats"><span>12.18</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>8</span></span></span><span class="date">12.18</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">127</span><span class="cat"><span class="tag tag-meet">모임</span></span><span class="title"><span>금요일 수업 끝나고 문래동에서 저녁 드실 분</span><span class="comments" aria-label="댓글 5개">[5]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a3">율</span><span>강소율</span></span><span class="m-stats"><span>12.18</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>5</span></span></span><span class="date">12.18</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">126</span><span class="cat"><span class="tag tag-free">자유</span></span><span class="title"><span>오늘 결제 플로우 실습, 다들 몇 단계 나왔어요?</span><span class="comments" aria-label="댓글 12개">[12]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs ">서</span><span>윤서아</span></span><span class="m-stats"><span>12.17</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>12</span></span></span><span class="date">12.17</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">125</span><span class="cat"><span class="tag tag-info">정보</span></span><span class="title"><span>송금 앱 세 곳의 이체 확인 화면을 비교해 정리했어요</span><span class="comments" aria-label="댓글 3개">[3]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs ">린</span><span>한예린</span></span><span class="m-stats"><span>12.17</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>3</span></span></span><span class="date">12.17</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">124</span><span class="cat"><span class="tag tag-free">자유</span></span><span class="title"><span>포트폴리오 피드백 서로 봐주실 분 구해요 (2명)</span><span class="comments" aria-label="댓글 6개">[6]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a4">안</span><span>최지안</span></span><span class="m-stats"><span>12.16</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>6</span></span></span><span class="date">12.16</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">123</span><span class="cat"><span class="tag tag-meet">모임</span></span><span class="title"><span>주말 SQL 스터디 같이 하실 분 (온라인도 괜찮아요)</span><span class="comments" aria-label="댓글 4개">[4]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a5">건</span><span>임건우</span></span><span class="m-stats"><span>12.16</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>4</span></span></span><span class="date">12.16</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">122</span><span class="cat"><span class="tag tag-info">정보</span></span><span class="title"><span>핀테크 신입 기획 공고 모아 보는 방법 공유해요</span><span class="comments" aria-label="댓글 2개">[2]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a5">준</span><span>이준서</span></span><span class="m-stats"><span>12.15</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>2</span></span></span><span class="date">12.15</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">121</span><span class="cat"><span class="tag tag-free">자유</span></span><span class="title"><span>퇴근길에 듣기 좋은 기획 팟캐스트 추천해 주세요</span><span class="comments" aria-label="댓글 7개">[7]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a4">원</span><span>문채원</span></span><span class="m-stats"><span>12.15</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>7</span></span></span><span class="date">12.15</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">120</span><span class="cat"><span class="tag tag-info">정보</span></span><span class="title"><span>마이데이터 사업자 목록을 엑셀로 정리했어요</span><span class="comments" aria-label="댓글 1개">[1]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a2">현</span><span>정우현</span></span><span class="m-stats"><span>12.14</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>1</span></span></span><span class="date">12.14</span></a><a class="post-row" href="SCR-BOARD-02-post.html"><span class="num">119</span><span class="cat"><span class="tag tag-free">자유</span></span><span class="title"><span>첫 주 회고: 은행원이 기획 수업을 들어 보니</span><span class="comments" aria-label="댓글 9개">[9]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs ">서</span><span>윤서아</span></span><span class="m-stats"><span>12.13</span><span><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>9</span></span></span><span class="date">12.13</span></a></div></section>
+</div></main>
+<footer class="site-footer">
+  <div class="container">
+    <span>아하 · 영등포 새싹 핀테크 기획자 과정 수강생 커뮤니티</span>
+    <nav style="display:flex;gap:16px;flex-wrap:wrap"><a href="SCR-ETC-01-privacy.html" style="color:inherit;font-weight:600">개인정보 처리방침</a><a href="SCR-ETC-02-terms.html" style="color:inherit">이용약관</a><a href="#" style="color:inherit">운영진 문의</a></nav>
+  </div>
+</footer>
+
+</body>
+</html>

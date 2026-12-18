@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스타일 타일 · 아하 시안</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+.mock-note { background: var(--gray-900); color: #fff; font-size: 12px; padding: 6px 16px; text-align: center; }
+
+.tile { padding: 40px 0; border-top: 1px solid var(--color-border); }
+.tile:first-of-type { border-top: 0; padding-top: 8px; }
+.tile > h2, .tile > div > h2 { margin-bottom: 12px; }
+.tile .lead { color: var(--color-text-sub); margin-bottom: 20px; }
+.tile .lead.small { font-size: var(--text-sm); margin: 12px 0 0; }
+.tile .sub { margin: 28px 0 12px; }
+.tile.two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.sw-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.sw { border-radius: 12px; padding: 12px; min-height: 92px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; border: 1px solid rgba(26,31,22,.06); }
+.sw b { font-size: 13px; }
+.sw em { font-style: normal; margin-top: auto; opacity: .95; }
+.table-wrap { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+.ctable { min-width: 620px; }
+.ctable td:last-child, .ctable code { white-space: nowrap; }
+.ctable { width: 100%; border-collapse: collapse; font-size: var(--text-sm); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; }
+.ctable th, .ctable td { text-align: left; padding: 10px 14px; border-top: 1px solid var(--color-border); }
+.ctable th { background: var(--color-surface-sunken); color: var(--color-text-sub); font-weight: 600; border-top: 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--gray-100); padding: 1px 5px; border-radius: 4px; }
+.type > div { display: grid; grid-template-columns: 160px 1fr; gap: 16px; align-items: baseline; padding: 10px 0; border-top: 1px dashed var(--color-border); }
+.tok { font-size: 12px; color: var(--color-text-muted); font-family: ui-monospace, Menlo, monospace; }
+.scale { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 24px; }
+.scale div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--color-text-muted); }
+.scale i { display: block; background: var(--lime-300); border-radius: 2px; }
+.radii { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.radii div { width: 120px; height: 84px; background: var(--color-surface); border: 1px solid var(--color-border); display: grid; place-items: center; text-align: center; font-size: 13px; font-weight: 600; }
+.radii small { font-weight: 400; color: var(--color-text-muted); }
+.shadows div { width: 150px; }
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.icons span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 4px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; color: var(--color-text); }
+.icons small { font-size: 11px; color: var(--color-text-muted); }
+.frame { border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; margin-bottom: 12px; background: var(--color-bg); }
+.frame .cap { font-size: 12px; color: var(--color-text-muted); padding: 6px 12px; background: var(--color-surface-sunken); }
+.frame .site-header { position: static; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+@media (max-width: 760px) {
+  .tile.two { grid-template-columns: 1fr; gap: 32px; }
+  .type > div { grid-template-columns: 1fr; gap: 4px; }
+}
+
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a2.12 2.12 0 1 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-news" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8Z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+<symbol id="i-idcard" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2M15 12h2M7 16h10"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></symbol>
+</defs>
+</svg>
+
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="pages/SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="pages/SCR-BOARD-01-board.html" aria-current="page">게시판</a><a href="pages/SCR-MEM-01-members.html">수강생</a><a href="pages/SCR-JOB-01-jobs.html">채용</a><a href="pages/SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="pages/SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 로그아웃"><span class="avatar avatar-xs ">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header>
+<main class="container page">
+  <div class="page-head"><div><h1>아하 스타일 타일</h1><p>색, 글자, 컴포넌트를 한 장에 모은 견본이에요. 값의 정본은 <code>design/tokens.css</code>예요.</p></div>
+  <a class="btn btn-secondary" href="index.html">시안 목록으로</a></div>
+
+  <section class="tile">
+    <h2>색</h2>
+    <p class="lead">초록 <code>#00c471</code>은 <b>면·점·선·아이콘</b>에만 써요. 글자는 진한 초록(<code>#007a45</code> 이상)이나 진회색이에요. 흰 글자는 <code>#007a45</code> 이상 진한 면 위에만 올려요. 바탕은 흰색, 선은 옅은 회색이에요.</p>
+    <p class="lead small">참고: 인프런 공개 화면의 색·모양을 참고해 사용자 결정(2026-12-18)으로 연두색에서 바꿨어요.</p>
+    <div class="sw-row"><div class="sw" style="background:#e6f9f0;color:#212529"><b>lime-50</b><span>#e6f9f0</span><em>14.1:1 (글자 #212529)</em></div><div class="sw" style="background:#d3f5e4;color:#212529"><b>lime-100</b><span>#d3f5e4</span><em>13.2:1</em></div><div class="sw" style="background:#a8ebcb;color:#212529"><b>lime-200</b><span>#a8ebcb</span><em>11.3:1</em></div><div class="sw" style="background:#00c471;color:#212529"><b>lime-300 · 400 브랜드</b><span>#00c471</span><em>글자 #212529 6.7:1</em></div><div class="sw" style="background:#00a760;color:#212529"><b>lime-500 · 600</b><span>#00a760</span><em>면·선 전용 · 글자 4.9:1</em></div><div class="sw" style="background:#007a45;color:#ffffff"><b>lime-700</b><span>#007a45</span><em>흰 글자 5.4:1</em></div><div class="sw" style="background:#00693b;color:#ffffff"><b>lime-800</b><span>#00693b</span><em>흰 글자 6.8:1</em></div><div class="sw" style="background:#0b3d24;color:#ffffff"><b>lime-900</b><span>#0b3d24</span><em>흰 글자 12.3:1</em></div></div>
+    <div class="sw-row"><div class="sw" style="background:#ffffff;color:#212529"><b>gray-25 바탕</b><span>#ffffff</span></div><div class="sw" style="background:#f8f9fa;color:#212529"><b>gray-50</b><span>#f8f9fa</span></div><div class="sw" style="background:#f1f3f5;color:#212529"><b>gray-100</b><span>#f1f3f5</span></div><div class="sw" style="background:#e9ecef;color:#212529"><b>gray-200 카드 선</b><span>#e9ecef</span></div><div class="sw" style="background:#dee2e6;color:#212529"><b>gray-300 구분선</b><span>#dee2e6</span></div><div class="sw" style="background:#adb5bd;color:#212529"><b>gray-400 비활성</b><span>#adb5bd</span></div><div class="sw" style="background:#868e96;color:#212529"><b>gray-500 입력선</b><span>#868e96</span></div><div class="sw" style="background:#495057;color:#ffffff"><b>gray-600 · 700 글자</b><span>#495057</span></div><div class="sw" style="background:#343a40;color:#ffffff"><b>gray-800</b><span>#343a40</span></div><div class="sw" style="background:#212529;color:#ffffff"><b>gray-900 본문</b><span>#212529</span></div><div class="sw" style="background:#25262b;color:#ffffff"><b>선택 탭·칩</b><span>#25262b</span></div></div>
+    <div class="sw-row small">
+      <div class="sw" style="background:#fdecec;color:#b8262e"><b>red-50</b><span>#fdecec</span></div><div class="sw" style="background:#d9363e;color:#fff"><b>red-600 하트</b><span>#d9363e</span></div><div class="sw" style="background:#b8262e;color:#fff"><b>red-700 위험</b><span>#b8262e</span></div>
+      <div class="sw" style="background:#e7f5ff;color:#1971c2"><b>sky-50 파랑 면</b><span>#e7f5ff</span></div><div class="sw" style="background:#1971c2;color:#fff"><b>sky-700 파랑 글자</b><span>#1971c2</span></div>
+      <div class="sw" style="background:#e3fafc;color:#0b7285"><b>cyan-50 청록 면</b><span>#e3fafc</span></div><div class="sw" style="background:#0b7285;color:#fff"><b>cyan-700 청록 글자</b><span>#0b7285</span></div>
+      <div class="sw" style="background:#fdeee8;color:#9b3a1c"><b>coral-50</b><span>#fdeee8</span></div><div class="sw" style="background:#9b3a1c;color:#fff"><b>coral-700</b><span>#9b3a1c</span></div>
+    </div>
+    <h3 class="sub">대비 (WCAG AA: 글자 4.5:1, 선·아이콘 3:1)</h3>
+    <div class="table-wrap"><table class="ctable"><thead><tr><th>쓰임</th><th>글자·선</th><th>바탕</th><th>대비</th></tr></thead><tbody><tr><td>본문 글자</td><td><code>gray-900</code></td><td>흰 · gray-50 · gray-100</td><td><b>15.4 / 14.6 / 13.9</b></td></tr><tr><td>보조·흐린 글자(날짜·조회수)</td><td><code>gray-700 = gray-600</code></td><td>흰 · gray-50 · gray-100</td><td><b>8.2 / 7.8 / 7.4</b></td></tr><tr><td>링크·강조 글자</td><td><code>lime-700</code></td><td>흰 · gray-50 · lime-50</td><td><b>5.4 / 5.2 / 5.0</b></td></tr><tr><td>주 버튼 글자</td><td><code>흰색</code></td><td>lime-700(평소) · lime-800(올림)</td><td><b>5.4 / 6.8</b></td></tr><tr><td>#00c471 면 위 글자(떠 있는 글쓰기 버튼)</td><td><code>gray-900</code></td><td>lime-400</td><td><b>6.7</b></td></tr><tr><td>선택된 탭·칩 글자</td><td><code>흰색</code></td><td>#25262b</td><td><b>15.1</b></td></tr><tr><td>배지 자유 · 모임 · 정보 · 핀테크</td><td><code>gray-700 · cyan-700 · sky-700 · lime-700</code></td><td>각 옅은 면</td><td><b>7.4 / 5.2 / 4.5 / 5.0</b></td></tr><tr><td>안내 띠·배너 글자</td><td><code>gray-900 · lime-800</code></td><td>lime-50</td><td><b>14.1 / 6.2</b></td></tr><tr><td>하트 눌림 글자 · 마감 임박</td><td><code>red-700</code></td><td>red-50</td><td><b>5.5</b></td></tr><tr><td>하트 아이콘</td><td><code>red-600</code></td><td>흰 바탕</td><td><b>4.6</b></td></tr><tr><td>삭제·오류 글자</td><td><code>red-700</code></td><td>흰 바탕</td><td><b>6.3</b></td></tr><tr><td>NEW 표시</td><td><code>흰색</code></td><td>lime-800</td><td><b>6.8</b></td></tr><tr><td>운영진 배지</td><td><code>흰색</code></td><td>gray-800</td><td><b>11.5</b></td></tr><tr><td>토스트 글자 · 초록 아이콘</td><td><code>흰색 · lime-300</code></td><td>gray-900</td><td><b>15.4 / 6.7</b></td></tr><tr><td>입력 칸 테두리(비글자 3:1)</td><td><code>gray-500</code></td><td>흰 바탕</td><td><b>3.3</b></td></tr><tr><td>초점 고리·선택 테두리(비글자 3:1)</td><td><code>lime-500 · lime-600</code></td><td>흰 바탕</td><td><b>3.1</b></td></tr><tr><td><b>쓰면 안 되는 것</b> — 흰 글자</td><td><code>흰색</code></td><td>#00c471 · #00a760</td><td><b><span style="color:var(--red-700)">2.3 · 3.1 — 금지</span></b></td></tr><tr><td>초록 자체를 글자로</td><td><code>lime-400</code></td><td>흰 바탕</td><td><b><span style="color:var(--red-700)">2.3 — 글자 금지</span></b></td></tr></tbody></table></div>
+  </section>
+
+  <section class="tile">
+    <h2>글자 — Pretendard</h2>
+    <div class="type">
+      <div><span class="tok">display 36 / 700</span><p style="font-size:var(--text-display);font-weight:700;letter-spacing:-.025em;line-height:1.25">오늘은 누구랑 이야기해 볼까요?</p></div>
+      <div><span class="tok">h1 28 / 700</span><h1>수강생 프로필</h1></div>
+      <div><span class="tok">h2 22 / 700</span><h2>최신 게시글</h2></div>
+      <div><span class="tok">h3 18 / 600</span><h3>포트폴리오 피드백 나눠요</h3></div>
+      <div><span class="tok">body-lg 17 / 1.75</span><p style="font-size:var(--text-body-lg);line-height:var(--leading-relaxed)">게시글 본문이에요. 줄 간격을 넉넉하게 두어 긴 글도 편하게 읽히게 해요.</p></div>
+      <div><span class="tok">body 15</span><p>기본 UI 글이에요. 버튼, 입력, 목록 제목에 써요.</p></div>
+      <div><span class="tok">sm 14</span><p style="font-size:var(--text-sm);color:var(--color-text-sub)">작성자 · 날짜 · 보조 설명</p></div>
+      <div><span class="tok">xs 13 (최소, 배지 11px 굵게만 예외)</span><p style="font-size:var(--text-xs);color:var(--color-text-muted)">태그, 캡션, 글자 수</p></div>
+    </div>
+  </section>
+
+  <section class="tile">
+    <h2>간격 · 모서리 · 그림자</h2>
+    <div class="scale"><div><i style="width:4px;height:4px"></i><span>4</span></div><div><i style="width:8px;height:8px"></i><span>8</span></div><div><i style="width:12px;height:12px"></i><span>12</span></div><div><i style="width:16px;height:16px"></i><span>16</span></div><div><i style="width:20px;height:20px"></i><span>20</span></div><div><i style="width:24px;height:24px"></i><span>24</span></div><div><i style="width:32px;height:32px"></i><span>32</span></div><div><i style="width:40px;height:40px"></i><span>40</span></div><div><i style="width:48px;height:48px"></i><span>48</span></div><div><i style="width:64px;height:64px"></i><span>64</span></div></div>
+    <div class="radii">
+      <div style="border-radius:4px">sm 4<br><small>배지</small></div>
+      <div style="border-radius:8px">md · lg 8<br><small>버튼·입력·카드</small></div>
+      <div style="border-radius:16px">modal 16<br><small>모달·시트</small></div>
+      <div style="border-radius:32px">pill 32<br><small>메뉴·칩·탭</small></div>
+      <div style="border-radius:999px">full<br><small>아바타·반응 버튼</small></div>
+    </div>
+    <div class="radii shadows">
+      <div style="border-color:var(--color-border);border-radius:8px;box-shadow:var(--shadow-sm)">shadow-sm<br><small>없음(카드)</small></div>
+      <div style="border-color:var(--color-border);border-radius:8px;box-shadow:var(--shadow-md)">shadow-md<br><small>팝오버·떠 있는 버튼</small></div>
+      <div style="border-color:var(--color-border);border-radius:8px;box-shadow:var(--shadow-lg)">shadow-lg<br><small>메뉴·서랍·토스트</small></div>
+      <div style="border-color:var(--color-border);border-radius:16px;box-shadow:var(--shadow-modal)">shadow-modal<br><small>모달</small></div>
+    </div>
+  </section>
+
+  <section class="tile">
+    <h2>아이콘</h2>
+    <p class="lead">선 아이콘 하나로 통일해요. 굵기 1.75, 기본 20px, 글자색을 따라가요. 이모지는 쓰지 않아요.</p>
+    <div class="icons"><span title="heart"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-heart"/></svg><small>heart</small></span><span title="bookmark"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-bookmark"/></svg><small>bookmark</small></span><span title="message"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-message"/></svg><small>message</small></span><span title="eye"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-eye"/></svg><small>eye</small></span><span title="search"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-search"/></svg><small>search</small></span><span title="pen"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pen"/></svg><small>pen</small></span><span title="plus"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-plus"/></svg><small>plus</small></span><span title="user"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-user"/></svg><small>user</small></span><span title="users"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-users"/></svg><small>users</small></span><span title="briefcase"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-briefcase"/></svg><small>briefcase</small></span><span title="news"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-news"/></svg><small>news</small></span><span title="home"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-home"/></svg><small>home</small></span><span title="pin"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-pin"/></svg><small>pin</small></span><span title="reply"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-reply"/></svg><small>reply</small></span><span title="lock"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-lock"/></svg><small>lock</small></span><span title="idcard"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-idcard"/></svg><small>idcard</small></span><span title="external"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-external"/></svg><small>external</small></span><span title="trash"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-trash"/></svg><small>trash</small></span><span title="more"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-more"/></svg><small>more</small></span><span title="logout"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-logout"/></svg><small>logout</small></span></div>
+  </section>
+
+  <section class="tile">
+    <h2>헤더 — 세 가지 상태</h2>
+    <div class="frame"><p class="cap">비로그인</p><header class="site-header">
+  <div class="container">
+    <a class="logo" href="pages/SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="pages/SCR-BOARD-01-board.html">게시판</a><a href="pages/SCR-MEM-01-members.html">수강생</a><a href="pages/SCR-JOB-01-jobs.html">채용</a><a href="pages/SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="btn btn-primary btn-sm" href="pages/SCR-AUTH-01-login.html">로그인</a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header></div>
+    <div class="frame"><p class="cap">로그인 · 프로필 미등록</p><header class="site-header">
+  <div class="container">
+    <a class="logo" href="pages/SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="pages/SCR-BOARD-01-board.html">게시판</a><a href="pages/SCR-MEM-01-members.html">수강생</a><a href="pages/SCR-JOB-01-jobs.html">채용</a><a href="pages/SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="pages/SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 로그아웃"><span class="avatar avatar-xs a5">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header><div class="profile-strip" role="region" aria-label="프로필 등록 안내">
+  <div class="container"><svg class="icon " aria-hidden="true"><use href="#i-idcard"/></svg><p>프로필을 등록하면 글을 쓰고 수강생을 볼 수 있어요</p>
+    <a class="btn btn-strong btn-sm" href="pages/SCR-PROF-01-onboarding.html">등록하기</a>
+    <button class="close" aria-label="안내 닫기"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+</div></div>
+    <div class="frame"><p class="cap">프로필 등록 완료</p><header class="site-header">
+  <div class="container">
+    <a class="logo" href="pages/SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="pages/SCR-BOARD-01-board.html">게시판</a><a href="pages/SCR-MEM-01-members.html" aria-current="page">수강생</a><a href="pages/SCR-JOB-01-jobs.html">채용</a><a href="pages/SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="pages/SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 로그아웃"><span class="avatar avatar-xs ">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header></div>
+  </section>
+
+  <section class="tile">
+    <h2>버튼</h2>
+    <div class="row">
+      <button class="btn btn-primary"><svg class="icon " aria-hidden="true"><use href="#i-pen"/></svg>글쓰기</button>
+      <button class="btn btn-strong">등록하기</button>
+      <button class="btn btn-secondary">취소</button>
+      <button class="btn">기본</button>
+      <button class="btn btn-ghost">더보기</button>
+      <button class="btn btn-danger"><svg class="icon " aria-hidden="true"><use href="#i-trash"/></svg>삭제</button>
+      <button class="btn btn-primary" disabled><svg class="icon " aria-hidden="true"><use href="#i-lock"/></svg>글쓰기</button>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary btn-sm">작게 36</button>
+      <button class="btn btn-primary">기본 44</button>
+      <button class="btn btn-primary btn-lg">크게 52</button>
+      <a class="google-button" href="#"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Google로 계속하기</a>
+    </div>
+    <p class="lead small">주 버튼은 화면에 하나만 둬요(진한 초록 <code>#007a45</code> 채움 + 흰 글자). 어두운 선택·확정 버튼은 <code>.btn-strong</code>(<code>#25262b</code> + 흰 글자)이에요. 흰 글자를 <code>#00c471</code> 위에 올리지 않아요(2.3:1).</p>
+  </section>
+
+  <section class="tile two">
+    <div>
+      <h2>입력</h2>
+      <div class="stack">
+        <div class="field"><label class="label" for="t1">제목<span class="req">*</span></label><input class="input" id="t1" placeholder="어떤 이야기를 나눠 볼까요?"></div>
+        <div class="field"><label class="label" for="t2">거주 지역<span class="req">*</span></label><select class="select" id="t2"><option>서울특별시 영등포구</option></select></div>
+        <div class="field"><label class="label" for="t3">상태 메시지<span class="opt">선택</span></label><input class="input" id="t3" value="결제 UX 스터디원 구해요"><p class="count">13 / 40</p></div>
+        <div class="field"><label class="label" for="t4">이름<span class="req">*</span></label><input class="input" id="t4" aria-invalid="true"><p class="field-error"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>이름을 적어 주세요.</p></div>
+      </div>
+    </div>
+    <div>
+      <h2>태그와 칩</h2>
+      <p class="lead small">태그는 읽기 전용 배지(모서리 4·11px 굵게·높이 20), 칩은 누르는 필터(알약 모양 36px)예요. 고른 칩은 어두운 면에 흰 글자예요.</p>
+      <div class="row"><span class="tag tag-free">자유</span><span class="tag tag-meet">모임</span><span class="tag tag-info">정보</span><span class="tag tag-job">채용</span><span class="tag tag-news">소식</span><span class="tag tag-outline">은행 창구 영업</span></div>
+      <div class="chip-row" style="margin-top:16px"><button class="chip" aria-pressed="true">전체</button><button class="chip">자유</button><button class="chip">모임</button><button class="chip">정보</button></div>
+      <h2 style="margin-top:32px">하트 · 스크랩</h2>
+      <div class="row">
+        <button class="react-btn heart" aria-pressed="false"><svg class="icon " aria-hidden="true"><use href="#i-heart"/></svg>좋아요 12</button>
+        <button class="react-btn heart" aria-pressed="true"><svg class="icon " aria-hidden="true"><use href="#i-heart"/></svg>좋아요 13</button>
+        <button class="react-btn scrap" aria-pressed="false"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"/></svg>스크랩</button>
+        <button class="react-btn scrap" aria-pressed="true"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"/></svg>스크랩함</button>
+        <button class="react-mini" aria-pressed="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-heart"/></svg>3</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="tile two">
+    <div>
+      <h2>프로필 카드</h2>
+      <div style="max-width:320px"><a class="profile-card" href="#">
+  <div class="who"><span class="avatar avatar-lg">서</span>
+    <div><div class="name">윤서아</div><div class="meta">여 · 서울 영등포구</div></div></div>
+  <p class="status">결제 흐름 좋아하는 전직 은행원이에요. 스터디 같이 하실 분 환영!</p>
+  <dl class="kv">
+    <dt>이전</dt><dd><span class="tag tag-outline">은행 창구 영업</span><span class="tag tag-outline">금융</span></dd>
+    <dt>희망</dt><dd><span class="tag tag-job">서비스 기획</span><span class="tag tag-job">간편결제</span></dd>
+  </dl>
+  <span class="goal">교육 + 취업 둘 다</span>
+</a></div>
+    </div>
+    <div>
+      <h2>로그인 유도 배너</h2>
+      <div class="stack">
+        <div class="prompt-banner"><span class="pb-icon"><svg class="icon " aria-hidden="true"><use href="#i-user"/></svg></span><div class="pb-text"><strong>로그인하면 글을 쓰고 댓글을 달 수 있어요</strong><span>구글 계정으로 10초면 시작해요.</span></div><a class="btn btn-strong btn-sm" href="#">로그인</a></div>
+        <div class="prompt-banner"><span class="pb-icon"><svg class="icon " aria-hidden="true"><use href="#i-idcard"/></svg></span><div class="pb-text"><strong>프로필을 등록하면 글쓰기가 열려요</strong><span>이전 경험과 희망 분야만 적으면 돼요.</span></div><a class="btn btn-strong btn-sm" href="#">프로필 등록</a></div>
+      </div>
+      <h2 style="margin-top:32px">빈 상태</h2>
+      <div class="empty"><span class="empty-mark"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-message"/></svg></span><h3>아직 첫 글이 없어요</h3><p>가볍게 인사부터 남겨 볼까요? 첫 글이 대화를 열어요.</p><a class="btn btn-primary" href="#"><svg class="icon " aria-hidden="true"><use href="#i-pen"/></svg>첫 글 쓰기</a></div>
+    </div>
+  </section>
+
+  <section class="tile">
+    <h2>게시글 목록 행</h2>
+    <div class="post-list">
+      <div class="post-list-head"><span>분류</span><span>제목</span><span>작성자</span><span>날짜</span><span>조회</span></div>
+      <a class="post-row" href="#"><span class="cat"><span class="tag tag-info">정보</span></span><span class="title"><span>PM 포트폴리오에 문제 정의를 어떻게 쓰셨나요?</span><span class="comments">[8]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a2">도</span><span>박도윤</span></span><span class="stats"><span>12.17</span><span>조회 54</span></span></span><span class="date">12.17</span><span class="stat">54</span></a>
+      <a class="post-row" href="#"><span class="cat"><span class="tag tag-meet">모임</span></span><span class="title"><span>금요일 수업 끝나고 문래동에서 저녁 드실 분</span><span class="comments">[5]</span></span><span class="row-meta"><span class="author"><span class="avatar avatar-xs a3">율</span><span>강소율</span></span><span class="stats"><span>12.16</span><span>조회 31</span></span></span><span class="date">12.16</span><span class="stat">31</span></a>
+    </div>
+  </section>
+
+  <section class="tile">
+    <h2>댓글</h2>
+    <div class="card">
+      <div class="comment"><span class="avatar avatar-sm a3">율</span><div class="body"><div class="head"><a href="#">강소율</a><span class="badge-author">작성자</span><time>2시간 전</time></div><p class="text">저도 궁금했어요! 지난주 특강 자료에 예시가 있었던 것 같아요.</p><div class="actions"><button class="react-mini" aria-pressed="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-heart"/></svg>2</button><button class="react-mini"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-reply"/></svg>답글</button></div></div></div>
+      <div class="comment reply"><span class="avatar avatar-xs a2">도</span><div class="body"><div class="head"><a href="#">박도윤</a><time>1시간 전</time></div><p class="text">찾아서 공유할게요.</p><div class="actions"><button class="react-mini"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-heart"/></svg>0</button></div></div></div>
+      <div class="comment deleted"><span class="avatar avatar-sm a5">?</span><div class="body"><p class="text">삭제된 댓글이에요.</p></div></div>
+    </div>
+  </section>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <span>아하 · 영등포 새싹 핀테크 기획자 과정 수강생 커뮤니티</span>
+    <nav style="display:flex;gap:16px;flex-wrap:wrap"><a href="pages/SCR-ETC-01-privacy.html" style="color:inherit;font-weight:600">개인정보 처리방침</a><a href="pages/SCR-ETC-02-terms.html" style="color:inherit">이용약관</a><a href="#" style="color:inherit">운영진 문의</a></nav>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,176 @@
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { currentHref, navigate } from '../lib/router'
+import { useStore } from '../store/AppStore'
+import { displayName, failedSources } from '../store/selectors'
+import { Avatar } from './bits'
+import { Icon, LogoMark, type IconName } from './Icon'
+import { NotificationCenter } from './NotificationCenter'
+import { useUi } from './Ui'
+import { useGuard } from './useGuard'
+
+// CMP-HEADER · CMP-BANNER-PROFILE · 메뉴 서랍 · CMP-FOOTER
+
+const MENU: [string, string, IconName][] = [['/board', '게시판', 'message'], ['/members', '수강생', 'users'], ['/jobs', '채용', 'briefcase'], ['/news', '소식', 'news']]
+
+function useMenuClick() {
+  const { state } = useStore()
+  const ui = useUi()
+  return (to: string) => (e: MouseEvent) => {
+    if (to === '/members' && state === 'guest') {
+      e.preventDefault()
+      ui.gate('login', '/members', '수강생 프로필은 SeSAC 핀테크 기획자 과정 수강생끼리만 봐요.')
+    }
+  }
+}
+
+export function useLogout() {
+  const { login } = useStore()
+  // 먼저 홈으로 옮긴 뒤 로그아웃해요. 순서가 바뀌면 지금 화면이 "로그인 필요"를 보고 로그인 화면으로 끼어들어요.
+  return () => {
+    if (currentHref() === '/') return login(null)
+    window.addEventListener('hashchange', () => login(null), { once: true })
+    navigate('/')
+  }
+}
+
+function MeMenu({ onClose }: { onClose: () => void }) {
+  const { me, state, db } = useStore()
+  const logout = useLogout()
+  const dot = state === 'admin' && failedSources(db).length > 0
+  useEffect(() => {
+    const close = () => onClose()
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [onClose])
+  return (
+    <div className="me-menu" role="menu" onClick={(e) => e.stopPropagation()}>
+      <div className="me-menu-head"><b>{displayName(me)}</b><span>{state === 'noprofile' ? '프로필 미등록' : state === 'admin' ? '관리자' : '수강생'}</span></div>
+      <a role="menuitem" href="#/me" onClick={onClose}><Icon name="user" size="sm" />마이페이지</a>
+      {state === 'admin' && <a role="menuitem" href="#/admin" onClick={onClose}><Icon name="settings" size="sm" />관리자{dot && <span className="alert-dot static" aria-label="수집 실패 알림" />}</a>}
+      <button role="menuitem" onClick={() => { onClose(); logout() }}><Icon name="logout" size="sm" />로그아웃</button>
+    </div>
+  )
+}
+
+export function Header({ path }: { path: string }) {
+  const { me, state, db } = useStore()
+  const [menu, setMenu] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const onMenu = useMenuClick()
+  const dot = state === 'admin' && failedSources(db).length > 0
+  // 주소가 바뀌면 서랍과 내 메뉴를 닫아요
+  useEffect(() => { setDrawer(false); setMenu(false) }, [path])
+  const current = (to: string) => (path === to || path.startsWith(`${to}/`) ? 'page' : undefined)
+
+  const onMe = (e: MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (window.matchMedia('(max-width: 767px)').matches) navigate('/me')
+    else setMenu((v) => !v)
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <div className="container">
+          <a className="logo" href="#/" aria-label="아하 홈"><span>아하</span><LogoMark /></a>
+          <nav className="nav" aria-label="주 메뉴">
+            {MENU.map(([to, label]) => <a key={to} href={`#${to}`} aria-current={current(to)} onClick={onMenu(to)}>{label}</a>)}
+          </nav>
+          <div className="header-actions">
+            {state !== 'guest' && <NotificationCenter path={path} />}
+            {state === 'guest'
+              // 화면 안에 로그인 입구가 있는 곳(홈 로그인 카드, 게시판 안내 띠, 채용 잠금 화면, 로그인 화면)에서는 숨기고, 나머지(소식 등)에서만 보여요
+              ? (['/', '/board', '/jobs', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`}>로그인</a>)
+              : (
+                <div className="me-wrap">
+                  <a className="me-button" href="#/me" onClick={onMe} aria-haspopup="menu" aria-expanded={menu} aria-label={`내 메뉴: 마이페이지${state === 'admin' ? ', 관리자' : ''}, 로그아웃`}>
+                    <Avatar user={me} size="xs" /><span className="me-name">{displayName(me)}</span><Icon name="chevron-down" size="sm" />
+                    {dot && <span className="alert-dot" aria-label="수집 실패 알림" />}
+                  </a>
+                  {menu && <MeMenu onClose={() => setMenu(false)} />}
+                </div>
+              )}
+            <button className="menu-btn" aria-label="메뉴 열기" onClick={() => setDrawer(true)}><Icon name="menu" /></button>
+          </div>
+        </div>
+      </header>
+      {state === 'noprofile' && path !== '/onboarding/profile' && <ProfileStrip />}
+      {drawer && <Drawer path={path} onClose={() => setDrawer(false)} />}
+    </>
+  )
+}
+
+function Drawer({ path, onClose }: { path: string; onClose: () => void }) {
+  const { state } = useStore()
+  const onMenu = useMenuClick()
+  const logout = useLogout()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <>
+      <div className="drawer-scrim" onClick={onClose} />
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label="메뉴">
+        <div className="drawer-head">
+          <a className="logo" href="#/"><span>아하</span><LogoMark /></a>
+          <button className="menu-btn" style={{ display: 'inline-grid' }} aria-label="메뉴 닫기" onClick={onClose}><Icon name="x" /></button>
+        </div>
+        <nav>
+          {MENU.map(([to, label, icon]) => (
+            <a key={to} href={`#${to}`} aria-current={path.startsWith(to) ? 'page' : undefined} onClick={(e) => { onMenu(to)(e); onClose() }}><Icon name={icon} />{label}</a>
+          ))}
+        </nav>
+        <div className="drawer-foot">
+          {state === 'guest'
+            ? <a className="btn btn-primary btn-block" href="#/login">로그인</a>
+            : <>
+              <a className="btn btn-secondary btn-block" href="#/me"><Icon name="user" />마이페이지</a>
+              {state === 'admin' && <a className="btn btn-secondary btn-block" href="#/admin"><Icon name="settings" />관리자</a>}
+              <button className="btn btn-ghost btn-block" onClick={() => { onClose(); logout() }}><Icon name="logout" />로그아웃</button>
+            </>}
+        </div>
+      </aside>
+    </>
+  )
+}
+
+const STRIP_KEY = 'aha:strip-closed'
+
+function ProfileStrip() {
+  const [closed, setClosed] = useState(() => sessionStorage.getItem(STRIP_KEY) === '1')
+  if (closed) return null
+  return (
+    <div className="profile-strip" role="region" aria-label="프로필 등록 안내">
+      <div className="container">
+        <Icon name="idcard" />
+        <p>프로필을 등록하면 글을 쓰고 수강생을 볼 수 있어요</p>
+        <a className="btn btn-strong btn-sm" href="#/onboarding/profile">등록하기</a>
+        <button className="close" aria-label="안내 닫기" onClick={() => { sessionStorage.setItem(STRIP_KEY, '1'); setClosed(true) }}><Icon name="x" size="sm" /></button>
+      </div>
+    </div>
+  )
+}
+
+export function Footer() {
+  const guard = useGuard()
+  // 관리자 문의 = 게시판 문의/건의 글쓰기. 비로그인·프로필 미등록이면 로그인·프로필 안내를 먼저 띄워요
+  const ask = (e: MouseEvent) => { e.preventDefault(); const to = '/board/new?category=ask'; if (guard('profile', to)) navigate(to) }
+  return (
+    <footer className="site-footer">
+      <div className="container">
+        <nav style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <a href="#/privacy" style={{ color: 'inherit', fontWeight: 600 }}>개인정보 처리방침</a>
+          <a href="#/terms" style={{ color: 'inherit' }}>이용약관</a>
+          <a href="#/board/new?category=ask" onClick={ask} style={{ color: 'inherit' }}>관리자 문의</a>
+        </nav>
+      </div>
+    </footer>
+  )
+}
+
+export const Page = ({ children, narrow }: { children: ReactNode; narrow?: boolean }) => (
+  <div className={`container page${narrow ? ' container-narrow' : ''}`}>{children}</div>
+)

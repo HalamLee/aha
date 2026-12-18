@@ -1,0 +1,123 @@
+import { CatTag, Dday, NewsTag } from '../components/bits'
+import { GoogleG, Icon } from '../components/Icon'
+import { useGuard } from '../components/useGuard'
+import { navigate } from '../lib/router'
+import { listDate } from '../lib/time'
+import { useStore } from '../store/AppStore'
+import { displayName, homeJobs, homeNews, userById, visiblePosts } from '../store/selectors'
+
+// SCR-HOME-01 홈 (HOME-01, HOME-02)
+
+// 비로그인 홈: 왼쪽 소개, 오른쪽 로그인 카드. 이 화면의 로그인 버튼은 이 카드 하나뿐이에요
+function Hero() {
+  return (
+    <section className="hero"><div className="container hero-in">
+      <div className="hero-text">
+        <p className="eyebrow">SeSAC 영등포 · 핀테크 기획자 과정</p>
+        <h1 className="display">SeSAC 핀테크 기획자 과정<br />수강생의 교류 공간</h1>
+        <p className="hero-sub">서로의 이전 경험과 희망 분야를 알고, 질문과 모임과 취업 정보를 나눠요.</p>
+      </div>
+      <div className="hero-login">
+        <h2>수강생이라면 바로 시작해요</h2>
+        <p>구글 계정으로 들어와 1분이면 내 카드를 만들 수 있어요.</p>
+        <a className="google-button" href="#/login"><GoogleG />Google로 계속하기</a>
+        <p className="hero-login-note">로그인하면 수강생 카드, 게시판 글, 채용 공고를 모두 볼 수 있어요.</p>
+      </div>
+    </div></section>
+  )
+}
+
+function SectionHead({ icon, title, to }: { icon: 'message' | 'briefcase' | 'news'; title: string; to: string }) {
+  return <div className="section-head"><h2><Icon name={icon} />{title}</h2><a href={`#${to}`}>더 보기<Icon name="chevron-right" size="sm" /></a></div>
+}
+
+function BoardCard() {
+  const { db, state } = useStore()
+  const guard = useGuard()
+  const posts = visiblePosts(db).filter((p) => !p.pinned).slice(0, 5)
+  return (
+    <section className="card home-card">
+      <SectionHead icon="message" title="게시판 최신 글" to="/board" />
+      {posts.length === 0 ? <p className="help" style={{ padding: '12px 0 16px' }}>첫 글을 남겨 주세요</p> : (
+        <ul className="hl">
+          {posts.map((p) => (
+            <li key={p.id}>
+              <a href={`#/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`)) e.preventDefault() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
+              <span className="hl-m">{state === 'guest' ? '수강생' : displayName(userById(db, p.authorId))} · {listDate(p.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function JobCard() {
+  const { db, state } = useStore()
+  const jobs = homeJobs(db)
+  return (
+    <section className="card home-card">
+      <SectionHead icon="briefcase" title="채용 공고" to="/jobs" />
+      <ul className="hl">
+        {state === 'guest' ? (
+          // 비로그인: 공고 자리를 흐린 빈 줄 5개로 채우고, 그 위 가운데에 잠금 안내를 얹어요(실제 공고 내용은 보이지 않아요)
+          <li className="hl-lock-wrap">
+            <ul className="hl-ghost" aria-hidden="true">
+              {[62, 48, 70, 55, 40].map((w, i) => (
+                <li key={i}><span className="g-co" /><span className="g-t" style={{ width: `${w}%` }} /><span className="g-dd" /></li>
+              ))}
+            </ul>
+            <div className="hl-lock">
+              <span className="lock-ic"><Icon name="lock" /></span>
+              <b>로그인하면 채용 공고를 볼 수 있어요</b>
+              <span>수강생에게 맞는 공고를 매일 아침 모아 와요.</span>
+            </div>
+          </li>
+        ) : jobs.length === 0 ? <li><span className="help">곧 공고를 모아 올게요</span></li> : jobs.map(({ job }) => (
+          <li key={job.id}>
+            <a href={`#/jobs/${job.id}`}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
+            <Dday deadline={job.deadline} closed={job.recruitClosed} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function NewsCard() {
+  const { db } = useStore()
+  const news = homeNews(db)
+  return (
+    <section className="card home-card">
+      <SectionHead icon="news" title="소식" to="/news" />
+      <ul className="hl">
+        {news.length === 0 ? <li><span className="help">곧 소식을 모아 올게요</span></li> : news.map((n) => (
+          <li key={n.id}>
+            <a href={`#/news/${n.id}`}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export default function Home() {
+  const { me, state } = useStore()
+  const guard = useGuard()
+  const name = displayName(me)
+  const given = name.length >= 3 ? name.slice(1) : name
+  return (
+    <>
+      {state === 'guest' && <Hero />}
+      <div className="container page">
+        {state !== 'guest' && (
+          <div className="greet">
+            <h1>{given}님, 오늘은 누구랑 이야기해 볼까요?</h1>
+            <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>
+          </div>
+        )}
+        <div className="home-cards"><BoardCard /><JobCard /><NewsCard /></div>
+      </div>
+    </>
+  )
+}

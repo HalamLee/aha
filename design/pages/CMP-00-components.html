@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CMP 공통 요소 모음 · 아하 시안</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../components.css">
+<style>
+.mock-note { background: var(--gray-900); color: #fff; font-size: 12px; padding: 6px 16px; text-align: center; }
+
+.ic-co { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-sm); color: var(--color-text-sub); font-weight: 600; margin-bottom: 4px; }
+.ic-co .dot { color: var(--gray-300); }
+.ic-co time { font-weight: 400; color: var(--color-text-muted); }
+.ic-title a { color: var(--color-text); }
+.ic-memo { display: flex; gap: 6px; margin-top: 12px; font-size: var(--text-sm); color: var(--color-text-sub); background: var(--color-surface-sunken); padding: 8px 12px; border-radius: var(--radius-md); }
+.ic-memo .icon { color: var(--lime-600); margin-top: 2px; }
+.ic-actions { display: flex; gap: 6px; align-items: center; }
+.ic-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; font-size: var(--text-sm); font-weight: 600; }
+.icon-btn { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 1px solid var(--gray-300); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-sub); cursor: pointer; }
+.icon-btn[aria-pressed="true"] { background: var(--lime-100); border-color: var(--lime-600); color: var(--lime-800); }
+.icon-btn[aria-pressed="true"] .icon { fill: var(--lime-800); }
+.info-card.closed { background: var(--gray-50); }
+.info-card.closed .ic-logo, .info-card.closed .ic-title a, .info-card.closed .ic-co { color: var(--color-text-muted); }
+.dday.closed { background: var(--gray-200); color: var(--gray-800); }
+.dday.always { background: var(--gray-100); color: var(--gray-800); }
+.ic-loc { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-sm); color: var(--color-text-sub); margin-left: 4px; }
+.new-badge { display: inline-block; vertical-align: 2px; margin-right: 6px; font-size: 11px; font-weight: 800; letter-spacing: .03em; color: #fff; background: var(--lime-800); border-radius: 4px; padding: 1px 5px; }
+.clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.p1 { font-size: 11px; font-weight: 700; color: var(--color-text-muted); border: 1px solid var(--color-border); border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.list-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px; font-size: var(--text-sm); color: var(--color-text-muted); }
+.list-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.info-card .ic-side { align-self: stretch; justify-content: space-between; }
+@media (max-width: 640px) { .info-card .ic-side { align-self: auto; } }
+.mock-note b { color: var(--lime-300); }
+.write-row { display: flex; gap: 8px; align-items: center; }
+.write-row .hint { font-size: var(--text-sm); color: var(--color-text-sub); display: inline-flex; gap: 4px; align-items: center; }
+.toolbar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.check { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.check input { appearance: none; width: 24px; height: 24px; flex: none; border: 1.5px solid var(--gray-500); border-radius: 7px; background: #fff; display: grid; place-items: center; margin: 0; cursor: pointer; }
+.check input:checked { background: var(--lime-800); border-color: var(--lime-800); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); background-size: 16px; background-repeat: no-repeat; background-position: center; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.seg label { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 1px solid var(--gray-300); border-radius: var(--radius-md); font-weight: 600; color: var(--color-text-sub); cursor: pointer; background: #fff; text-align: center; padding: 4px 8px; }
+.seg label.on { background: var(--lime-100); border-color: var(--lime-600); color: var(--lime-900); box-shadow: inset 0 0 0 1px var(--lime-600); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: #fff; }
+.switch .tg { width: 44px; height: 26px; border-radius: 999px; background: var(--gray-300); position: relative; flex: none; }
+.switch .tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); }
+.switch .tg.on { background: var(--lime-800); }
+.switch .tg.on::after { left: 21px; }
+.chip.picked .icon { width: 14px; height: 14px; }
+
+.cmp { padding: 32px 0; border-top: 1px solid var(--color-border); }
+.cmp:first-of-type { border-top: 0; padding-top: 0; }
+.cmp h2 { font-size: var(--text-h3); }
+.cmp .id { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--color-text-muted); display: block; margin-bottom: 4px; }
+.cmp .when { color: var(--color-text-sub); font-size: var(--text-sm); margin: 4px 0 16px; }
+.stage { background: var(--gray-100); border-radius: var(--radius-lg); padding: 24px; display: flex; gap: 24px; flex-wrap: wrap; justify-content: center; align-items: flex-start; overflow: hidden; }
+.stage .dialog::before { display: none; }
+.stage .dialog { border-radius: var(--radius-xl); }
+.stage.flush { padding: 0; display: block; background: var(--color-bg); border: 1px solid var(--color-border); }
+.stage .site-header { position: static; }
+.mock-drawer { position: relative; width: 300px; height: 460px; border-radius: 16px; overflow: hidden; background: var(--gray-200); }
+.mock-drawer .drawer { position: absolute; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+@media (max-width: 767px) { .stage { padding: 12px; } }
+
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a2.12 2.12 0 1 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-news" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8Z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+<symbol id="i-idcard" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2M15 12h2M7 16h10"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></symbol>
+</defs>
+</svg>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="SCR-BOARD-01-board.html">게시판</a><a href="SCR-MEM-01-members.html">수강생</a><a href="SCR-JOB-01-jobs.html">채용</a><a href="SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 로그아웃"><span class="avatar avatar-xs ">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header><main><div class="container page">
+<div class="page-head"><div><h1>공통 요소 모음</h1><p>IA 3.1절의 화면이 아닌 요소들이에요. 실제 겹침 모습은 각 화면 시안(게이트 창·확인 창·서랍)에서 볼 수 있어요.</p></div></div>
+<section class="cmp"><span class="id">CMP-HEADER</span><h2>헤더 — 세 가지 상태</h2><p class="when">모든 화면. 모바일(767px 이하)에서는 로고 · 아바타 · ☰만 남아요.</p><div class="stage flush"><p class="id" style="padding:8px 12px">비로그인</p><header class="site-header">
+  <div class="container">
+    <a class="logo" href="SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="SCR-BOARD-01-board.html" aria-current="page">게시판</a><a href="SCR-MEM-01-members.html">수강생</a><a href="SCR-JOB-01-jobs.html">채용</a><a href="SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="btn btn-primary btn-sm" href="SCR-AUTH-01-login.html">로그인</a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header><p class="id" style="padding:8px 12px">프로필 미등록 (안내 띠 포함)</p><header class="site-header">
+  <div class="container">
+    <a class="logo" href="SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="SCR-BOARD-01-board.html">게시판</a><a href="SCR-MEM-01-members.html" aria-current="page">수강생</a><a href="SCR-JOB-01-jobs.html">채용</a><a href="SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 로그아웃"><span class="avatar avatar-xs a5">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header><div class="profile-strip" role="region" aria-label="프로필 등록 안내">
+  <div class="container"><svg class="icon " aria-hidden="true"><use href="#i-idcard"/></svg><p>프로필을 등록하면 글을 쓰고 수강생을 볼 수 있어요</p>
+    <a class="btn btn-strong btn-sm" href="SCR-PROF-01-onboarding.html">등록하기</a>
+    <button class="close" aria-label="안내 닫기"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+</div><p class="id" style="padding:8px 12px">등록 완료 · 관리자</p><header class="site-header">
+  <div class="container">
+    <a class="logo" href="SCR-HOME-01-home.html" aria-label="아하 홈"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+    <nav class="nav" aria-label="주 메뉴"><a href="SCR-BOARD-01-board.html">게시판</a><a href="SCR-MEM-01-members.html">수강생</a><a href="SCR-JOB-01-jobs.html" aria-current="page">채용</a><a href="SCR-NEWS-01-news.html">소식</a></nav>
+    <div class="header-actions"><a class="me-button" href="SCR-MY-01-mypage.html" aria-label="내 메뉴: 마이페이지, 관리자, 로그아웃"><span class="avatar avatar-xs ">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg><span class="alert-dot" aria-label="수집 실패 알림"></span></a><button class="menu-btn" aria-label="메뉴 열기"><svg class="icon " aria-hidden="true"><use href="#i-menu"/></svg></button></div>
+  </div>
+</header></div></section>
+<section class="cmp"><span class="id">CMP-HEADER (모바일 서랍)</span><h2>메뉴 서랍</h2><p class="when">모바일에서 ☰을 누르면 오른쪽에서 열려요.</p><div class="stage "><div class="mock-drawer">
+<aside class="drawer" aria-label="메뉴">
+  <div class="drawer-head"><a class="logo" href="SCR-HOME-01-home.html"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a><button class="menu-btn" style="display:inline-grid" aria-label="메뉴 닫기"><svg class="icon " aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <nav><a href="SCR-BOARD-01-board.html" aria-current="page"><svg class="icon " aria-hidden="true"><use href="#i-message"/></svg>게시판</a><a href="SCR-MEM-01-members.html"><svg class="icon " aria-hidden="true"><use href="#i-users"/></svg>수강생</a><a href="SCR-JOB-01-jobs.html"><svg class="icon " aria-hidden="true"><use href="#i-briefcase"/></svg>채용</a><a href="SCR-NEWS-01-news.html"><svg class="icon " aria-hidden="true"><use href="#i-news"/></svg>소식</a></nav>
+  <div class="drawer-foot"><a class="btn btn-secondary btn-block" href="SCR-MY-01-mypage.html"><svg class="icon " aria-hidden="true"><use href="#i-user"/></svg>마이페이지</a><button class="btn btn-ghost btn-block"><svg class="icon " aria-hidden="true"><use href="#i-logout"/></svg>로그아웃</button></div>
+</aside></div></div></section>
+<section class="cmp"><span class="id">CMP-GATE-LOGIN · CMP-GATE-PROFILE</span><h2>게이트 창</h2><p class="when">비로그인 / 프로필 미등록이 막힌 동작을 누를 때. 모바일은 아래 시트.</p><div class="stage "><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="gl-t"><button class="dlg-close" aria-label="닫기"><svg class="icon " aria-hidden="true"><use href="#i-x"/></svg></button>
+  <span class="dlg-mark"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-user"/></svg></span><h2 id="gl-t">로그인하면 볼 수 있어요</h2><p>글 내용·작성자와 채용 공고는 SeSAC 핀테크 기획자 과정 수강생끼리만 봐요.</p>
+  <div class="dlg-actions"><a class="google-button" href="SCR-AUTH-01-login.html"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Google로 계속하기</a><button class="btn btn-ghost">닫기</button></div></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="gp-t"><button class="dlg-close" aria-label="닫기"><svg class="icon " aria-hidden="true"><use href="#i-x"/></svg></button>
+  <span class="dlg-mark"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-idcard"/></svg></span><h2 id="gp-t">프로필을 등록하면 함께할 수 있어요</h2><p>서로 알아야 교류가 시작돼요. 필수 항목 네 가지만 채우면 바로 글쓰기·댓글·하트가 열려요.</p>
+  <div class="dlg-actions"><a class="btn btn-strong btn-lg" href="SCR-PROF-01-onboarding.html">프로필 등록하기</a><button class="btn btn-ghost">다음에 할게요</button></div></div></div></section>
+<section class="cmp"><span class="id">CMP-CONFIRM</span><h2>확인 창</h2><p class="when">글·댓글 삭제, 작성 중 나가기, 로그아웃.</p><div class="stage "><div class="dialog confirm" role="alertdialog" aria-modal="true" aria-labelledby="cf-t"><h2 id="cf-t">글을 삭제할까요?</h2><p>댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.</p>
+  <div class="dlg-actions row2"><button class="btn btn-secondary btn-lg">취소</button><button class="btn btn-danger-fill btn-lg">삭제</button></div></div><div class="dialog confirm"><h2>작성 중인 글이 있어요</h2><p>나가면 지금까지 쓴 내용이 사라져요.</p><div class="dlg-actions row2"><button class="btn btn-secondary btn-lg">계속 쓰기</button><button class="btn btn-strong btn-lg">나가기</button></div></div></div></section>
+<section class="cmp"><span class="id">CMP-TOAST</span><h2>알림 토스트</h2><p class="when">저장·삭제·스크랩·오류. 화면 아래 가운데, 3초.</p><div class="stage "><div class="row" style="flex-direction:column"><div class="toast"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>글을 올렸어요</div><div class="toast"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-check"/></svg>스크랩했어요. 마이페이지에서 볼 수 있어요<a href="#">보기</a></div><div class="toast error"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-alert"/></svg>저장하지 못했어요. 잠시 후 다시 시도해 주세요</div></div></div></section>
+<section class="cmp"><span class="id">CMP-PROFILE-CARD · CMP-AVATAR · CMP-TAG</span><h2>프로필 카드 · 아바타 · 태그</h2><p class="when">수강생 목록, 프로필 등록 미리보기, 마이페이지.</p><div class="stage "><div style="width:280px"><a class="profile-card" href="#">
+  <div class="who"><span class="avatar avatar-lg a3">율</span><div><div class="name">강소율</div><div class="meta prev">이전 · 마케팅·그로스</div></div></div>
+  <p class="status">숫자로 이야기하는 기획자가 되고 싶어요</p>
+  <dl class="kv"><dt>희망</dt><dd><span class="tag tag-job">PO</span><span class="tag tag-job">데이터 분석</span></dd></dl>
+  <span class="goal">교육 + 취업 둘 다</span>
+</a></div><div style="display:grid;gap:16px"><div class="row"><span class="avatar avatar-xs ">서</span><span class="avatar avatar-sm a2">도</span><span class="avatar avatar-xs a3">율</span><span class="avatar avatar-lg a4">안</span><span class="avatar avatar-xl a5">준</span></div><div class="row"><span class="tag tag-free">자유</span><span class="tag tag-meet">모임</span><span class="tag tag-info">정보</span><span class="tag tag-job">서비스 기획·PM</span><span class="tag tag-outline">은행</span><span class="tag">신입</span></div></div></div></section>
+<section class="cmp"><span class="id">CMP-HEART · CMP-SCRAP</span><h2>하트 · 스크랩 버튼</h2><p class="when">글 상세(알약 버튼), 댓글·대댓글(작은 버튼), 채용 카드 스크랩(P1).</p><div class="stage "><div class="row"><button class="react-btn heart" aria-pressed="false"><svg class="icon " aria-hidden="true"><use href="#i-heart"/></svg>하트 6</button><button class="react-btn heart" aria-pressed="true"><svg class="icon " aria-hidden="true"><use href="#i-heart"/></svg>하트 7</button><button class="react-btn scrap" aria-pressed="false"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"/></svg>스크랩</button><button class="react-btn scrap" aria-pressed="true"><svg class="icon " aria-hidden="true"><use href="#i-bookmark"/></svg>스크랩함</button><button class="react-mini" aria-pressed="false"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-heart"/></svg>0</button><button class="react-mini" aria-pressed="true"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-heart"/></svg>3</button><button class="icon-btn" aria-pressed="true" aria-label="채용 스크랩"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-bookmark"/></svg></button></div></div></section>
+<section class="cmp"><span class="id">CMP-DEADLINE · CMP-NEW</span><h2>마감 표시 · 새 글 표시</h2><p class="when">채용 카드·홈 채용 카드·관리자 표. 오늘 마감과 D-3 이하는 빨강, 7일 안은 초록, 상시·마감은 회색. NEW는 들어온 지 24시간 안(P1).</p><div class="stage "><div class="row"><span class="dday soon">오늘 마감</span><span class="dday soon">D-3</span><span class="dday">D-12</span><span class="dday always">상시</span><span class="dday closed">마감</span><span><span class="new-badge">NEW</span>새로 들어온 공고 제목</span></div></div></section>
+<section class="cmp"><span class="id">CMP-STAFF-BADGE · CMP-ADMIN-DOT</span><h2>운영진 배지 · 관리자 알림 점</h2><p class="when">운영진이 쓴 글·댓글·카드 이름 옆(P1). 알림 점은 수집 실패가 있을 때 관리자에게만, 헤더 이름 버튼과 관리자 메뉴에.</p><div class="stage "><div class="row"><span style="display:inline-flex;gap:8px;align-items:center"><span class="avatar avatar-sm a5">아</span><b>아하 운영진</b><span class="badge-staff">운영진</span></span><a class="me-button" href="#"><span class="avatar avatar-xs">유</span><span class="me-name">송유진</span><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-down"/></svg><span class="alert-dot"></span></a><span style="display:inline-flex;gap:6px;align-items:center;font-weight:600">관리자<span class="alert-dot static"></span></span></div></div></section>
+<section class="cmp"><span class="id">CMP-BANNER-PROFILE</span><h2>프로필 등록 안내 띠</h2><p class="when">프로필 미등록 사용자, 모든 화면 헤더 아래. 닫으면 그 탭에서는 숨겨요.</p><div class="stage flush"><div class="profile-strip" role="region" aria-label="프로필 등록 안내">
+  <div class="container"><svg class="icon " aria-hidden="true"><use href="#i-idcard"/></svg><p>프로필을 등록하면 글을 쓰고 수강생을 볼 수 있어요</p>
+    <a class="btn btn-strong btn-sm" href="SCR-PROF-01-onboarding.html">등록하기</a>
+    <button class="close" aria-label="안내 닫기"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+</div></div></section>
+<section class="cmp"><span class="id">CMP-EMPTY</span><h2>빈 상태</h2><p class="when">목록이 비었을 때. 아이콘 · 한 줄 · 다음 행동 하나.</p><div class="stage "><div style="width:min(420px,100%)"><div class="empty"><span class="empty-mark"><svg class="icon icon-lg" aria-hidden="true"><use href="#i-bookmark"/></svg></span><h3>아직 스크랩한 글이 없어요</h3><p>게시판에서 책갈피를 눌러 보세요.</p><a class="btn btn-primary" href="#">게시판 가기</a></div></div></div></section>
+<section class="cmp"><span class="id">CMP-PAGINATION</span><h2>페이지 번호</h2><p class="when">게시판 목록 20개씩.</p><div class="stage "><nav class="pager" style="margin:0" aria-label="페이지"><a href="#" aria-label="이전"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-left"/></svg></a><a href="#">1</a><a href="#" aria-current="page">2</a><a href="#">3</a><a href="#">4</a><a href="#" aria-label="다음"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-right"/></svg></a></nav></div></section>
+<section class="cmp"><span class="id">CMP-FOOTER</span><h2>푸터</h2><p class="when">모든 화면.</p><div class="stage flush"><footer class="site-footer">
+  <div class="container">
+    <span>아하 · 영등포 새싹 핀테크 기획자 과정 수강생 커뮤니티</span>
+    <nav style="display:flex;gap:16px;flex-wrap:wrap"><a href="SCR-ETC-01-privacy.html" style="color:inherit;font-weight:600">개인정보 처리방침</a><a href="SCR-ETC-02-terms.html" style="color:inherit">이용약관</a><a href="#" style="color:inherit">운영진 문의</a></nav>
+  </div>
+</footer></div></section>
+</div></main><footer class="site-footer">
+  <div class="container">
+    <span>아하 · 영등포 새싹 핀테크 기획자 과정 수강생 커뮤니티</span>
+    <nav style="display:flex;gap:16px;flex-wrap:wrap"><a href="SCR-ETC-01-privacy.html" style="color:inherit;font-weight:600">개인정보 처리방침</a><a href="SCR-ETC-02-terms.html" style="color:inherit">이용약관</a><a href="#" style="color:inherit">운영진 문의</a></nav>
+  </div>
+</footer>
+</body>
+</html>

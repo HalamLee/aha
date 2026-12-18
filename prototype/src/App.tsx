@@ -1,0 +1,71 @@
+import { useEffect, type ReactNode } from 'react'
+import { DemoSwitcher, ProtoBand } from './components/DemoBar'
+import { Footer, Header } from './components/Layout'
+import { useRoute, match, type Route } from './lib/router'
+import { useStore } from './store/AppStore'
+import Admin from './pages/Admin'
+import { Login, Signup } from './pages/Auth'
+import Board from './pages/Board'
+import { JobDetail, NewsDetail } from './pages/FeedDetail'
+import { Jobs, News } from './pages/Feeds'
+import Home from './pages/Home'
+import { Members } from './pages/Members'
+import MyPage from './pages/MyPage'
+import PostPage from './pages/Post'
+import ProfileForm from './pages/ProfileForm'
+import { NotFound, Privacy, Terms } from './pages/Static'
+import Write from './pages/Write'
+
+// IA 7절 주소 규칙을 해시(#/...)로 옮긴 표예요. 위에서부터 맞는 것 하나를 골라요.
+
+interface Screen { title: string; el: ReactNode }
+
+function resolve(route: Route, isAdmin: boolean): Screen {
+  const { path } = route
+  const m = (p: string) => match(p, path)
+  let x: Record<string, string> | null
+
+  if (path === '/') return { title: '아하', el: <Home /> }
+  if (path === '/login') return { title: '로그인', el: <Login route={route} /> }
+  if (path === '/signup') return { title: '가입 동의', el: <Signup route={route} /> }
+  if (path === '/onboarding/profile') return { title: '프로필 등록', el: <ProfileForm route={route} mode="create" /> }
+  if (path === '/board') return { title: '게시판', el: <Board route={route} /> }
+  if (path === '/board/new') return { title: '글쓰기', el: <Write key={`new-${route.query.get('category') ?? ''}`} route={route} /> }
+  if ((x = m('/board/:id/edit'))) return { title: '글 수정', el: <Write key={x.id} route={route} editId={x.id} /> }
+  if ((x = m('/board/:id'))) return { title: '게시글', el: <PostPage key={x.id} id={x.id} /> }
+  if (path === '/members') return { title: '수강생', el: <Members route={route} /> }
+  if (path === '/jobs') return { title: '채용', el: <Jobs /> }
+  // 브라우저 탭 제목에 회사·글 제목을 넣지 않아요 (IA 7절)
+  if ((x = m('/jobs/:id'))) return { title: '채용 공고', el: <JobDetail key={x.id} id={x.id} /> }
+  if (path === '/news') return { title: '소식', el: <News route={route} /> }
+  if ((x = m('/news/:id'))) return { title: '소식', el: <NewsDetail key={x.id} id={x.id} /> }
+  if (path === '/me/profile/edit') return { title: '프로필 수정', el: <ProfileForm route={route} mode="edit" /> }
+  if (['/me', '/me/scraps', '/me/scraps/jobs', '/me/scraps/news', '/me/activity'].includes(path)) return { title: '마이페이지', el: <MyPage path={path} /> }
+  if (path === '/privacy') return { title: '개인정보 처리방침', el: <Privacy /> }
+  if (path === '/terms') return { title: '이용약관', el: <Terms /> }
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    // 관리자가 아니면 관리자 화면이 있다는 것도 드러내지 않아요 → 404
+    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/users'].includes(path)
+    const edit = m('/admin/jobs/:id/edit') ?? m('/admin/news/:id/edit')
+    if (isAdmin && (known || edit)) return { title: '관리자', el: <Admin path={path} id={edit?.id} /> }
+  }
+  return { title: '페이지를 찾을 수 없어요', el: <NotFound /> }
+}
+
+export default function App() {
+  const route = useRoute()
+  const { me } = useStore()
+  const screen = resolve(route, !!me?.isAdmin)
+  useEffect(() => { document.title = screen.title === '아하' ? '아하 · 프로토타입' : `${screen.title} | 아하` }, [screen.title])
+
+  return (
+    <>
+      <a className="sr-only" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>본문으로 건너뛰기</a>
+      <ProtoBand />
+      <Header path={route.path} />
+      <main id="main" tabIndex={-1} style={{ outline: 'none' }}>{screen.el}</main>
+      <Footer />
+      <DemoSwitcher />
+    </>
+  )
+}

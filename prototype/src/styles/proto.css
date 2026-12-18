@@ -1,0 +1,56 @@
+/* 시안에 없던 작은 조각만 여기 둬요(같은 토큰으로). 프로토타입 전용 표시는 .proto-* / .demo-* 이름을 써요. */
+
+/* ── 프로토타입 안내 띠 ── */
+.proto-band { background: var(--gray-900); color: #fff; font-size: 12px; padding: 6px 16px; text-align: center; }
+.proto-band span { color: var(--lime-300); margin-left: 8px; }
+@media (max-width: 767px) { .proto-band span { display: none; } }
+
+/* ── 데모 상태 전환기 ── */
+.demo-switch { position: fixed; left: 16px; bottom: 16px; z-index: 30; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 10px; width: 228px; font-size: var(--text-xs); }
+.demo-head { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 8px; color: var(--color-text-sub); }
+.demo-x { width: 28px; height: 28px; border: 0; background: none; border-radius: var(--radius-sm); display: grid; place-items: center; color: var(--color-text-muted); cursor: pointer; }
+.demo-x:hover { background: var(--gray-100); }
+.demo-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.demo-seg button { height: 32px; border: 1px solid var(--gray-300); background: #fff; border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: 600; color: var(--color-text-sub); cursor: pointer; }
+.demo-seg button[aria-pressed="true"] { background: var(--gray-900); border-color: var(--gray-900); color: #fff; }
+.demo-reset { margin-top: 8px; width: 100%; height: 30px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; color: var(--color-text-sub); font-size: var(--text-xs); font-weight: 600; cursor: pointer; border-radius: var(--radius-sm); }
+.demo-reset:hover { background: var(--gray-100); }
+.demo-pill { width: auto; padding: 0 12px; height: 36px; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #fff; background: var(--gray-900); border-color: var(--gray-900); border-radius: var(--radius-full); cursor: pointer; }
+.demo-pill .icon { transform: rotate(180deg); }
+@media (max-width: 767px) { .demo-switch { left: 12px; bottom: 12px; } }
+
+/* ── 헤더 내 메뉴 펼침 ── */
+.me-wrap { position: relative; }
+.me-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 220px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 6px; z-index: 30; }
+.me-menu-head { padding: 10px 12px 8px; border-bottom: 1px solid var(--color-border); margin-bottom: 4px; display: grid; }
+.me-menu-head span { font-size: var(--text-xs); color: var(--color-text-muted); }
+.me-menu a, .me-menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: none; border-radius: var(--radius-md); color: var(--color-text); font-size: var(--text-sm); font-weight: 600; cursor: pointer; text-align: left; }
+.me-menu a:hover, .me-menu button:hover { background: var(--gray-50); text-decoration: none; }
+.me-menu .alert-dot.static { margin-left: auto; }
+
+/* ── 댓글 ⋯ 메뉴, 제자리 수정 ── */
+.more-wrap-c { position: relative; margin-left: auto; }
+.c-menu { position: absolute; right: 0; top: 34px; min-width: 120px; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: 4px; z-index: 5; }
+.c-menu button { display: flex; width: 100%; height: 40px; align-items: center; padding: 0 12px; border: 0; background: none; border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: 600; cursor: pointer; color: var(--color-text); }
+.c-menu button:hover { background: var(--gray-50); }
+.c-menu button.danger { color: var(--color-danger); }
+.c-edit { margin-top: 6px; }
+.c-edit .box { border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); padding: 10px 12px; background: #fff; }
+.c-edit textarea { width: 100%; border: 0; resize: vertical; font: inherit; min-height: 56px; outline: none; }
+.c-edit .bar { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.c-edit .bar .count { margin-right: auto; }
+.post-body.user-text { white-space: pre-wrap; }
+.comment .text { white-space: pre-wrap; }
+.count.over { color: var(--color-danger); }
+.notice-gone { text-align: center; }
+
+/* ── 로그인 화면의 프로토타입 안내 ── */
+.proto-note { margin-top: 20px; padding: 12px 14px; border: 1px dashed var(--gray-300); border-radius: var(--radius-md); display: grid; gap: 6px; font-size: var(--text-xs); color: var(--color-text-sub); }
+.proto-note b { color: var(--color-text); }
+.proto-note .btn { justify-self: start; }
+
+/* ── 디자인 CSS 충돌 보정: 관리자 상태 표시(.status)가 프로필 상태 메시지(p.status)에도 걸려요 ──
+   (components.css 끝에 추가된 .status 규칙. 원본은 고치지 않고 여기서만 되돌려요) */
+.profile-card p.status, .pf-main p.status, .member-card p.status { display: block; font-weight: inherit; }
+.profile-card p.status::before, .pf-main p.status::before, .member-card p.status::before { content: none; }
+.pf-main p.status { font-size: var(--text-body); }

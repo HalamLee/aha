@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react'
+import { GoogleG, Icon, LogoMark } from '../components/Icon'
+import { ME_ID, NEWBIE_ID } from '../mock'
+import { navigate, replace, safeNext, type Route } from '../lib/router'
+import { SIGNUP_KEY, useStore } from '../store/AppStore'
+import { consent } from '../store/actions'
+
+// SCR-AUTH-01 로그인 · SCR-AUTH-02 가입 동의 (AUTH-01·02·04)
+// 프로토타입이라 진짜 구글 로그인 대신 바로 로그인돼요.
+
+export function Login({ route }: { route: Route }) {
+  const { me, login, loginAsNewcomer } = useStore()
+  const next = safeNext(route.query.get('next'))
+  const failed = route.query.get('error') === '1'
+  const [entered, setEntered] = useState(false)
+
+  useEffect(() => { if (me && !entered) replace('/') }, [me, entered]) // 이미 로그인했으면 홈으로
+
+  const google = () => { setEntered(true); loginAsNewcomer(); navigate(`/signup?next=${encodeURIComponent(next)}`) }
+  const asMember = () => { setEntered(true); login(ME_ID); navigate(next) }
+
+  return (
+    <div className="auth-wrap"><div className="auth-card">
+      <div className="auth-intro">
+        <LogoMark />
+        <h1>아하에 오신 걸 환영해요</h1>
+        <p>SeSAC 핀테크 기획자 과정 수강생끼리 서로를 알고, 묻고, 나누는 곳이에요.</p>
+        <ul>
+          <li><Icon name="check" />수강생 프로필 카드로 서로 알기</li>
+          <li><Icon name="check" />질문·모임·정보를 한 게시판에서</li>
+          <li><Icon name="check" />매일 모아 오는 채용 공고와 소식</li>
+        </ul>
+      </div>
+      <div className="auth-action">
+        <h2>구글 계정으로 시작해요</h2>
+        {failed && <div className="notice notice-danger" role="alert"><Icon name="alert" size="sm" /><span>로그인하지 못했어요. 잠시 후 다시 시도해 주세요. 계속 안 되면 관리자에게 알려 주세요.</span></div>}
+        <button className="google-button" onClick={google}><GoogleG />Google로 계속하기</button>
+        <p className="fine">계속하면 <a href="#/terms">이용약관</a>과 <a href="#/privacy">개인정보 처리방침</a>을 확인한 것으로 봐요.</p>
+        <div className="proto-note">
+          <b>프로토타입 안내</b>
+          <span>위 버튼은 처음 온 사람으로 들어가 가입 동의 → 프로필 등록까지 이어져요.</span>
+          <button className="btn btn-secondary btn-sm" onClick={asMember}>이미 가입한 수강생으로 들어가기</button>
+          {!failed && <a href={`#/login?error=1&next=${encodeURIComponent(next)}`}>로그인 실패 화면 보기</a>}
+        </div>
+      </div>
+    </div></div>
+  )
+}
+
+export function Signup({ route }: { route: Route }) {
+  const { me, update, login } = useStore()
+  const next = safeNext(route.query.get('next'))
+  const [terms, setTerms] = useState(false)
+  const [privacy, setPrivacy] = useState(false)
+  // 동의 전에는 로그인되지 않은 상태예요. 구글 계정을 고른 직후(SIGNUP_KEY)에만 이 화면이 열려요.
+  const pending = !me && sessionStorage.getItem(SIGNUP_KEY) === '1'
+
+  useEffect(() => {
+    if (!me) { if (!pending) replace('/login') }
+    else if (me.consentedAt) replace(me.profile ? next : `/onboarding/profile?next=${encodeURIComponent(next)}`)
+  }, [me, pending, next])
+  if (me?.consentedAt || (!me && !pending)) return null
+
+  const agree = () => {
+    const id = me?.id ?? NEWBIE_ID
+    update((d) => consent(d, id))
+    login(id)
+    sessionStorage.removeItem(SIGNUP_KEY)
+    navigate(`/onboarding/profile?next=${encodeURIComponent(next)}`)
+  }
+
+  return (
+    <div className="auth-wrap"><form className="consent" onSubmit={(e) => { e.preventDefault(); if (terms && privacy) agree() }}>
+      <h1>시작하기 전에 동의가 필요해요</h1>
+      <p className="lead">두 가지만 확인하면 바로 시작할 수 있어요.</p>
+      <label className="check all"><input type="checkbox" checked={terms && privacy} onChange={(e) => { setTerms(e.target.checked); setPrivacy(e.target.checked) }} /><span>전체 동의</span></label>
+      <div className="items">
+        <div className="item"><div className="row">
+          <label className="check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span><span className="req">필수</span>이용약관 동의</span></label>
+          <a className="more" href="#/terms" target="_blank" rel="noopener">보기</a>
+        </div></div>
+        <div className="item"><div className="row">
+          <label className="check"><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span><span className="req">필수</span>개인정보 수집·이용 동의</span></label>
+          <a className="more" href="#/privacy" target="_blank" rel="noopener">자세히</a>
+        </div>
+          <dl className="summary"><dt>모으는 것</dt><dd>구글 계정 이름·이메일, 프로필에 직접 적은 정보</dd><dt>쓰는 곳</dt><dd>로그인, 수강생 프로필과 게시판 운영</dd><dt>보관 기간</dt><dd>탈퇴할 때까지 (탈퇴하면 바로 지워요)</dd></dl>
+        </div>
+      </div>
+      <p className="analytics"><Icon name="alert" size="sm" /><span>서비스 개선을 위해 GA4·Amplitude로 이용 기록을 모아요. 이름·이메일은 보내지 않아요. (프로토타입에는 분석 도구가 없어요)</span></p>
+      <button className="btn btn-primary btn-lg btn-block" disabled={!(terms && privacy)}>동의하고 시작하기</button>
+    </form></div>
+  )
+}

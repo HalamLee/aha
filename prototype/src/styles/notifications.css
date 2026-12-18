@@ -1,0 +1,111 @@
+/* 알림센터(헤더 종 아이콘 + 팝오버). 색·모양은 tokens.css 값만 써요.
+   데스크톱: 종 아래 팝오버(폭 420px, 높이 최대 화면의 70%) · 640px 이하: 화면 거의 전체를 덮는 시트. */
+
+/* ── 종 버튼 ── */
+.notif-wrap { position: relative; }
+.notif-btn {
+  position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px;
+  border: 0; border-radius: var(--radius-pill); background: var(--gray-50); color: var(--color-text); cursor: pointer;
+}
+.notif-btn:hover { background: var(--gray-100); }
+.notif-btn[aria-expanded="true"] { background: var(--gray-100); }
+.notif-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 14px; height: 14px; padding: 0 4px; box-sizing: content-box;
+  display: grid; place-items: center; border-radius: var(--radius-full); border: 2px solid #fff;
+  background: var(--red-600); color: #fff; font-size: 11px; font-weight: var(--weight-bold); line-height: 1; font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) { .notif-btn { width: 44px; height: 44px; } }
+
+/* ── 팝오버(데스크톱) ── */
+.notif-scrim { display: none; }
+.notif-panel {
+  position: fixed; top: var(--notif-top, 72px); right: var(--notif-right, 16px); z-index: 45;
+  display: flex; flex-direction: column; width: min(420px, calc(100vw - 24px)); min-height: 320px; max-height: 70vh; max-height: 70dvh;
+  background: var(--color-surface); border: 1px solid var(--gray-200); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg); outline: none; overflow: hidden;
+  animation: notif-pop var(--duration) var(--ease);
+}
+@keyframes notif-pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+.notif-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-4) var(--space-2); }
+.notif-head h2 { margin: 0 auto 0 0; font-size: var(--text-h3); font-weight: var(--weight-bold); letter-spacing: -0.02em; }
+.notif-readall {
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-accent-text); font: inherit; font-size: var(--text-xs); font-weight: var(--weight-semibold); cursor: pointer;
+}
+.notif-readall:hover:not(:disabled) { background: var(--lime-50); }
+.notif-readall:disabled { color: var(--color-text-disabled); cursor: default; }
+.notif-close { display: none; width: 36px; height: 36px; place-items: center; border: 0; border-radius: var(--radius-pill); background: var(--gray-50); color: var(--color-text); cursor: pointer; }
+.notif-close:hover { background: var(--gray-100); }
+
+/* 탭(전체·댓글·마감): 다른 화면의 알약 탭과 같은 모양 */
+.notif-tabs { display: flex; gap: var(--space-1); padding: 0 var(--space-4) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.notif-tabs [role="tab"] {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-text); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-semibold); cursor: pointer;
+}
+.notif-tabs [role="tab"]:hover { background: var(--gray-50); }
+.notif-tabs [role="tab"][aria-selected="true"] { background: #25262b; color: #fff; font-weight: var(--weight-bold); }
+.notif-tabs .cnt {
+  min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; display: inline-grid; place-items: center; border-radius: var(--radius-full);
+  background: var(--red-600); color: #fff; font-size: 11px; font-weight: var(--weight-bold); line-height: 1;
+}
+
+/* 목록: 팝오버 안에서만 스크롤 */
+.notif-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.notif-body ul { list-style: none; margin: 0; padding: 0; }
+.notif-body li + li { border-top: 1px solid var(--gray-100); }
+.notif-item { position: relative; display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); color: var(--color-text); }
+.notif-item:hover { background: var(--gray-50); text-decoration: none; }
+.notif-item[data-unread] { background: var(--lime-50); }
+.notif-item[data-unread]:hover { background: var(--lime-100); }
+.notif-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-full); background: var(--gray-100); color: var(--gray-700); }
+.notif-ic.k-comment, .notif-ic.k-reply { background: var(--lime-100); color: var(--lime-800); }
+.notif-ic.k-deadline { background: var(--warn-50); color: var(--warn-700); }
+.notif-ic.k-deadline.urgent { background: var(--red-50); color: var(--red-700); }
+.notif-text { flex: 1; min-width: 0; display: grid; gap: 2px; padding-right: var(--space-3); }
+.notif-lead { font-size: var(--text-sm); line-height: var(--leading-normal); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.notif-lead b { font-weight: var(--weight-bold); }
+.notif-snip { color: var(--color-text-sub); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-meta { display: flex; align-items: center; gap: var(--space-2); margin-top: 2px; color: var(--color-text-muted); font-size: var(--text-xs); min-height: 20px; }
+.notif-meta .ctx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notif-meta time { flex: none; }
+.notif-dot { position: absolute; top: 18px; right: var(--space-4); width: 8px; height: 8px; border-radius: 50%; background: var(--lime-600); }
+
+/* 빈 상태 */
+.notif-empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-12) var(--space-6); text-align: center; }
+.notif-empty .mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--gray-100); color: var(--gray-600); margin-bottom: var(--space-1); }
+.notif-empty b { font-size: var(--text-body); }
+.notif-empty p { margin: 0; color: var(--color-text-sub); font-size: var(--text-sm); line-height: var(--leading-normal); max-width: 28ch; }
+
+.notif-foot { margin: 0; padding: var(--space-2) var(--space-4); border-top: 1px solid var(--color-border); background: var(--gray-50); color: var(--color-text-muted); font-size: var(--text-xs); }
+
+/* 알림에서 넘어온 댓글을 잠깐 강조해요 */
+.comment { scroll-margin-top: 96px; }
+.comment.notif-focus { animation: notif-focus 2.6s var(--ease); border-radius: var(--radius-md); }
+@keyframes notif-focus {
+  0%, 60% { background: var(--lime-100); box-shadow: 0 0 0 8px var(--lime-100); }
+  100% { background: transparent; box-shadow: 0 0 0 8px transparent; }
+}
+
+/* ── 핸드폰: 화면 거의 전체를 덮는 시트 ── */
+@media (max-width: 640px) {
+  .notif-scrim { display: block; position: fixed; inset: 0; z-index: 44; background: rgba(0, 0, 0, 0.6); }
+  .notif-panel {
+    top: 16px; right: 0; left: 0; bottom: 0; width: auto; max-height: none; min-height: 0;
+    border: 0; border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: notif-sheet 220ms var(--ease);
+  }
+  .notif-close { display: inline-grid; }
+  .notif-head { padding-top: var(--space-4); }
+  .notif-tabs { overflow-x: auto; scrollbar-width: none; }
+  .notif-item { padding: var(--space-4); }
+  .notif-readall { height: 36px; }
+}
+@keyframes notif-sheet { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .notif-panel { animation: none; }
+  .comment.notif-focus { animation: none; background: var(--lime-100); box-shadow: 0 0 0 8px var(--lime-100); }
+}

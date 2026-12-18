@@ -1,0 +1,86 @@
+import { useState } from 'react'
+import { Empty } from '../components/bits'
+import { Icon } from '../components/Icon'
+import { pageWindow } from '../lib/paging'
+import { PostList } from '../components/PostList'
+import { useGuard } from '../components/useGuard'
+import { CATEGORY_NAME, type Category } from '../mock'
+import { navigate, type Route } from '../lib/router'
+import { useStore } from '../store/AppStore'
+import { visiblePosts } from '../store/selectors'
+
+// SCR-BOARD-01 게시판 목록 (BOARD-01·02, P1: 11 검색 · 12 공지 고정)
+
+const PER_PAGE = 20
+const CATS = ['free', 'meetup', 'info', 'ask'] as const
+const EMPTY_DESC: Record<string, string> = {
+  all: '첫 글을 남겨 볼까요?',
+  free: '편하게 나누고 싶은 이야기를 먼저 꺼내 보세요.',
+  meetup: '점심, 스터디, 주말 만남… 같이 하고 싶은 걸 먼저 제안해 보세요.',
+  info: '질문이나 유용한 자료를 먼저 나눠 보세요.',
+  ask: '불편한 점이나 바라는 기능을 관리자에게 알려 주세요.',
+}
+
+export default function Board({ route }: { route: Route }) {
+  const { db, state } = useStore()
+  const guard = useGuard()
+  const raw = route.query.get('category')
+  const cat: Category | null = CATS.includes(raw as Category) ? (raw as Category) : null
+  const wantPage = Math.max(1, Number(route.query.get('page')) || 1)
+  const [q, setQ] = useState('')
+
+  const href = (c: Category | null, p = 1) => `#/board?${new URLSearchParams({ ...(c ? { category: c } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
+  const write = () => { const to = `/board/new${cat ? `?category=${cat}` : ''}`; if (guard('profile', to)) navigate(to) }
+
+  const term = q.trim()
+  const all = visiblePosts(db).filter((p) => (!cat || p.category === cat) && (term.length < 2 || p.title.includes(term)))
+  const pinned = term.length < 2 ? all.filter((p) => p.pinned).slice(0, 3) : []
+  const normal = all.filter((p) => !p.pinned)
+  const pages = Math.max(1, Math.ceil(normal.length / PER_PAGE))
+  const page = Math.min(wantPage, pages) // 쪽 번호가 범위를 넘으면 마지막 쪽으로
+  const shown = [...(page === 1 ? pinned : []), ...normal.slice((page - 1) * PER_PAGE, page * PER_PAGE)]
+  const catName = cat ? CATEGORY_NAME[cat] : ''
+
+  return (
+    <div className="container page">
+      <div className="board-top">
+        <h1>게시판</h1>
+        {/* 비로그인은 글을 쓸 수 없어서 글쓰기 버튼을 숨겨요. 로그인은 아래 안내 띠 버튼 하나로 해요 */}
+        {state === 'guest' ? null : state === 'noprofile'
+          ? <div className="write-row hide-mobile"><span className="hint"><Icon name="lock" size="sm" />프로필 등록 후 쓸 수 있어요</span><button className="btn btn-primary" onClick={write}><Icon name="pen" />글쓰기</button></div>
+          : <button className="btn btn-primary hide-mobile" onClick={write}><Icon name="pen" />글쓰기</button>}
+      </div>
+      <nav className="tabs board-tabs" aria-label="카테고리">
+        <a href={href(null)} aria-current={!cat ? 'page' : undefined}>전체</a>
+        {CATS.map((c) => <a key={c} href={href(c)} aria-current={cat === c ? 'page' : undefined}>{CATEGORY_NAME[c]}</a>)}
+      </nav>
+      <div className="chip-row scroll only-mobile">
+        <a className="chip" href={href(null)} aria-current={!cat ? 'true' : undefined}>전체</a>
+        {CATS.map((c) => <a key={c} className="chip" href={href(c)} aria-current={cat === c ? 'true' : undefined}>{CATEGORY_NAME[c]}</a>)}
+      </div>
+      {state === 'guest' && (
+        <div className="prompt-banner">
+          <span className="pb-icon"><Icon name="user" /></span>
+          <div className="pb-text"><strong>로그인하면 글을 읽고 이야기에 참여할 수 있어요</strong><span>지금은 제목만 보여요. 작성자 이름은 수강생끼리만 보여요.</span></div>
+          <a className="btn btn-strong btn-sm" href="#/login?next=%2Fboard">Google로 로그인</a>
+        </div>
+      )}
+      {state !== 'guest' && <div className="board-tools">
+        <label className="search"><span className="sr-only">제목 검색</span><Icon name="search" /><input className="input" placeholder="제목으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        {term.length === 1 && <span className="help">두 글자 이상 입력해 주세요</span>}
+      </div>}
+      {shown.length > 0 ? <PostList posts={shown} /> : term.length >= 2
+        ? <Empty icon="search" title="검색 결과가 없어요" desc="다른 낱말로 찾아보세요." action={<button className="btn btn-secondary" onClick={() => setQ('')}>검색 지우기</button>} />
+        : <Empty icon="message" title={`아직 ${catName ? `${catName} ` : ''}글이 없어요`} desc={EMPTY_DESC[cat ?? 'all']}
+          action={<button className="btn btn-primary" onClick={write}><Icon name="pen" />{cat === 'meetup' ? '첫 모임 제안하기' : '첫 글 쓰기'}</button>} />}
+      {pages > 1 && (
+        <nav className="pager" aria-label="페이지">
+          {page > 1 && <a href={href(cat, page - 1)} aria-label="이전"><Icon name="chevron-left" size="sm" /></a>}
+          {pageWindow(page, pages).map((p) => <a key={p} href={href(cat, p)} aria-current={page === p ? 'page' : undefined}>{p}</a>)}
+          {page < pages && <a href={href(cat, page + 1)} aria-label="다음"><Icon name="chevron-right" size="sm" /></a>}
+        </nav>
+      )}
+      {state !== 'guest' && <button className="fab" aria-label="글쓰기" onClick={write}><Icon name="plus" /></button>}
+    </div>
+  )
+}

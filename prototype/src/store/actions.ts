@@ -1,0 +1,90 @@
+import type { Category, Comment, Db, Job, News, Post, Profile, Scrap } from '../mock'
+import { nowIso } from '../lib/time'
+
+// 데이터를 바꾸는 순수 함수들이에요. 항상 새 객체를 돌려줘요(원본은 그대로).
+// 실제 서비스에서는 이 자리가 서버 API 호출로 바뀌어요.
+
+export const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+const mapById = <T extends { id: string }>(list: T[], id: string, fn: (x: T) => T) => list.map((x) => (x.id === id ? fn(x) : x))
+
+export function saveProfile(db: Db, userId: string, profile: Omit<Profile, 'registeredAt' | 'updatedAt'>): Db {
+  const now = nowIso()
+  return { ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: { ...profile, registeredAt: u.profile?.registeredAt ?? now, updatedAt: now } })) }
+}
+
+export const consent = (db: Db, userId: string): Db => ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, consentedAt: nowIso() })) })
+
+export const resetNewbie = (db: Db, userId: string): Db =>
+  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: undefined, consentedAt: u.consentedAt ?? nowIso() })) })
+
+export function createPost(db: Db, authorId: string, input: { category: Category; title: string; body: string }, id: string): Db {
+  const post: Post = { id, authorId, ...input, views: 0, viewedBy: [], createdAt: nowIso() }
+  return { ...db, posts: [...db.posts, post] }
+}
+
+export const updatePost = (db: Db, id: string, input: { category: Category; title: string; body: string }): Db =>
+  ({ ...db, posts: mapById(db.posts, id, (p) => ({ ...p, ...input, updatedAt: nowIso() })) })
+
+export const deletePost = (db: Db, id: string, by: 'author' | 'admin'): Db =>
+  ({ ...db, posts: mapById(db.posts, id, (p) => ({ ...p, deletedAt: nowIso(), deletedBy: by })) })
+
+/** BOARD-03: 로그인한 사람마다 한 번, 작성자 본인은 세지 않아요 */
+export const viewPost = (db: Db, id: string, userId: string): Db =>
+  ({ ...db, posts: mapById(db.posts, id, (p) => (p.authorId === userId || p.viewedBy.includes(userId) ? p : { ...p, views: p.views + 1, viewedBy: [...p.viewedBy, userId] })) })
+
+export function addComment(db: Db, postId: string, authorId: string, body: string, parentId?: string): Db {
+  const c: Comment = { id: uid('c'), postId, authorId, body, createdAt: nowIso(), ...(parentId ? { parentId } : {}) }
+  return { ...db, comments: [...db.comments, c] }
+}
+
+export const editComment = (db: Db, id: string, body: string): Db =>
+  ({ ...db, comments: mapById(db.comments, id, (c) => ({ ...c, body, updatedAt: nowIso() })) })
+
+export const deleteComment = (db: Db, id: string, by: 'author' | 'admin'): Db =>
+  ({ ...db, comments: mapById(db.comments, id, (c) => ({ ...c, deletedAt: nowIso(), deletedBy: by })) })
+
+export function toggleHeart(db: Db, key: string, userId: string): Db {
+  const list = db.hearts[key] ?? []
+  const next = list.includes(userId) ? list.filter((u) => u !== userId) : [...list, userId]
+  return { ...db, hearts: { ...db.hearts, [key]: next } }
+}
+
+export function toggleScrap(db: Db, userId: string, type: Scrap['type'], targetId: string): [Db, boolean] {
+  const has = db.scraps.some((s) => s.userId === userId && s.type === type && s.targetId === targetId)
+  const scraps = has
+    ? db.scraps.filter((s) => !(s.userId === userId && s.type === type && s.targetId === targetId))
+    : [{ userId, type, targetId, at: nowIso() }, ...db.scraps]
+  return [{ ...db, scraps }, !has]
+}
+
+export const setJobHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, hidden })) })
+export const setNewsHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...db, news: mapById(db.news, id, (n) => ({ ...n, hidden })) })
+
+export type JobInput = Pick<Job, 'platform' | 'platformEtc' | 'company' | 'title' | 'url' | 'role' | 'career' | 'location' | 'domain' | 'content' | 'hidden'> & { deadline?: string }
+export function saveJob(db: Db, input: JobInput, id?: string): Db {
+  if (id) return { ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, ...input, deadline: input.deadline || undefined })) }
+  const now = nowIso()
+  const job: Job = { id: uid('j'), ...input, deadline: input.deadline || undefined, postedAt: now, collectedAt: now }
+  return { ...db, jobs: [job, ...db.jobs] }
+}
+export const deleteJob = (db: Db, id: string): Db => ({ ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, deletedAt: nowIso() })) })
+
+export type NewsInput = Pick<News, 'platform' | 'platformEtc' | 'outlet' | 'title' | 'url' | 'category' | 'publishedAt' | 'content' | 'hidden'> & { summary?: string }
+export function saveNews(db: Db, input: NewsInput, id?: string): Db {
+  if (id) return { ...db, news: mapById(db.news, id, (n) => ({ ...n, ...input })) }
+  const n: News = { id: uid('n'), ...input, collectedAt: nowIso() }
+  return { ...db, news: [n, ...db.news] }
+}
+export const deleteNews = (db: Db, id: string): Db => ({ ...db, news: mapById(db.news, id, (n) => ({ ...n, deletedAt: nowIso() })) })
+
+/** SRC-04 지금 모으기(흉내): GeekNews 피드를 다시 읽어 성공으로 바꿔요 */
+export function collectNow(db: Db): Db {
+  const now = nowIso()
+  return {
+    ...db,
+    lastCollectAt: now,
+    sources: db.sources.map((s) => ({ ...s, status: 'ok' as const, error: undefined, lastSuccessAt: now, lastTriedAt: now })),
+  }
+}
+
+export const setUserStatus = (db: Db, id: string, status: 'active' | 'suspended'): Db => ({ ...db, users: mapById(db.users, id, (u) => ({ ...u, status })) })

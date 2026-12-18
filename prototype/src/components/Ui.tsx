@@ -1,0 +1,121 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { currentHref, navigate } from '../lib/router'
+import { GoogleG, Icon } from './Icon'
+import { MemberCard } from './MemberCard'
+import type { User } from '../mock'
+
+// 공통 창과 토스트: CMP-GATE-LOGIN · CMP-GATE-PROFILE · CMP-CONFIRM · CMP-TOAST · 수강생 카드 창
+
+interface ToastOpt { msg: string; link?: { href: string; label: string }; error?: boolean }
+interface ConfirmOpt { title: string; desc?: string; ok?: string; danger?: boolean; onOk: () => void }
+type Gate = { kind: 'login' | 'profile'; next: string; text?: string }
+
+interface Ui {
+  toast: (msg: string, link?: ToastOpt['link']) => void
+  gate: (kind: Gate['kind'], next?: string, text?: string) => void
+  confirm: (opt: ConfirmOpt) => void
+  /** 글쓴이 이름을 누르면 수강생 목록과 같은 카드를 창으로 띄워요 */
+  member: (user: User) => void
+}
+
+const Ctx = createContext<Ui | null>(null)
+
+export function UiProvider({ children }: { children: ReactNode }) {
+  const [toast, setToast] = useState<ToastOpt | null>(null)
+  const [gate, setGate] = useState<Gate | null>(null)
+  const [confirm, setConfirm] = useState<ConfirmOpt | null>(null)
+  const [member, setMember] = useState<User | null>(null)
+  const timer = useRef<number>(undefined)
+
+  const api = useMemo<Ui>(() => ({
+    toast: (msg, link) => {
+      window.clearTimeout(timer.current)
+      setToast({ msg, link })
+      timer.current = window.setTimeout(() => setToast(null), 3000)
+    },
+    gate: (kind, next, text) => setGate({ kind, next: next ?? currentHref(), text }),
+    confirm: (opt) => setConfirm(opt),
+    member: (user) => setMember(user),
+  }), [])
+
+  const closeGate = useCallback(() => setGate(null), [])
+  // 다른 화면으로 가면 열려 있던 안내·확인 창은 닫아요 (뒤로 가기 포함)
+  useEffect(() => {
+    const off = () => { setGate(null); setConfirm(null); setMember(null) }
+    window.addEventListener('hashchange', off)
+    return () => window.removeEventListener('hashchange', off)
+  }, [])
+  const go = (to: string) => { setGate(null); navigate(to) }
+
+  return (
+    <Ctx.Provider value={api}>
+      {children}
+      {member && (
+        <Dialog onClose={() => setMember(null)} labelId="mc-dlg" wide>
+          <span id="mc-dlg" className="sr-only">{member.profile?.name} 수강생 카드</span>
+          <MemberCard user={member} />
+        </Dialog>
+      )}
+      {gate?.kind === 'login' && (
+        <Dialog onClose={closeGate} labelId="gl-t">
+          <span className="dlg-mark"><Icon name="user" size="lg" /></span>
+          <h2 id="gl-t">로그인이 필요해요</h2>
+          <div className="dlg-actions">
+            <button className="google-button" onClick={() => go(`/login?next=${encodeURIComponent(gate.next)}`)}><GoogleG />Google로 계속하기</button>
+          </div>
+        </Dialog>
+      )}
+      {gate?.kind === 'profile' && (
+        <Dialog onClose={closeGate} labelId="gp-t">
+          <span className="dlg-mark"><Icon name="idcard" size="lg" /></span>
+          <h2 id="gp-t">프로필을 등록하면 함께할 수 있어요</h2>
+          <p>서로 알아야 교류가 시작돼요. 필수 항목 네 가지만 채우면 바로 글쓰기·댓글·좋아요가 열려요.</p>
+          <div className="dlg-actions">
+            <button className="btn btn-strong btn-lg" onClick={() => go(`/onboarding/profile?next=${encodeURIComponent(gate.next)}`)}>프로필 등록하기</button>
+            <button className="btn btn-ghost" onClick={closeGate}>다음에 할게요</button>
+          </div>
+        </Dialog>
+      )}
+      {confirm && (
+        <Dialog onClose={() => setConfirm(null)} labelId="cf-t" confirm>
+          <h2 id="cf-t">{confirm.title}</h2>
+          {confirm.desc && <p>{confirm.desc}</p>}
+          <div className="dlg-actions row2">
+            <button className="btn btn-secondary btn-lg" onClick={() => setConfirm(null)}>취소</button>
+            <button className={`btn btn-lg ${confirm.danger === false ? 'btn-strong' : 'btn-danger-fill'}`} onClick={() => { setConfirm(null); confirm.onOk() }}>{confirm.ok ?? '삭제'}</button>
+          </div>
+        </Dialog>
+      )}
+      {toast && (
+        <div className="toast-dock">
+          <div className={`toast${toast.error ? ' error' : ''}`} role="status">
+            <Icon name="check" size="sm" />{toast.msg}
+            {toast.link && <a href={`#${toast.link.href}`} style={{ pointerEvents: 'auto' }}>{toast.link.label}</a>}
+          </div>
+        </div>
+      )}
+    </Ctx.Provider>
+  )
+}
+
+function Dialog({ children, onClose, labelId, confirm, wide }: { children: ReactNode; onClose: () => void; labelId: string; confirm?: boolean; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className={`dialog${confirm ? ' confirm' : ''}${wide ? ' member-dlg' : ''}`} role={confirm ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={labelId}>
+        {!confirm && <button className="dlg-close" aria-label="닫기" onClick={onClose}><Icon name="x" /></button>}
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function useUi(): Ui {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('UiProvider 안에서만 쓸 수 있어요')
+  return v
+}

@@ -1,0 +1,141 @@
+import { lazy, Suspense, useEffect, useState, type FormEvent, type MouseEvent } from 'react'
+import { CatTag, charLen, Empty } from '../components/bits'
+import { BODY_LIMIT, bodyToEditorHtml, bodyToSave } from '../lib/richtext'
+import { Icon } from '../components/Icon'
+import { useUi } from '../components/Ui'
+import { CATEGORY_HELP, type Category } from '../mock'
+import { navigate, replace, type Route } from '../lib/router'
+import { useStore } from '../store/AppStore'
+import { createPost, uid, updatePost } from '../store/actions'
+
+// 편집기(Tiptap)는 글쓰기·수정 화면에서만 쓰니까 그때 내려받아요(첫 화면이 무거워지지 않게)
+const RichEditor = lazy(() => import('../components/RichEditor'))
+
+// SCR-BOARD-03 글쓰기 · SCR-BOARD-04 글 수정 (BOARD-04·05)
+
+const CATS: Category[] = ['free', 'meetup', 'info', 'ask']
+
+/** 로그인·프로필이 없으면 거쳐 갈 곳으로 보내요 (AUTH-04) */
+export function useNeedProfile(next: string) {
+  const { state } = useStore()
+  useEffect(() => {
+    if (state === 'guest') replace(`/login?next=${encodeURIComponent(next)}`)
+    else if (state === 'noprofile') replace(`/onboarding/profile?next=${encodeURIComponent(next)}`)
+  }, [state, next])
+  return state === 'member' || state === 'admin'
+}
+
+export default function Write({ route, editId }: { route: Route; editId?: string }) {
+  const { db, me, update } = useStore()
+  const ui = useUi()
+  const ok = useNeedProfile(route.href)
+  const editing = editId ? db.posts.find((p) => p.id === editId && !p.deletedAt) : undefined
+  const preset = route.query.get('category') as Category | null
+  const [cat, setCat] = useState<Category | null>(editing?.category ?? (preset && CATS.includes(preset) ? preset : null))
+  const [title, setTitle] = useState(editing?.title ?? '')
+  // 본문은 HTML로 저장해요. 예전 일반 텍스트 글은 불러올 때 문단·줄바꿈을 살려 HTML로 바꿔요.
+  const [initialBody] = useState(() => bodyToEditorHtml(editing?.body ?? ''))
+  const [body, setBody] = useState(initialBody)
+  const [bLen, setBLen] = useState(0)
+  const [hasText, setHasText] = useState(false)
+  const [baseBody, setBaseBody] = useState<string | null>(null) // 편집기가 정리한 처음 내용(바뀌었는지 비교용)
+  const [tried, setTried] = useState(false)
+
+  // 붙여 넣은 글이 상한을 넘으면 통째로 버리지 않고 상한까지만 넣고 알려 줘요
+  const clip = (v: string, max: number, msg: string) => {
+    const chars = [...v]
+    if (chars.length <= max) return v
+    ui.toast(`${msg}. 넘는 부분은 잘랐어요`)
+    return chars.slice(0, max).join('')
+  }
+
+  const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) : !!(cat || title.trim() || hasText)
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  if (!ok) return null
+  if (editId && (!editing || editing.authorId !== me?.id)) {
+    return <div className="container container-narrow page"><Empty icon="lock" title="수정할 수 없는 글이에요" desc="내가 쓴 글만 고칠 수 있어요." action={<a className="btn btn-secondary" href="#/board">목록으로</a>} /></div>
+  }
+
+  const tLen = charLen(title)
+  const errs = { cat: !cat, title: tLen < 2, body: !hasText }
+  const valid = !errs.cat && !errs.title && !errs.body
+  const backTo = editing ? `/board/${editing.id}` : '/board'
+
+  const leave = (e: MouseEvent) => {
+    e.preventDefault()
+    if (!dirty) return navigate(backTo)
+    ui.confirm({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: () => navigate(backTo) })
+  }
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault()
+    setTried(true)
+    // 빈 필수 항목이 있으면 첫 번째 빈 곳으로 초점을 옮기고 빨간 테두리를 보여 줘요
+    if (!valid || !cat || !me) {
+      const first = errs.cat ? 'input[name="cat"]' : errs.title ? '#tt' : '#bd'
+      document.querySelector<HTMLElement>(first)?.focus()
+      return
+    }
+    const input = { category: cat, title: title.trim(), body: bodyToSave(body) }
+    if (editing) {
+      update((d) => updatePost(d, editing.id, input))
+      navigate(`/board/${editing.id}`)
+      ui.toast('저장했어요')
+    } else {
+      const newId = uid('p')
+      update((d) => createPost(d, me.id, input, newId))
+      navigate(`/board/${newId}`)
+      ui.toast('글을 올렸어요')
+    }
+  }
+
+  return (
+    <div className="container container-narrow page">
+      <a className="back" href={`#${backTo}`} onClick={leave}><Icon name="chevron-left" size="sm" />{editing ? '글로 돌아가기' : '게시판'}</a>
+      <div className="page-head"><div>
+        <h1>{editing ? '글 수정' : '글쓰기'}</h1>
+        {editing && <p>고친 뒤 저장하면 글에 (수정됨)이 붙어요.</p>}
+      </div></div>
+      <form className="write-card" onSubmit={submit}>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label" style={{ marginBottom: 8 }}>카테고리<span className="req">*</span></legend>
+          <div className={`cat-pick${tried && errs.cat ? ' invalid' : ''}`}>
+            {CATS.map((c) => (
+              <label key={c} className={cat === c ? 'on' : ''}>
+                <input type="radio" name="cat" className="sr-only" checked={cat === c} onChange={() => setCat(c)} />
+                <b><CatTag c={c} /></b><span>{CATEGORY_HELP[c]}</span>
+              </label>
+            ))}
+          </div>
+          {tried && errs.cat && <p className="field-error"><Icon name="alert" size="sm" />카테고리를 골라 주세요</p>}
+        </fieldset>
+        <div className="field">
+          <label className="label" htmlFor="tt">제목<span className="req">*</span></label>
+          <input className="input" id="tt" value={title} aria-invalid={tried && errs.title} placeholder="무엇에 대한 글인지 한 줄로 적어 주세요"
+            onChange={(e) => setTitle(clip(e.target.value.replace(/\n/g, ''), 100, '제목은 100자까지만 쓸 수 있어요'))} />
+          {tried && errs.title && <p className="field-error"><Icon name="alert" size="sm" />제목은 2자 이상 적어 주세요</p>}
+          <p className={`count${tLen >= 100 ? ' over' : ''}`}>{tLen} / 100</p>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="bd" onClick={(e) => { e.preventDefault(); document.getElementById('bd')?.focus() }}>본문<span className="req">*</span></label>
+          <Suspense fallback={<div className="rte" aria-busy="true"><div className="rte-bar" /><div className="rte-content" /></div>}>
+            <RichEditor id="bd" initialHtml={initialBody} invalid={tried && errs.body} notify={(m) => ui.toast(m)} onReady={setBaseBody}
+              onChange={(html, n, text) => { setBody(html); setBLen(n); setHasText(text) }} />
+          </Suspense>
+          {tried && errs.body && <p className="field-error"><Icon name="alert" size="sm" />본문을 적어 주세요</p>}
+          <p className={`count${bLen >= BODY_LIMIT ? ' over' : ''}`} aria-live="polite">{bLen.toLocaleString()} / 5,000</p>
+        </div>
+      </form>
+      <div className="write-actions">
+        <a className="btn btn-secondary btn-lg" href={`#${backTo}`} onClick={leave}>취소</a>
+        {editing
+          ? <button className="btn btn-strong btn-lg" onClick={() => submit()}>저장</button>
+          : <button className="btn btn-primary btn-lg" onClick={() => submit()}>등록</button>}
+      </div>
+    </div>
+  )
+}

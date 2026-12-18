@@ -1,0 +1,113 @@
+/* 인프런 스타일 적용(2026-12): 부품 모양만 덮어써요. 색 값은 tokens.css에서 바꿨어요.
+   기준: docs/source/inflearn-design-reference.md. 인프런 이름·로고·문구는 쓰지 않아요.
+   원본 design/components.css는 그대로 두고, 이 파일을 pages.css 다음에 불러와요. */
+
+/* ── 상단 메뉴: 알약형 버튼 ── */
+.site-header { background: rgba(255, 255, 255, 0.96); border-bottom: 1px solid var(--gray-200); }
+.nav a { height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-pill); color: var(--color-text-sub); font-weight: var(--weight-semibold); }
+.nav a:hover { background: var(--gray-50); }
+.nav a[aria-current="page"] { background: var(--gray-100); color: var(--color-text); font-weight: var(--weight-bold); box-shadow: none; border-radius: var(--radius-pill); }
+.me-button { border-color: transparent; background: var(--gray-50); border-radius: var(--radius-pill); }
+.me-button:hover { background: rgba(241, 243, 245, 0.65); }
+.menu-btn { border-radius: var(--radius-pill); background: var(--gray-50); }
+.drawer nav a { border-radius: var(--radius-md); }
+.drawer nav a[aria-current="page"] { background: var(--gray-100); color: var(--color-text); font-weight: var(--weight-bold); }
+
+/* ── 버튼: 흰 글자는 #007a45(5.43:1) 이상 진한 초록 위에만 ── */
+.btn { border-radius: var(--radius-md); }
+.btn-primary { background: var(--lime-700); color: #fff; }
+.btn-primary:hover { background: var(--lime-800); }
+.btn-strong { background: #25262b; color: #fff; }
+.btn-strong:hover { background: #000; }
+.btn-secondary { background: #fff; border-color: var(--gray-300); color: var(--color-text); }
+.btn-secondary:hover { background: var(--gray-50); }
+.btn-ghost:hover { background: var(--gray-50); }
+.btn-sm { border-radius: var(--radius-md); }
+.btn[disabled], .btn[aria-disabled="true"] { background: var(--gray-100); color: var(--gray-600); border-color: transparent; }
+.google-button { border-color: var(--gray-300); }
+.google-button:hover { background: var(--gray-50); }
+.fab { background: var(--lime-400); color: var(--gray-900); box-shadow: var(--shadow-md); }
+
+/* ── 입력: 8px 모서리 ── */
+.input, .textarea, .select { border-radius: var(--radius-md); }
+.c-input .box, .c-edit .box { border-radius: var(--radius-md); }
+
+/* ── 배지: 4px · 11px 굵게 · 높이 20px ── */
+.tag { height: 20px; padding: 0 6px; border-radius: var(--radius-sm); font-size: 11px; font-weight: var(--weight-bold); line-height: 1; }
+.tag-free { background: var(--gray-100); color: var(--gray-700); }  /* 자유: 회색 7.35:1 */
+.tag-meet { background: var(--amber-50); color: var(--amber-700); } /* 모임·PM: 청록 5.15:1 */
+.tag-info { background: var(--sky-50); color: var(--sky-700); }     /* 정보·개발: 파랑 4.52:1 */
+.tag-job { background: var(--lime-50); color: var(--lime-700); }    /* 희망·핀테크: 초록 4.95:1 */
+.tag-outline { border-color: var(--gray-300); color: var(--gray-700); }
+.dday, .new-badge, .badge-author, .src-pill { border-radius: var(--radius-sm); font-size: 11px; font-weight: var(--weight-bold); }
+.dday { background: var(--lime-50); color: var(--lime-700); }
+
+/* ── 칩: 알약형 36px, 면 rgba(73,80,87,0.1) ── */
+.chip { height: 36px; padding: 0 18px; border-radius: var(--radius-pill); border-color: transparent; background: rgba(73, 80, 87, 0.1); color: var(--gray-700); font-weight: var(--weight-semibold); }
+.chip:hover { background: rgba(73, 80, 87, 0.12); color: var(--color-text); }
+.chip[aria-pressed="true"], .chip[aria-current="true"] { background: #25262b; border-color: #25262b; color: #fff; }
+.chip.picked { background: #25262b; border-color: #25262b; color: #fff; }
+.chip-wrap .chip { height: 36px; }
+
+/* ── 탭: 선택은 #25262b 면에 흰 글자 14px 굵게, 나머지는 투명 ── */
+.tabs { gap: var(--space-1); border-bottom: 0; padding-bottom: var(--space-2); }
+.tabs a { height: 36px; padding: 0 var(--space-4); border-radius: var(--radius-pill); border-bottom: 0; margin-bottom: 0; font-size: var(--text-sm); color: var(--color-text); }
+.tabs a:hover { background: var(--gray-50); }
+.tabs a[aria-current="page"] { background: #25262b; color: #fff; font-weight: var(--weight-bold); }
+.tabs a[aria-current="page"] .cnt { color: #fff; }
+.tabs a[aria-current="page"] .p1 { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+
+/* ── 카드: 8px · 그림자 없음 · 1px #e9ecef ── */
+.card, .profile-card, .post-list, .info-card, .post, .comments-sec, .scrap-list, .write-card, .form-card, .pf-main, .pf-sec,
+.prose, .adm-form, .table-scroll, .collect-bar, .quick-links a, .home-card, .hero-facts li, .sk, .auth-card, .consent, .mini-list {
+  border-radius: var(--radius-lg); box-shadow: none; border-color: var(--gray-200);
+}
+a.profile-card:hover, a.info-card:hover, .quick-links a:hover { border-color: var(--lime-400); box-shadow: none; }
+.post-row:hover { background: var(--gray-50); }
+.post-row.notice-row { background: var(--gray-50); }
+
+/* ── 반응 버튼 ── */
+.react-btn { border-radius: var(--radius-pill); border-color: var(--gray-300); }
+.react-btn:hover { text-decoration: none; }
+.react-btn.scrap[aria-pressed="true"] { background: var(--lime-50); border-color: var(--lime-400); color: var(--lime-900); }
+.react-btn.scrap[aria-pressed="true"] .icon { fill: var(--lime-400); stroke: var(--lime-700); }
+.icon-btn { border-radius: var(--radius-md); }
+.icon-btn[aria-pressed="true"] { background: var(--lime-50); border-color: var(--lime-400); color: var(--lime-700); }
+.icon-btn[aria-pressed="true"] .icon { fill: var(--lime-400); }
+
+/* ── 선택 표시: 초록 #00c471은 면·선·점에만 ── */
+.seg label.on { background: var(--lime-50); border-color: var(--lime-400); color: var(--gray-900); box-shadow: inset 0 0 0 1px var(--lime-400); }
+.cat-pick label.on { border-color: var(--lime-400); background: var(--lime-50); box-shadow: inset 0 0 0 1px var(--lime-400); }
+.switch .tg.on { background: var(--lime-400); }
+.check input:checked { background-color: var(--lime-400); border-color: var(--lime-400); }
+.tg-mini { background: var(--lime-400); }
+
+/* ── 메뉴·팝오버: 흰 바탕 + 1px #e9ecef + 겹 그림자 ── */
+.me-menu, .c-menu, .demo-switch { border: 1px solid var(--gray-200); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
+.me-menu a, .me-menu button, .c-menu button { border-radius: var(--radius-md); padding: 10px 12px; }
+
+/* ── 모달: 16px 모서리, 배경 rgba(0,0,0,0.6) ── */
+.scrim, .drawer-scrim { background: rgba(0, 0, 0, 0.6); }
+.dialog { border-radius: var(--radius-modal); box-shadow: var(--shadow-modal); }
+.dialog .dlg-mark { border-radius: var(--radius-md); background: var(--lime-50); color: var(--lime-700); }
+.lock-card .dialog { border-radius: var(--radius-modal); box-shadow: var(--shadow-modal); }
+@media (max-width: 767px) {
+  .dialog { border-radius: var(--radius-modal) var(--radius-modal) 0 0; }
+  .lock-card .dialog { border-radius: var(--radius-modal); }
+}
+
+/* ── 첫 화면·안내 면: 옅은 초록 위 진한 글자 ── */
+.hero { background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
+.display { color: var(--gray-900); }
+.hero-sub { color: var(--gray-700); }
+.eyebrow { color: var(--lime-700); }
+.hf-ic { background: var(--lime-50); color: var(--lime-700); border-radius: var(--radius-md); }
+.auth-intro { background: var(--gray-50); color: var(--gray-900); }
+.auth-intro h1 { color: var(--gray-900); }
+.auth-intro p { color: var(--gray-700); }
+.auth-intro li .icon { color: var(--lime-700); }
+.profile-strip { background: var(--lime-50); border-bottom-color: var(--lime-200); color: var(--gray-900); }
+.profile-strip .icon { color: var(--lime-700); }
+.profile-strip .close:hover { background: var(--lime-100); }
+.prompt-banner { border-radius: var(--radius-lg); }
+.toast { background: var(--gray-900); }

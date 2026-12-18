@@ -1,0 +1,140 @@
+// 더미 데이터와 화면이 함께 쓰는 모양이에요. 실제 서비스로 옮길 때 API 응답 타입의 출발점으로 쓰면 돼요.
+
+export type Goal = 'edu' | 'job' | 'both'
+export type Gender = 'f' | 'm'
+export type Tone = 1 | 2 | 3 | 4 | 5 // 아바타 바탕: 1 연두 · 2 하늘 · 3 호박 · 4 산호 · 5 회색
+
+export interface Profile {
+  name: string
+  status: string
+  goal: Goal
+  prevJobs: string[] // SPEC 4.4 직무 코드
+  prevJobEtc?: string
+  prevDomains: string[] // 도메인 + 전공 코드
+  prevDomainEtc?: string
+  wantJobs: string[]
+  wantJobEtc?: string
+  wantDomains: string[]
+  wantDomainEtc?: string
+  sido?: string
+  sigungu?: string
+  gender: Gender
+  photo: string // 프로필 사진(dataURL, 256px 정사각형). 가입·저장할 때 꼭 있어야 해요
+  registeredAt: string
+  updatedAt: string
+}
+
+export interface User {
+  id: string
+  googleName: string
+  email: string // 화면에 보이지 않아요(관리자 회원 관리만)
+  isAdmin: boolean
+  status: 'active' | 'suspended'
+  joinedAt: string
+  consentedAt?: string // 가입 동의(AUTH-02)를 마친 시각
+  tone: Tone
+  profile?: Profile
+}
+
+export type Category = 'free' | 'meetup' | 'info' | 'ask'
+
+export interface Post {
+  id: string
+  authorId: string
+  category: Category
+  title: string
+  body: string
+  views: number
+  viewedBy: string[]
+  pinned?: boolean // 공지 고정(BOARD-12, P1)
+  createdAt: string
+  updatedAt?: string
+  deletedAt?: string
+  deletedBy?: 'author' | 'admin'
+}
+
+export interface Comment {
+  id: string
+  postId: string
+  parentId?: string
+  authorId: string
+  body: string
+  createdAt: string
+  updatedAt?: string
+  deletedAt?: string
+  deletedBy?: 'author' | 'admin'
+}
+
+export type HeartTarget = 'post' | 'comment'
+
+export interface Scrap {
+  userId: string
+  type: 'post' | 'job' | 'news'
+  targetId: string
+  at: string
+}
+
+// 채용·소식은 관리자가 직접 등록해요(붙여 넣기 또는 Claude가 폼을 채움). GeekNews만 공식 피드로 자동으로 들어와요.
+export type JobPlatform = 'wanted' | 'saramin' | 'jobkorea' | 'remember' | 'rocketpunch' | 'jumpit' | 'company' | 'etc'
+export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'etc'
+
+export interface Job {
+  id: string
+  platform: JobPlatform // 어느 채용 플랫폼에서 왔는지
+  platformEtc?: string // platform이 'etc'일 때 직접 적은 이름
+  company: string
+  title: string
+  role: string // SPEC 8.3 채용 직무 코드
+  career: string // SPEC 8.3 경력 코드
+  location: string
+  deadline?: string // YYYY-MM-DD, 없으면 상시
+  recruitClosed?: boolean // 원문에서 모집이 마감된 공고
+  domain: string // 정렬용, 화면에는 안 보여요
+  url: string
+  content: string // 붙여 넣은 원문 본문(회사 소개·주요 업무·자격 요건 등 전부 한 덩어리)
+  postedAt: string
+  collectedAt: string // 아하에 등록한 시각
+  hidden: boolean
+  deletedAt?: string
+}
+
+export type NewsCategory = 'fintech' | 'pm' | 'dev'
+
+export interface News {
+  id: string
+  platform: NewsPlatform
+  platformEtc?: string
+  category: NewsCategory
+  outlet: string
+  title: string
+  summary?: string
+  url: string
+  content: string // 붙여 넣은 원문 본문
+  publishedAt: string
+  collectedAt: string
+  hidden: boolean
+  deletedAt?: string
+}
+
+export interface Source {
+  key: 'geeknews' // 자동으로 들어오는 출처는 GeekNews 피드뿐이에요
+  name: string
+  status: 'ok' | 'fail'
+  lastSuccessAt: string
+  lastTriedAt: string
+  count: number
+  error?: string
+  p1?: boolean
+}
+
+export interface Db {
+  users: User[]
+  posts: Post[]
+  comments: Comment[]
+  hearts: Record<string, string[]> // "post:p1" → 누른 회원 ID 목록
+  scraps: Scrap[]
+  jobs: Job[]
+  news: News[]
+  sources: Source[]
+  lastCollectAt?: string
+}

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "src/lib/richtext.ts"
+        ],
+        "createdAt": "2026-12-18T15:17:12.558Z",
+        "reason": "오탐: 26번 줄은 붙여넣기 HTML에서 <img를 찾는 정규식(사진 차단용)이지 실제 이미지 태그가 아님. Claude 판단(사용자 확인 아님)"
+      }
+    ]
+  }
+}
