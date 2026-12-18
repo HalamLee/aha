@@ -1,5 +1,5 @@
 import type { Db, User } from '../mock'
-import { displayName } from '../store/selectors'
+import { authorName, displayName } from '../store/selectors'
 import { deadlineOf, todayYmd } from './time'
 
 // 알림센터: 알림은 저장하지 않고 지금 데이터(글·댓글·스크랩·공고 마감일)에서 계산해요.
@@ -50,7 +50,7 @@ export function computeNotifications(db: Db, me: User): Notif[] {
       id: `comment:${c.id}`,
       kind: isReply ? 'reply' : 'comment',
       at: c.createdAt,
-      who: displayName(db.users.find((u) => u.id === c.authorId)),
+      who: authorName(db, c),
       lead: isReply ? '님이 내 댓글에 답글을 남겼어요' : '님이 내 글에 댓글을 남겼어요',
       snippet: c.body.trim(),
       context: post.title,

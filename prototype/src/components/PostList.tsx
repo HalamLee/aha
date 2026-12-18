@@ -2,12 +2,13 @@ import type { MouseEvent } from 'react'
 import type { Post } from '../mock'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { commentCount, displayName, heartsOf, postNumbers, userById } from '../store/selectors'
+import { ADMIN_NAME, commentCount, displayName, heartsOf, postNumbers, userById } from '../store/selectors'
 import { Avatar, CatTag } from './bits'
+import { AdminAvatar } from './Byline'
 import { Icon } from './Icon'
 import { useGuard } from './useGuard'
 
-// 게시글 목록: 데스크톱은 표, 모바일은 한 줄 카드. 비로그인은 작성자를 "수강생"으로 가려요.
+// 게시글 목록: 데스크톱은 표, 모바일은 한 줄 카드. 비로그인은 작성자를 "수강생"으로 가려요(관리자 모드 글은 "관리자"로 보여요).
 
 export function PostList({ posts, compact: compactProp }: { posts: Post[]; compact?: boolean }) {
   const { db, state } = useStore()
@@ -29,11 +30,13 @@ export function PostList({ posts, compact: compactProp }: { posts: Post[]; compa
         const hearts = heartsOf(db, `post:${p.id}`).length
         return (
           <a key={p.id} className={`post-row${p.pinned ? ' notice-row' : ''}`} href={`#/board/${p.id}`} onClick={open(p)}>
-            <span className="num">{p.pinned ? <span className="tag tag-outline">공지</span> : nums[p.id]}</span>
+            <span className="num">{p.pinned ? <span className="pin-mark" role="img" aria-label="맨 위에 고정된 공지"><Icon name="pushpin" size="sm" /></span> : nums[p.id]}</span>
             <span className="cat"><CatTag c={p.category} /></span>
             <span className="title"><span>{p.title}</span>{cc > 0 && <span className="comments" aria-label={`댓글 ${cc}개`}>[{cc}]</span>}</span>
             <span className="row-meta">
-              {guest
+              {p.asAdmin
+                ? <span className="author"><AdminAvatar size="xs" /><b className="admin-name">{ADMIN_NAME}</b></span>
+                : guest
                 ? <span className="author hidden"><Icon name="user" size="sm" /><span>수강생</span></span>
                 : <span className="author"><Avatar user={author} size="xs" /><span>{displayName(author)}</span></span>}
               <span className="m-stats">

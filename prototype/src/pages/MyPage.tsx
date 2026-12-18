@@ -8,7 +8,7 @@ import { replace } from '../lib/router'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { toggleScrap } from '../store/actions'
-import { displayName, userById } from '../store/selectors'
+import { authorName } from '../store/selectors'
 
 // SCR-MY-01 마이페이지 (MY-01, P1: MY-03 채용 스크랩 · MY-04 내가 쓴 글·댓글)
 
@@ -63,7 +63,7 @@ export default function MyPage({ path }: { path: string }) {
             <ul className="scrap-list">
               {postScraps.map((p) => p && (
                 <li key={p.id}><CatTag c={p.category} />
-                  <div className="t"><a href={`#/board/${p.id}`}>{p.title}</a><span>{displayName(userById(db, p.authorId))} · {listDate(p.createdAt)}</span></div>
+                  <div className="t"><a href={`#/board/${p.id}`}>{p.title}</a><span>{authorName(db, p)} · {listDate(p.createdAt)}</span></div>
                   <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('post', p.id)}><Icon name="bookmark" size="sm" />해제</button>
                 </li>
               ))}

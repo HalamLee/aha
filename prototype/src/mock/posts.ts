@@ -5,7 +5,7 @@ import type { Comment, Post } from './types'
 type P = [id: string, author: string, cat: Post['category'], at: string, views: number, hearts: number, title: string, body: string]
 
 const P_ROWS: P[] = [
-  ['p00', 's01', 'info', '2026-12-14T09:00', 210, 31, '아하 사용 안내: 프로필 등록하고 첫 인사 남겨 주세요',
+  ['p00', 's01', 'notice', '2026-12-14T09:00', 210, 31, '아하 사용 안내: 프로필 등록하고 첫 인사 남겨 주세요',
     '<p>아하에 오신 걸 환영해요! <strong>아하 관리자</strong>예요.</p><ol><li><p>먼저 <strong>프로필</strong>을 등록해 주세요. 이전 경험과 희망 분야를 적으면 서로 말을 걸기 쉬워요.</p></li><li><p>이 글에 댓글로 짧게 <strong>첫 인사</strong>를 남겨 주세요.</p></li><li><p>불편한 점이나 바라는 기능은 언제든 댓글이나 관리자 문의로 알려 주세요.</p></li></ol><blockquote><p>수강생 이름과 프로필은 수강생끼리만 보여요.</p></blockquote>'],
   ['p01', 'u04', 'free', '2026-12-08T19:40', 133, 21, '첫 주 회고: 은행원이 기획 수업을 들어 보니',
     '창구에서 6년 일하다 왔어요. 첫 주에 제일 놀란 건 "왜?"를 다섯 번 묻는 연습이었어요.\n\n창구에서는 규정이 답이었는데, 여기서는 고객이 왜 그 서류를 헷갈려 했는지부터 묻더라고요. 같은 경험을 다른 눈으로 보게 돼서 재미있어요.\n\n다들 첫 주 어떠셨어요?'],
@@ -17,7 +17,7 @@ const P_ROWS: P[] = [
     '과제 조사하다가 공개된 자료를 업권별로 나눠 정리했어요. 업권, 서비스 이름, 주요 기능 세 칸이에요.\n\n틀린 곳 보이면 알려 주세요. 파일은 단톡방에 올려 둘게요.'],
   ['p05', 'u09', 'free', '2026-12-12T22:15', 42, 2, '퇴근길에 듣기 좋은 기획 팟캐스트 추천해 주세요',
     '지하철에서 40분 정도 걸리는데 그 시간을 좀 알차게 쓰고 싶어요. 너무 어렵지 않은 걸로요!'],
-  ['p06', 's01', 'info', '2026-12-14T09:30', 88, 9, '다음 주 일정과 포트폴리오 중간 점검 안내',
+  ['p06', 's01', 'notice', '2026-12-14T09:30', 88, 9, '다음 주 일정과 포트폴리오 중간 점검 안내',
     '안녕하세요, 관리자예요.\n\n- 12월 21일(월): 아하 정식 오픈\n- 12월 23일(수) 오후: 포트폴리오 중간 점검 (1인 15분)\n- 12월 24일(목): 단축 수업\n\n점검 순서는 다음 주 월요일에 게시판에 올릴게요.'],
   ['p07', 'u08', 'info', '2026-12-15T08:50', 76, 8, '핀테크 신입 기획 공고 모아 보는 방법 공유해요',
     '저는 아침마다 채용 메뉴를 먼저 보고, 관심 회사는 원문을 즐겨찾기에 넣어 둬요. 마감 D-7 안쪽은 캘린더에 따로 적고요.\n\n다른 분들은 어떻게 챙기세요?'],
@@ -119,14 +119,19 @@ const C_ROWS: C[] = [
 
 const iso = (local: string) => `${local}:00+09:00`
 
+// 관리자 모드("관리자"로 표시)로 쓴 더미: 공지 글 2개(p00은 맨 위 고정)와 댓글 2개. 같은 사람이 내 이름으로 쓴 c24는 "내 이름" 예시예요.
+const ADMIN_POSTS = new Set(['p00', 'p06'])
+const ADMIN_COMMENTS = new Set(['c30', 'c42'])
+
 export const seedPosts = (): Post[] =>
   P_ROWS.map(([id, authorId, category, at, views, , title, body]) => ({
     id, authorId, category, title, body, views, viewedBy: [], createdAt: iso(at), ...(id === 'p00' ? { pinned: true } : {}),
+    ...(ADMIN_POSTS.has(id) ? { asAdmin: true } : {}),
   }))
 
 export const seedComments = (): Comment[] =>
   C_ROWS.map(([id, postId, parent, authorId, at, , body, extra]) => ({
-    id, postId, ...(parent ? { parentId: parent } : {}), authorId, body, createdAt: iso(at), ...extra,
+    id, postId, ...(parent ? { parentId: parent } : {}), authorId, body, createdAt: iso(at), ...(ADMIN_COMMENTS.has(id) ? { asAdmin: true } : {}), ...extra,
   }))
 
 // 하트 수 → 누른 사람 목록. 작성자를 빼고 회원 목록에서 순서대로 골라요(항상 같은 결과).

@@ -24,10 +24,14 @@ export interface Profile {
   updatedAt: string
 }
 
+/** 역할: 관리자 판정의 유일한 근거(LIVE-PLAN 2.5절). isAdmin은 role === 'ADMIN'과 항상 같아요 */
+export type Role = 'MEMBER' | 'ADMIN'
+
 export interface User {
   id: string
   googleName: string
   email: string // 화면에 보이지 않아요(관리자 회원 관리만)
+  role: Role
   isAdmin: boolean
   status: 'active' | 'suspended'
   joinedAt: string
@@ -36,7 +40,7 @@ export interface User {
   profile?: Profile
 }
 
-export type Category = 'free' | 'meetup' | 'info' | 'ask'
+export type Category = 'free' | 'meetup' | 'info' | 'ask' | 'notice' // notice(공지)는 관리자 모드로만 써요
 
 export interface Post {
   id: string
@@ -46,7 +50,8 @@ export interface Post {
   body: string
   views: number
   viewedBy: string[]
-  pinned?: boolean // 공지 고정(BOARD-12, P1)
+  pinned?: boolean // 게시판 맨 위에 고정(공지만 가능, 관리자가 공지 등록·수정에서 켜요)
+  asAdmin?: boolean // 관리자 모드로 쓴 글(= 공지, category 'notice'): "관리자"로 표시하고 이름·카드는 안 보여요. authorId는 실제 쓴 사람으로 남겨요
   createdAt: string
   updatedAt?: string
   deletedAt?: string
@@ -58,6 +63,7 @@ export interface Comment {
   postId: string
   parentId?: string
   authorId: string
+  asAdmin?: boolean // 관리자로 단 댓글(Post.asAdmin과 같은 규칙)
   body: string
   createdAt: string
   updatedAt?: string

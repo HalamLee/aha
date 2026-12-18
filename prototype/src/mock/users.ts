@@ -2,7 +2,7 @@ import { makeAvatar } from './avatars'
 import type { Gender, Goal, Profile, Tone, User } from './types'
 
 // 모두 가상 인물이에요. 이메일은 example.com만 써요.
-// 수강생 20명(프로필 등록) + 관리자 1명 + 데모용 "프로필 미등록" 계정 1명.
+// 수강생 21명(프로필 등록, 그중 1명은 관리자 역할을 맡은 수강생) + 데모용 "프로필 미등록" 계정 1명.
 
 interface Row {
   id: string; name: string; tone: Tone; admin?: boolean
@@ -31,8 +31,8 @@ const rows: Row[] = [
   { id: 'u18', name: '장민서', tone: 1, status: '헬스케어 앱 기획에 관심 있어요', goal: 'job', prev: ['none'], prevD: ['major_science'], want: ['pm'], wantD: ['healthcare'], region: ['서울특별시', '노원구'], gender: 'f', reg: '2026-12-12T14:45' },
   { id: 'u19', name: '오하늘', tone: 3, status: '주말에 카페에서 같이 공부해요', goal: 'both', prev: ['marketing'], prevD: ['ai_saas'], want: ['po', 'marketing'], wantD: ['fintech'], region: ['서울특별시', '영등포구'], gender: 'f', reg: '2026-12-14T09:30' },
   { id: 'u20', name: '남도현', tone: 5, status: '대출 심사 4년 했어요', goal: 'job', prev: ['fin_risk'], prevD: ['fintech'], want: ['pm'], wantD: ['fintech'], region: ['경기도', '안양시'], gender: 'm', reg: '2026-12-16T19:20' },
-  // 관리자 계정 1개(수강생이 아니라서 수강생 목록에는 나오지 않아요)
-  { id: 's01', name: '아하 운영자', tone: 2, admin: true, status: '아하를 관리하는 계정이에요. 불편한 점은 언제든 알려 주세요', goal: 'edu', prev: ['ops'], prevD: ['edutech'], want: ['edu_research'], wantD: ['edutech'], gender: 'f', reg: '2026-12-05T09:00' },
+  // 관리자 역할(role=ADMIN)을 맡은 수강생 1명. 관리자 전용 계정이 아니라 평소에는 내 이름으로 글을 써요
+  { id: 's01', name: '노은재', tone: 2, admin: true, status: '아하 운영을 맡고 있는 수강생이에요. 불편한 점은 언제든 알려 주세요', goal: 'edu', prev: ['ops'], prevD: ['edutech'], want: ['edu_research'], wantD: ['edutech'], gender: 'f', reg: '2026-12-05T09:00' },
 ]
 
 const iso = (local: string) => `${local}:00+09:00`
@@ -53,8 +53,8 @@ export const NEWBIE_ID = 'n01' // 데모 "프로필 미등록" 상태
 export const seedUsers = (): User[] => [
   ...rows.map((r, i) => ({
     id: r.id, googleName: r.name, email: `member${String(i + 1).padStart(2, '0')}@example.com`,
-    isAdmin: !!r.admin, status: 'active' as const, consentedAt: iso(r.reg),
+    role: r.admin ? 'ADMIN' as const : 'MEMBER' as const, isAdmin: !!r.admin, status: 'active' as const, consentedAt: iso(r.reg),
     joinedAt: iso(r.reg), tone: r.tone, profile: toProfile(r, i),
   })),
-  { id: NEWBIE_ID, googleName: '김하윤', email: 'newbie@example.com', isAdmin: false, status: 'active' as const, joinedAt: iso('2026-12-18T08:30'), tone: 5 },
+  { id: NEWBIE_ID, googleName: '김하윤', email: 'newbie@example.com', role: 'MEMBER' as const, isAdmin: false, status: 'active' as const, joinedAt: iso('2026-12-18T08:30'), tone: 5 },
 ]

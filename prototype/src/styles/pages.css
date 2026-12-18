@@ -554,3 +554,15 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc-cta.top .doc-actions, .doc-cta.top .doc-note { justify-content: flex-end; }
 /* 프로필 폼: 오류 위치용 래퍼(#ff-…)로 감싼 칸끼리도 같은 간격 */
 .fsec [id^="ff-"] + [id^="ff-"], .fsec [id^="ff-"] + .field, .fsec .field + [id^="ff-"] { margin-top: 24px; }
+
+/* ── 관리자 모드 글쓰기(공지 등록): 카테고리 고정 표시와 고정 체크 ── */
+.notice-fixed { display: flex; align-items: center; gap: 10px; font-size: var(--text-sm); color: var(--color-text-sub); }
+.check-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; cursor: pointer; }
+.check-row input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--lime-700); flex: none; }
+.check-row b { display: block; font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.check-row em { display: block; font-style: normal; font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 2px; }
+/* 댓글 입력칸의 작성자 선택(관리자만) */
+.c-input .bar-left { display: flex; align-items: center; gap: 10px; }
+.c-input .as-select, .c-edit .as-select { width: auto; min-width: 104px; height: 32px; padding: 0 28px 0 10px; font-size: var(--text-sm); }
+/* 게시판 목록의 고정 공지 핀 표시 */
+.pin-mark { display: inline-grid; place-items: center; color: var(--lime-700); }

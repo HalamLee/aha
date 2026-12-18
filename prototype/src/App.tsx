@@ -30,7 +30,7 @@ function resolve(route: Route, isAdmin: boolean): Screen {
   if (path === '/signup') return { title: '가입 동의', el: <Signup route={route} /> }
   if (path === '/onboarding/profile') return { title: '프로필 등록', el: <ProfileForm route={route} mode="create" /> }
   if (path === '/board') return { title: '게시판', el: <Board route={route} /> }
-  if (path === '/board/new') return { title: '글쓰기', el: <Write key={`new-${route.query.get('category') ?? ''}`} route={route} /> }
+  if (path === '/board/new') return { title: '글쓰기', el: <Write key={`new-${route.query.get('category') ?? ''}-${route.query.get('as') ?? ''}`} route={route} /> }
   if ((x = m('/board/:id/edit'))) return { title: '글 수정', el: <Write key={x.id} route={route} editId={x.id} /> }
   if ((x = m('/board/:id'))) return { title: '게시글', el: <PostPage key={x.id} id={x.id} /> }
   if (path === '/members') return { title: '수강생', el: <Members route={route} /> }
@@ -45,7 +45,7 @@ function resolve(route: Route, isAdmin: boolean): Screen {
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
   if (path === '/admin' || path.startsWith('/admin/')) {
     // 관리자가 아니면 관리자 화면이 있다는 것도 드러내지 않아요 → 404
-    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/users'].includes(path)
+    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/notices', '/admin/users'].includes(path)
     const edit = m('/admin/jobs/:id/edit') ?? m('/admin/news/:id/edit')
     if (isAdmin && (known || edit)) return { title: '관리자', el: <Admin path={path} id={edit?.id} /> }
   }

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ADMIN_ID, createSeed, ME_ID, NEWBIE_ID, type Db, type Job, type News, type User } from '../mock'
+import { ADMIN_ID, createSeed, ME_ID, NEWBIE_ID, type Db, type Job, type News, type Role, type User } from '../mock'
 import { isHtmlBody } from '../lib/richtext'
 import { makeAvatar } from '../mock/avatars'
 import { resetNewbie } from './actions'
@@ -37,9 +37,14 @@ function upgradeNews(n: News & OldFeed, s?: News): News {
 }
 function upgradeDemoData(saved: Saved): Saved {
   const seed = createSeed()
+  const upgrades = saved.upgrades ?? []
+  // 'admin-mode': 관리자 모드(asAdmin·공지)와 관리자 계정이 가상 이름의 수강생으로 바뀐 것. 한 번만 해요.
+  const adminDone = upgrades.includes('admin-mode')
   const toAdmin = (id: string) => (OLD_STAFF.includes(id) ? 's01' : id)
   const users = saved.db.users.filter((u) => !OLD_STAFF.includes(u.id)).map((u) => {
-    const { role: _role, ...rest } = u as typeof u & { role?: string }
+    const rest = u
+    // 역할은 처음에는 예전 isAdmin에서 만들고, 그 뒤에는 저장된 값을 써요. isAdmin은 항상 role과 같아요.
+    const role: Role = adminDone && (u.role === 'ADMIN' || u.role === 'MEMBER') ? u.role : u.isAdmin ? 'ADMIN' : 'MEMBER'
     const su = seed.users.find((x) => x.id === u.id)
     let profile = rest.profile
     const sp = su?.profile
@@ -49,22 +54,26 @@ function upgradeDemoData(saved: Saved): Saved {
       const gender = (p.gender as string) === 'none' || !p.gender ? sp?.gender ?? 'f' : p.gender
       profile = { ...p, gender, photo: p.photo || sp?.photo || makeAvatar(u.id.length + u.joinedAt.length, gender), prevDomains: mapDomains(p.prevDomains), wantDomains: mapDomains(p.wantDomains) }
     }
-    if (u.id === 's01' && su?.profile && profile) profile = { ...profile, name: su.profile.name, status: su.profile.status }
-    return { ...rest, ...(u.id === 's01' && su ? { googleName: su.googleName } : {}), profile }
+    if (!adminDone && u.id === 's01' && su?.profile && profile) profile = { ...profile, name: su.profile.name, status: su.profile.status }
+    return { ...rest, role, isAdmin: role === 'ADMIN', ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), profile }
   })
   const posts = saved.db.posts.map((p) => {
     const s = seed.posts.find((x) => x.id === p.id)
     const stale = !isHtmlBody(p.body) && s && isHtmlBody(s.body)
     const oldWords = /운영진|운영 매니저/.test(p.body)
     const body = s && !p.updatedAt && p.body !== s.body && (stale || oldWords) ? s.body : p.body
-    return { ...p, authorId: toAdmin(p.authorId), body }
+    // 관리자 모드로 쓴 더미 글(공지)은 한 번만 옮겨요. 직접 고친 글은 그대로 둬요.
+    const toNotice = !adminDone && !!s?.asAdmin && !p.updatedAt
+    return { ...p, authorId: toAdmin(p.authorId), body, ...(toNotice ? { asAdmin: true, category: s.category } : {}) }
   })
   // 나중에 더한 더미 글은 이미 열어 본 브라우저에도 넣어 줘요
   for (const s of seed.posts) if (!posts.some((p) => p.id === s.id)) posts.push(s)
   // 멘션 기능이 없어서 예전 더미 답글의 @이름을 걷어 내요
-  const comments = saved.db.comments.map((c) => ({ ...c, authorId: toAdmin(c.authorId), body: c.id === 'c52' ? c.body.replace(/^@송유진 /, '') : c.body }))
+  const comments = saved.db.comments.map((c) => ({
+    ...c, authorId: toAdmin(c.authorId), body: c.id === 'c52' ? c.body.replace(/^@송유진 /, '') : c.body,
+    ...(!adminDone && !c.updatedAt && seed.comments.find((x) => x.id === c.id)?.asAdmin ? { asAdmin: true } : {}),
+  }))
   // 알림 데모용 댓글·스크랩은 한 번만 넣어요(나중에 스크랩을 해제해도 다시 생기지 않게)
-  const upgrades = saved.upgrades ?? []
   let scraps = saved.db.scraps
   if (!upgrades.includes('notif-seed')) {
     for (const c of seed.comments) if (!comments.some((x) => x.id === c.id)) comments.push(c)
@@ -82,6 +91,7 @@ function upgradeDemoData(saved: Saved): Saved {
   const news = saved.db.news.map((n) => upgradeNews(n, seed.news.find((x) => x.id === n.id)))
   // 자동으로 들어오는 출처는 GeekNews 피드뿐이에요(옛 노션 출처는 지워요)
   const sources = saved.db.sources.filter((s) => s.key === 'geeknews')
+  if (!adminDone) upgrades.push('admin-mode')
   return { ...saved, upgrades, db: { ...saved.db, users, posts, comments, hearts, jobs, news, scraps, sources: sources.length ? sources : seed.sources } }
 }
 
@@ -132,7 +142,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const resetAll = useCallback(() => {
     sessionStorage.clear()
-    setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed'] })
+    setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed', 'admin-mode'] })
   }, [])
 
   const value = useMemo<Store>(() => {

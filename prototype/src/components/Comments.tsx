@@ -5,8 +5,9 @@ import { useRoute } from '../lib/router'
 import { relTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { addComment, deleteComment, editComment, toggleHeart } from '../store/actions'
-import { displayName, heartsOf, threadsOf, userById } from '../store/selectors'
+import { ADMIN_NAME, authorName, canEdit, displayName, heartsOf, threadsOf, userById } from '../store/selectors'
 import { Avatar, charLen, Linkify } from './bits'
+import { AdminAvatar } from './Byline'
 import { Icon } from './Icon'
 import { useUi } from './Ui'
 import { useGuard } from './useGuard'
@@ -15,11 +16,23 @@ import { useGuard } from './useGuard'
 
 const MAX = 1000
 
-function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel = '등록', autoFocus }: {
-  initial?: string; placeholder: string; onSubmit: (body: string) => void; onCancel?: () => void; submitLabel?: string; autoFocus?: boolean
+/** 관리자만 쓰는 작성자 선택: [내 이름 ▾ / 관리자]. 기본값은 내 이름, 관리자 모드 글에서는 관리자예요. */
+function AsSelect({ myName, value, onChange }: { myName: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <select className="select as-select" aria-label="누구로 댓글을 쓸지 고르기" value={value ? 'admin' : 'me'} onChange={(e) => onChange(e.target.value === 'admin')}>
+      <option value="me">{myName}</option>
+      <option value="admin">{ADMIN_NAME}</option>
+    </select>
+  )
+}
+
+function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel = '등록', autoFocus, asChoice }: {
+  initial?: string; placeholder: string; onSubmit: (body: string, asAdmin: boolean) => void; onCancel?: () => void; submitLabel?: string; autoFocus?: boolean
+  asChoice?: { myName: string; defaultAdmin: boolean } // 관리자일 때만 넘겨요
 }) {
   const ui = useUi()
   const [v, setV] = useState(initial)
+  const [asAdmin, setAsAdmin] = useState(asChoice?.defaultAdmin ?? false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const n = charLen(v)
   // 처음 열릴 때 커서를 글 끝(@이름 뒤)에 둬요
@@ -40,10 +53,13 @@ function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel =
       <textarea ref={ref} aria-label="댓글 입력" placeholder={placeholder} value={v}
         onChange={(e) => change(e.target.value)} />
       <div className="bar">
-        <span className={`count${n >= MAX ? ' over' : ''}`}>{n} / {MAX.toLocaleString()}</span>
+        <span className="bar-left">
+          {asChoice && <AsSelect myName={asChoice.myName} value={asAdmin} onChange={setAsAdmin} />}
+          <span className={`count${n >= MAX ? ' over' : ''}`}>{n} / {MAX.toLocaleString()}</span>
+        </span>
         <span style={{ display: 'flex', gap: 6 }}>
           {onCancel && <button className="btn btn-ghost btn-sm" onClick={onCancel}>취소</button>}
-          <button className="btn btn-primary btn-sm" disabled={n === 0} onClick={() => { onSubmit(v.trim()); setV('') }}>{submitLabel}</button>
+          <button className="btn btn-primary btn-sm" disabled={n === 0} onClick={() => { onSubmit(v.trim(), asAdmin); setV('') }}>{submitLabel}</button>
         </span>
       </div>
     </div>
@@ -58,6 +74,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
   const [editing, setEditing] = useState(false)
   const author = userById(db, c.authorId)
   const mine = me?.id === c.authorId
+  const editable = canEdit(me, c) // 관리자로 단 댓글은 관리자 누구나 고칠 수 있어요
   const hearts = heartsOf(db, `comment:${c.id}`)
   useEffect(() => {
     if (!menu) return
@@ -84,21 +101,21 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
 
   return (
     <div id={`comment-${c.id}`} className={`comment${reply ? ' reply' : ''}`}>
-      {author?.isAdmin
-        ? <Avatar user={author} size={reply ? 'xs' : 'sm'} />
+      {c.asAdmin
+        ? <AdminAvatar size={reply ? 'xs' : 'sm'} />
         : <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size={reply ? 'xs' : 'sm'} /></a>}
       <div className="body">
         <div className="head">
-          {author?.isAdmin ? <b className="admin-name">{displayName(author)}</b> : <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a>}
-          {c.authorId === post.authorId && <span className="badge-author">작성자</span>}
+          {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a>}
+          {c.authorId === post.authorId && !!c.asAdmin === !!post.asAdmin && <span className="badge-author">작성자</span>}
           <time dateTime={c.createdAt}>{relTime(c.createdAt)}</time>
           {c.updatedAt && <span className="edited">(수정됨)</span>}
-          {(mine || state === 'admin') && !editing && (
+          {(editable || state === 'admin') && !editing && (
             <span className="more-wrap-c">
-              <button className="react-mini more-btn" aria-label={mine ? '댓글 메뉴: 수정, 삭제' : '댓글 메뉴: 삭제'} onClick={(e) => { e.stopPropagation(); setMenu((v) => !v) }}><Icon name="more" size="sm" /></button>
+              <button className="react-mini more-btn" aria-label={editable ? '댓글 메뉴: 수정, 삭제' : '댓글 메뉴: 삭제'} onClick={(e) => { e.stopPropagation(); setMenu((v) => !v) }}><Icon name="more" size="sm" /></button>
               {menu && (
                 <div className="c-menu" role="menu">
-                  {mine && <button role="menuitem" onClick={() => { setMenu(false); setEditing(true) }}>수정</button>}
+                  {editable && <button role="menuitem" onClick={() => { setMenu(false); setEditing(true) }}>수정</button>}
                   <button role="menuitem" className="danger" onClick={() => { setMenu(false); remove() }}>삭제</button>
                 </div>
               )}
@@ -114,7 +131,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
             onClick={() => { if (guard('profile')) update((d) => toggleHeart(d, `comment:${c.id}`, me!.id)) }}>
             <Icon name="heart" size="sm" />{hearts.length}
           </button>
-          {onReply && <button className="react-mini" aria-label={`${displayName(author)}님에게 답글`} onClick={() => { if (guard('profile')) onReply() }}><Icon name="reply" size="sm" />답글</button>}
+          {onReply && <button className="react-mini" aria-label={`${authorName(db, c)}님에게 답글`} onClick={() => { if (guard('profile')) onReply() }}><Icon name="reply" size="sm" />답글</button>}
         </div>
       </div>
     </div>
@@ -137,8 +154,10 @@ export function Comments({ post }: { post: Post }) {
     return () => window.clearTimeout(t)
   }, [focusId, post.id])
 
-  const submit = (body: string, parentId?: string) => {
-    update((d) => addComment(d, post.id, me!.id, body, parentId))
+  // 관리자일 때만 [내 이름 / 관리자] 선택이 보여요. 관리자 모드 글(공지) 아래서는 기본값이 관리자예요.
+  const asChoice = me?.isAdmin ? { myName: displayName(me), defaultAdmin: !!post.asAdmin } : undefined
+  const submit = (body: string, asAdmin: boolean, parentId?: string) => {
+    update((d) => addComment(d, post.id, me!.id, body, parentId, !!me?.isAdmin && asAdmin))
     setReplyTo(null)
     ui.toast(parentId ? '답글을 남겼어요' : '댓글을 남겼어요')
   }
@@ -147,7 +166,7 @@ export function Comments({ post }: { post: Post }) {
     <section className="comments-sec" aria-label="댓글">
       <h2>댓글 <span>{count}</span></h2>
       {canWrite ? (
-        <div className="c-input"><Avatar user={me} size="sm" /><Composer placeholder="따뜻한 한마디를 남겨 주세요" onSubmit={(b) => submit(b)} /></div>
+        <div className="c-input"><Avatar user={me} size="sm" /><Composer placeholder="따뜻한 한마디를 남겨 주세요" asChoice={asChoice} onSubmit={(b, a) => submit(b, a)} /></div>
       ) : (
         <div className="prompt-banner" style={{ margin: '16px 0 8px' }}>
           <span className="pb-icon"><Icon name="idcard" /></span>
@@ -159,14 +178,14 @@ export function Comments({ post }: { post: Post }) {
       {threads.map(({ comment, replies }) => {
         // 답글 대상 이름은 입력칸 안내 문구로만 보여 줘요(멘션 기능이 없어서 본문에 @이름을 넣지 않아요)
         const open = (name: string) => setReplyTo({ parent: comment.id, name, key: Date.now() })
-        const nameOf = (c: Comment) => displayName(userById(db, c.authorId))
+        const nameOf = (c: Comment) => authorName(db, c)
         return (
           <Fragment key={comment.id}>
             <CommentItem c={comment} post={post} onReply={comment.deletedAt ? undefined : () => open(nameOf(comment))} />
             {replies.map((r) => <CommentItem key={r.id} c={r} post={post} reply onReply={comment.deletedAt ? undefined : () => open(nameOf(r))} />)}
             {replyTo?.parent === comment.id && (
               <div className="c-input reply-input" key={replyTo.key}>
-                <Composer placeholder={`${replyTo.name}님에게 답글 남기기`} autoFocus onCancel={() => setReplyTo(null)} onSubmit={(b) => submit(b, comment.id)} />
+                <Composer placeholder={`${replyTo.name}님에게 답글 남기기`} autoFocus onCancel={() => setReplyTo(null)} asChoice={asChoice} onSubmit={(b, a) => submit(b, a, comment.id)} />
               </div>
             )}
           </Fragment>

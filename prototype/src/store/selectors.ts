@@ -13,12 +13,27 @@ export function stateOf(user: User | undefined): DemoState {
 
 export const userById = (db: Db, id: string) => db.users.find((u) => u.id === id)
 export const displayName = (u?: User) => u?.profile?.name ?? u?.googleName ?? '탈퇴한 수강생'
+/** 관리자 모드로 쓴 글·댓글에 보이는 이름 */
+export const ADMIN_NAME = '관리자'
+/** 글·댓글 작성자 이름: 관리자 모드로 썼으면 "관리자", 아니면 쓴 사람 이름 */
+export const authorName = (db: Db, item: { authorId: string; asAdmin?: boolean }) =>
+  item.asAdmin ? ADMIN_NAME : displayName(userById(db, item.authorId))
+/** 수정 권한: 내 이름으로 쓴 글은 쓴 사람만, 관리자 모드로 쓴 글·댓글은 관리자 누구나 */
+export const canEdit = (me: User | undefined, item: { authorId: string; asAdmin?: boolean }) =>
+  !!me && (item.asAdmin ? me.isAdmin : me.id === item.authorId)
 /** 아바타 글자: 성을 뺀 이름의 첫 글자("송유진" → "유") */
 export const initialOf = (name: string) => (name.length >= 3 ? name[1] : name[0] ?? '?')
 
 /** 최신순, 삭제 제외 */
 export const visiblePosts = (db: Db): Post[] =>
   db.posts.filter((p) => !p.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+
+/** 게시판 목록: 고정 공지는 1쪽 맨 위(최신순), 나머지는 그 아래 최신순(중복 없음). 검색 중에는 고정 없이 결과만 최신순 */
+export function boardList(db: Db, cat: Post['category'] | null, term: string): { pinned: Post[]; normal: Post[] } {
+  const searching = term.length >= 2
+  const all = visiblePosts(db).filter((p) => (!cat || p.category === cat) && (!searching || p.title.includes(term)))
+  return searching ? { pinned: [], normal: all } : { pinned: all.filter((p) => p.pinned), normal: all.filter((p) => !p.pinned) }
+}
 
 /** 목록 번호: 오래된 글이 1번 */
 export function postNumbers(db: Db): Record<string, number> {

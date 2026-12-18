@@ -5,8 +5,8 @@ import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS } from '../mock'
 import { dateOnly, deadlineOf, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { collectNow, deleteJob, deleteNews, setJobHidden, setNewsHidden, setUserStatus } from '../store/actions'
-import { displayName, failedSources } from '../store/selectors'
+import { collectNow, deleteJob, deleteNews, deletePost, setJobHidden, setNewsHidden, setPinned, setUserStatus } from '../store/actions'
+import { displayName, failedSources, visiblePosts } from '../store/selectors'
 import { Head, JobForm, NewsForm } from './AdminForms'
 
 // SCR-ADMIN-01~06 관리자 (ADMIN-01·02·04·06, SRC-05·06). 관리자가 아니면 App에서 404를 보여 줘요.
@@ -19,7 +19,7 @@ const COOLDOWN_MS = 10 * 60_000
 function AdminShell({ path, children }: { path: string; children: ReactNode }) {
   const { db } = useStore()
   const failed = failedSources(db).length > 0
-  const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users', label: string, extra?: ReactNode) => (
+  const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users' | 'pen', label: string, extra?: ReactNode) => (
     <a href={`#${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
   )
   return (
@@ -30,6 +30,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
           {link('/admin', 'settings', '수집 현황', failed && <span className="alert-dot static" aria-label="실패한 피드 있음" />)}
           {link('/admin/jobs', 'briefcase', '채용 공고')}
           {link('/admin/news', 'news', '소식')}
+          {link('/admin/notices', 'pen', '공지 등록')}
           {link('/admin/users', 'users', '회원 관리', <P1 />)}
         </nav>
         <section>
@@ -200,6 +201,50 @@ function NewsAdmin() {
   )
 }
 
+const PIN_LIMIT = 3
+
+/** 관리자 모드 글쓰기 = 공지 등록. 공지는 게시판에 다른 글과 함께 보이고, 고정은 선택이에요. */
+function NoticesAdmin() {
+  const { db, update } = useStore()
+  const ui = useUi()
+  const rows = visiblePosts(db).filter((p) => p.category === 'notice')
+  const pinnedCount = rows.filter((p) => p.pinned).length
+  const pin = (id: string, on: boolean) => { update((d) => setPinned(d, id, on)); ui.toast(on ? '게시판 맨 위에 고정했어요' : '고정을 풀었어요') }
+  const remove = (id: string) => ui.confirm({
+    title: '공지를 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
+    onOk: () => { update((d) => deletePost(d, id, 'admin')); ui.toast('삭제했어요') },
+  })
+  return (
+    <>
+      <Head title="공지 등록·관리" desc="공지는 ‘관리자’ 이름으로 올라가고, 게시판에 다른 글과 함께 최신순으로 보여요." action={<a className="btn btn-strong" href="#/board/new?as=admin"><Icon name="plus" />공지 등록</a>} />
+      {pinnedCount > PIN_LIMIT && (
+        <div className="fail-box" role="status">
+          <h2><Icon name="alert" size="sm" />고정한 공지가 {pinnedCount}개예요</h2>
+          <ul><li><span>게시판 맨 위가 공지로 가득 차지 않게 {PIN_LIMIT}개 이하로 두는 걸 권해요. 오래된 공지의 고정을 풀어 주세요.</span></li></ul>
+        </div>
+      )}
+      {rows.length === 0 ? <p className="help">아직 등록한 공지가 없어요. [공지 등록]으로 첫 공지를 올려 보세요.</p> : (
+        <div className="table-scroll"><table className="data-table">
+          <thead><tr><th>제목</th><th>작성일</th><th>고정</th><th /></tr></thead>
+          <tbody>{rows.map((p) => (
+            <tr key={p.id}>
+              <td className="t"><a href={`#/board/${p.id}`}>{p.title}</a></td>
+              <td className="muted">{dateOnly(p.createdAt)}</td>
+              <td>{p.pinned ? <span className="tag tag-notice"><Icon name="pushpin" size="sm" />고정 중</span> : <span className="muted">-</span>}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                <button className={`btn ${p.pinned ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => pin(p.id, !p.pinned)}>{p.pinned ? '고정 끄기' : '고정 켜기'}</button>
+                <a className="btn btn-ghost btn-sm" href={`#/board/${p.id}/edit`}>수정</a>
+                <button className="btn btn-danger btn-sm" onClick={() => remove(p.id)}>삭제</button>
+              </td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      <p className="help" style={{ marginTop: 12 }}>고정은 게시판 전체·공지 탭 1쪽 맨 위에 핀 표시와 함께 보여요. 댓글·좋아요·수정·삭제는 다른 글과 같아요.</p>
+    </>
+  )
+}
+
 function UsersAdmin() {
   const { db, me, update } = useStore()
   const ui = useUi()
@@ -223,7 +268,7 @@ function UsersAdmin() {
               <td className="muted">{dateOnly(u.joinedAt)}</td>
               <td>{u.profile ? '등록' : <span className="muted">미등록</span>}</td>
               <td><span className={`status${active ? '' : ' stop'}`}>{active ? '이용 중' : '정지'}</span></td>
-              <td>{!self && <button className={`btn ${active ? 'btn-danger' : 'btn-secondary'} btn-sm`} onClick={() => toggle(u.id, displayName(u), active)}>{active ? '정지' : '정지 풀기'}</button>}</td>
+              <td>{!self && !u.isAdmin && <button className={`btn ${active ? 'btn-danger' : 'btn-secondary'} btn-sm`} onClick={() => toggle(u.id, displayName(u), active)}>{active ? '정지' : '정지 풀기'}</button>}</td>
             </tr>
           )
         })}</tbody>
@@ -237,6 +282,7 @@ export default function Admin({ path, id }: { path: string; id?: string }) {
   if (path === '/admin') body = <Collect />
   else if (path === '/admin/jobs') body = <JobsAdmin />
   else if (path === '/admin/jobs/new' || (id && path.startsWith('/admin/jobs/'))) body = <JobForm key={path} id={id} />
+  else if (path === '/admin/notices') body = <NoticesAdmin />
   else if (path === '/admin/news') body = <NewsAdmin />
   else if (path === '/admin/news/new' || (id && path.startsWith('/admin/news/'))) body = <NewsForm key={path} id={id} />
   else body = <UsersAdmin />

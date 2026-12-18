@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type MouseEvent } from 'react'
 import { Avatar, CatTag, Empty } from '../components/bits'
+import { AdminAvatar } from '../components/Byline'
 import { Comments } from '../components/Comments'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
@@ -9,7 +10,7 @@ import { navigate, replace } from '../lib/router'
 import { fullTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { deletePost, toggleHeart, toggleScrap, viewPost } from '../store/actions'
-import { displayName, heartsOf, isScrapped, userById } from '../store/selectors'
+import { ADMIN_NAME, canEdit, displayName, heartsOf, isScrapped, userById } from '../store/selectors'
 
 // SCR-BOARD-02 게시글 상세 (BOARD-03·06·09·10, MEM-03, ADMIN-03)
 
@@ -41,6 +42,7 @@ export default function PostPage({ id }: { id: string }) {
 
   const author = userById(db, post.authorId)
   const mine = me?.id === post.authorId
+  const editable = canEdit(me, post) // 관리자 모드 글은 관리자 누구나 고칠 수 있어요
   const hearts = heartsOf(db, `post:${post.id}`)
   const hearted = !!me && hearts.includes(me.id)
   const scrapped = isScrapped(db, me?.id, 'post', post.id)
@@ -70,11 +72,11 @@ export default function PostPage({ id }: { id: string }) {
           <h1>{post.title}</h1>
           <div className="post-meta">
             <div className="who">
-              {author?.isAdmin
-                ? <Avatar user={author} size="sm" />
+              {post.asAdmin
+                ? <AdminAvatar size="sm" />
                 : <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size="sm" /></a>}
               <div>
-                {author?.isAdmin ? <b className="admin-name">{displayName(author)}</b> : <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a>}
+                {post.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a>}
                 <div className="sub">
                   <time dateTime={post.createdAt}>{fullTime(post.createdAt)}</time>
                   {post.updatedAt && <span className="edited">(수정됨)</span>}
@@ -82,9 +84,9 @@ export default function PostPage({ id }: { id: string }) {
                 </div>
               </div>
             </div>
-            {(mine || state === 'admin') && (
+            {(editable || state === 'admin') && (
               <div className="owner">
-                {mine && <a className="btn btn-ghost btn-sm" href={`#/board/${post.id}/edit`}><Icon name="pen" size="sm" />수정</a>}
+                {editable && <a className="btn btn-ghost btn-sm" href={`#/board/${post.id}/edit`}><Icon name="pen" size="sm" />수정</a>}
                 <button className="btn btn-danger btn-sm" onClick={remove}><Icon name="trash" size="sm" />삭제</button>
               </div>
             )}

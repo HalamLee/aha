@@ -7,11 +7,13 @@ import { CATEGORY_HELP, type Category } from '../mock'
 import { navigate, replace, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { createPost, uid, updatePost } from '../store/actions'
+import { canEdit } from '../store/selectors'
 
 // 편집기(Tiptap)는 글쓰기·수정 화면에서만 쓰니까 그때 내려받아요(첫 화면이 무거워지지 않게)
 const RichEditor = lazy(() => import('../components/RichEditor'))
 
 // SCR-BOARD-03 글쓰기 · SCR-BOARD-04 글 수정 (BOARD-04·05)
+// 관리자 모드(?as=admin, 관리자 화면의 [공지 등록]): 카테고리는 공지로 정해지고 "관리자"로 올라가요. 일반 글쓰기에서는 공지를 고를 수 없어요.
 
 const CATS: Category[] = ['free', 'meetup', 'info', 'ask']
 
@@ -31,7 +33,10 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   const ok = useNeedProfile(route.href)
   const editing = editId ? db.posts.find((p) => p.id === editId && !p.deletedAt) : undefined
   const preset = route.query.get('category') as Category | null
-  const [cat, setCat] = useState<Category | null>(editing?.category ?? (preset && CATS.includes(preset) ? preset : null))
+  // 관리자 모드: 관리자만, 새 글은 ?as=admin일 때, 수정은 관리자 모드로 쓴 글일 때
+  const adminMode = !!me?.isAdmin && (editing ? !!editing.asAdmin : route.query.get('as') === 'admin')
+  const [cat, setCat] = useState<Category | null>(adminMode ? 'notice' : editing?.category ?? (preset && CATS.includes(preset) ? preset : null))
+  const [pinned, setPinned] = useState(!!editing?.pinned)
   const [title, setTitle] = useState(editing?.title ?? '')
   // 본문은 HTML로 저장해요. 예전 일반 텍스트 글은 불러올 때 문단·줄바꿈을 살려 HTML로 바꿔요.
   const [initialBody] = useState(() => bodyToEditorHtml(editing?.body ?? ''))
@@ -49,7 +54,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     return chars.slice(0, max).join('')
   }
 
-  const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) : !!(cat || title.trim() || hasText)
+  const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) || (adminMode && pinned !== !!editing.pinned) : !!((!adminMode && cat) || title.trim() || hasText || pinned)
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault() }
     window.addEventListener('beforeunload', warn)
@@ -57,14 +62,14 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   }, [dirty])
 
   if (!ok) return null
-  if (editId && (!editing || editing.authorId !== me?.id)) {
+  if (editId && (!editing || !canEdit(me, editing))) {
     return <div className="container container-narrow page"><Empty icon="lock" title="수정할 수 없는 글이에요" desc="내가 쓴 글만 고칠 수 있어요." action={<a className="btn btn-secondary" href="#/board">목록으로</a>} /></div>
   }
 
   const tLen = charLen(title)
   const errs = { cat: !cat, title: tLen < 2, body: !hasText }
   const valid = !errs.cat && !errs.title && !errs.body
-  const backTo = editing ? `/board/${editing.id}` : '/board'
+  const backTo = editing ? `/board/${editing.id}` : adminMode ? '/admin/notices' : '/board'
 
   const leave = (e: MouseEvent) => {
     e.preventDefault()
@@ -80,27 +85,37 @@ export default function Write({ route, editId }: { route: Route; editId?: string
       document.querySelector<HTMLElement>(first)?.focus()
       return
     }
-    const input = { category: cat, title: title.trim(), body: bodyToSave(body) }
+    const input = { category: cat, title: title.trim(), body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
     if (editing) {
       update((d) => updatePost(d, editing.id, input))
       navigate(`/board/${editing.id}`)
       ui.toast('저장했어요')
     } else {
       const newId = uid('p')
-      update((d) => createPost(d, me.id, input, newId))
+      update((d) => createPost(d, me.id, input, newId, adminMode))
       navigate(`/board/${newId}`)
-      ui.toast('글을 올렸어요')
+      ui.toast(adminMode ? '공지를 등록했어요' : '글을 올렸어요')
     }
   }
 
   return (
     <div className="container container-narrow page">
-      <a className="back" href={`#${backTo}`} onClick={leave}><Icon name="chevron-left" size="sm" />{editing ? '글로 돌아가기' : '게시판'}</a>
+      <a className="back" href={`#${backTo}`} onClick={leave}><Icon name="chevron-left" size="sm" />{editing ? '글로 돌아가기' : adminMode ? '공지 목록' : '게시판'}</a>
       <div className="page-head"><div>
-        <h1>{editing ? '글 수정' : '글쓰기'}</h1>
-        {editing && <p>고친 뒤 저장하면 글에 (수정됨)이 붙어요.</p>}
+        <h1>{adminMode ? (editing ? '공지 수정' : '공지 등록') : editing ? '글 수정' : '글쓰기'}</h1>
+        {editing ? <p>고친 뒤 저장하면 글에 (수정됨)이 붙어요.</p> : adminMode && <p>작성자는 "관리자"로 보여요. 내 이름으로 쓰려면 게시판에서 글쓰기를 써 주세요.</p>}
       </div></div>
       <form className="write-card" onSubmit={submit}>
+        {adminMode ? (
+          <div className="field">
+            <span className="label">카테고리</span>
+            <div className="notice-fixed"><CatTag c="notice" /><span>공지는 게시판에 다른 글과 함께 최신순으로 보여요.</span></div>
+            <label className="check-row">
+              <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />
+              <span><b>게시판 맨 위에 고정</b><em>켜 두면 전체·공지 탭 1쪽 맨 위에 핀 표시와 함께 보여요. 언제든 끌 수 있어요.</em></span>
+            </label>
+          </div>
+        ) : (
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="label" style={{ marginBottom: 8 }}>카테고리<span className="req">*</span></legend>
           <div className={`cat-pick${tried && errs.cat ? ' invalid' : ''}`}>
@@ -113,6 +128,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
           </div>
           {tried && errs.cat && <p className="field-error"><Icon name="alert" size="sm" />카테고리를 골라 주세요</p>}
         </fieldset>
+        )}
         <div className="field">
           <label className="label" htmlFor="tt">제목<span className="req">*</span></label>
           <input className="input" id="tt" value={title} aria-invalid={tried && errs.title} placeholder="무엇에 대한 글인지 한 줄로 적어 주세요"

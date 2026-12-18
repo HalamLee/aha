@@ -471,3 +471,8 @@ a.info-card:hover { text-decoration: none; border-color: var(--lime-500); box-sh
 .dialog.member-dlg .member-card { border: 0; }
 .dialog.member-dlg .dlg-close { z-index: 1; }
 .tag-ask { background: var(--warn-50); color: var(--warn-700); }
+
+/* ── 공지 태그, 관리자 아바타(관리자 모드로 쓴 글·댓글) ── */
+.tag-notice { background: var(--lime-700); color: #fff; }
+.avatar-admin { background: var(--lime-700); color: #fff; }
+.avatar-admin svg { width: 55%; height: 55%; }

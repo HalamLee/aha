@@ -7,14 +7,15 @@ import { useGuard } from '../components/useGuard'
 import { CATEGORY_NAME, type Category } from '../mock'
 import { navigate, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { visiblePosts } from '../store/selectors'
+import { boardList } from '../store/selectors'
 
 // SCR-BOARD-01 게시판 목록 (BOARD-01·02, P1: 11 검색 · 12 공지 고정)
 
 const PER_PAGE = 20
-const CATS = ['free', 'meetup', 'info', 'ask'] as const
+const CATS = ['notice', 'free', 'meetup', 'info', 'ask'] as const
 const EMPTY_DESC: Record<string, string> = {
   all: '첫 글을 남겨 볼까요?',
+  notice: '아직 올라온 공지가 없어요.',
   free: '편하게 나누고 싶은 이야기를 먼저 꺼내 보세요.',
   meetup: '점심, 스터디, 주말 만남… 같이 하고 싶은 걸 먼저 제안해 보세요.',
   info: '질문이나 유용한 자료를 먼저 나눠 보세요.',
@@ -30,12 +31,10 @@ export default function Board({ route }: { route: Route }) {
   const [q, setQ] = useState('')
 
   const href = (c: Category | null, p = 1) => `#/board?${new URLSearchParams({ ...(c ? { category: c } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
-  const write = () => { const to = `/board/new${cat ? `?category=${cat}` : ''}`; if (guard('profile', to)) navigate(to) }
+  const write = () => { const to = `/board/new${cat && cat !== 'notice' ? `?category=${cat}` : ''}`; if (guard('profile', to)) navigate(to) }
 
   const term = q.trim()
-  const all = visiblePosts(db).filter((p) => (!cat || p.category === cat) && (term.length < 2 || p.title.includes(term)))
-  const pinned = term.length < 2 ? all.filter((p) => p.pinned).slice(0, 3) : []
-  const normal = all.filter((p) => !p.pinned)
+  const { pinned, normal } = boardList(db, cat, term)
   const pages = Math.max(1, Math.ceil(normal.length / PER_PAGE))
   const page = Math.min(wantPage, pages) // 쪽 번호가 범위를 넘으면 마지막 쪽으로
   const shown = [...(page === 1 ? pinned : []), ...normal.slice((page - 1) * PER_PAGE, page * PER_PAGE)]

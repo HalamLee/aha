@@ -17,13 +17,28 @@ export const consent = (db: Db, userId: string): Db => ({ ...db, users: mapById(
 export const resetNewbie = (db: Db, userId: string): Db =>
   ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: undefined, consentedAt: u.consentedAt ?? nowIso() })) })
 
-export function createPost(db: Db, authorId: string, input: { category: Category; title: string; body: string }, id: string): Db {
-  const post: Post = { id, authorId, ...input, views: 0, viewedBy: [], createdAt: nowIso() }
+type PostInput = { category: Category; title: string; body: string; pinned?: boolean }
+/** 고정은 공지(관리자 모드 글)만 할 수 있어요 */
+export function createPost(db: Db, authorId: string, input: PostInput, id: string, asAdmin = false): Db {
+  const { pinned, ...rest } = input
+  const post: Post = { id, authorId, ...rest, views: 0, viewedBy: [], createdAt: nowIso(), ...(asAdmin ? { asAdmin: true } : {}), ...(asAdmin && pinned ? { pinned: true } : {}) }
   return { ...db, posts: [...db.posts, post] }
 }
 
-export const updatePost = (db: Db, id: string, input: { category: Category; title: string; body: string }): Db =>
-  ({ ...db, posts: mapById(db.posts, id, (p) => ({ ...p, ...input, updatedAt: nowIso() })) })
+export const updatePost = (db: Db, id: string, input: PostInput): Db =>
+  ({ ...db, posts: mapById(db.posts, id, (p) => {
+    const { pinned, ...rest } = input
+    const keep = pinned === undefined || !p.asAdmin ? p.pinned : pinned // 관리자 모드 글만 고정을 바꿀 수 있어요
+    const { pinned: _old, ...base } = p
+    return { ...base, ...rest, ...(keep ? { pinned: true } : {}), updatedAt: nowIso() }
+  }) })
+
+/** 관리자 화면 공지 목록의 [고정 켜기/끄기] (수정 표시는 붙이지 않아요) */
+export const setPinned = (db: Db, id: string, pinned: boolean): Db =>
+  ({ ...db, posts: mapById(db.posts, id, (p) => {
+    const { pinned: _old, ...base } = p
+    return p.asAdmin && pinned ? { ...base, pinned: true } : base
+  }) })
 
 export const deletePost = (db: Db, id: string, by: 'author' | 'admin'): Db =>
   ({ ...db, posts: mapById(db.posts, id, (p) => ({ ...p, deletedAt: nowIso(), deletedBy: by })) })
@@ -32,8 +47,8 @@ export const deletePost = (db: Db, id: string, by: 'author' | 'admin'): Db =>
 export const viewPost = (db: Db, id: string, userId: string): Db =>
   ({ ...db, posts: mapById(db.posts, id, (p) => (p.authorId === userId || p.viewedBy.includes(userId) ? p : { ...p, views: p.views + 1, viewedBy: [...p.viewedBy, userId] })) })
 
-export function addComment(db: Db, postId: string, authorId: string, body: string, parentId?: string): Db {
-  const c: Comment = { id: uid('c'), postId, authorId, body, createdAt: nowIso(), ...(parentId ? { parentId } : {}) }
+export function addComment(db: Db, postId: string, authorId: string, body: string, parentId?: string, asAdmin = false): Db {
+  const c: Comment = { id: uid('c'), postId, authorId, body, createdAt: nowIso(), ...(parentId ? { parentId } : {}), ...(asAdmin ? { asAdmin: true } : {}) }
   return { ...db, comments: [...db.comments, c] }
 }
 
