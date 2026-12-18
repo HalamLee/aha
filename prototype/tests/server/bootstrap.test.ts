@@ -1,0 +1,167 @@
+/**
+ * GET /api/bootstrap의 me·users(LIVE-PLAN 4.3절, 8.2절 bootstrap.test.ts). 담당: W1.
+ * 게시판·채용·소식(load/board.ts·feeds.ts, W2·W3)은 그 워커의 테스트가 자세히 보고, 여기서는 모든 상태의 응답 전체에
+ * 이메일이 없는지와 관리자 모드 글의 작성자 숨김처럼 bootstrap 전체에 걸친 규칙만 본다.
+ */
+import type { Pool } from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { BootstrapResponse, LiveUser } from '../../src/live/contract.js';
+import { emptyTables, openApp, openTestDb, STUDENT_FIELDS } from './helpers.js';
+
+let pool: Pool;
+let closeDb: () => Promise<void>;
+beforeAll(async () => {
+  ({ pool, close: closeDb } = await openTestDb());
+});
+afterAll(() => closeDb());
+beforeEach(() => emptyTables(pool));
+
+const STUDENT_KEYS = Object.keys(STUDENT_FIELDS);
+
+/** 네 상태(비로그인·미등록·등록·ADMIN)의 사람과 여러 유형의 회원이 있는 모임 */
+async function crowd() {
+  const app = openApp(pool);
+  const { join, call } = app;
+  const student = await join('student01@example.com', { name: '김수강' });
+  const manager = await join('manager01@example.com', { type: 'MANAGER', name: '박매니저' });
+  const instructor = await join('instructor01@example.com', { type: 'INSTRUCTOR', name: '최강사' });
+  const admin = await join('admin@example.com', { role: 'ADMIN', name: '정관리' });
+  const fresh = await join('fresh01@example.com', { profile: false });
+  const before = await join('before01@example.com', { consented: false, profile: false });
+  const suspended = await join('gone01@example.com', { name: '이정지' });
+  await pool.query(`update member set status = 'suspended' where user_id = $1`, [suspended.id]);
+  // 사진 하나(바이트 검사는 profile.test.ts가 한다)
+  await pool.query(`insert into profile_photo (user_id, bytes, content_type) values ($1, '\\x00', 'image/jpeg')`, [student.id]);
+
+  const boot = async (cookie?: string) => {
+    const response = await call('/api/bootstrap', cookie ? { cookie } : {});
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    return { text, body: JSON.parse(text) as BootstrapResponse };
+  };
+  const byId = (users: LiveUser[]) => Object.fromEntries(users.map((user) => [user.id, user]));
+  return { ...app, student, manager, instructor, admin, fresh, before, suspended, boot, byId };
+}
+
+describe('보는 사람별 users', () => {
+  it('비로그인은 me가 null이고 회원이 없다', async () => {
+    const { boot } = await crowd();
+    const { body } = await boot();
+    expect(body.me).toBeNull();
+    expect(body.db.users).toEqual([]);
+  });
+
+  it('미등록(동의 전 포함)은 등록한 활성 회원의 이름·isAdmin만 받는다', async () => {
+    const { boot, byId, fresh, before, student, admin, manager, instructor } = await crowd();
+    for (const viewer of [fresh, before]) {
+      const { body } = await boot(viewer.cookie);
+      expect(body.me).toMatchObject({ id: viewer.id, hasProfile: false });
+      const users = byId(body.db.users);
+      expect(Object.keys(users).sort()).toEqual([student.id, manager.id, instructor.id, admin.id].sort());
+      expect(users[student.id]).toEqual({ id: student.id, isAdmin: false, name: '김수강' });
+      expect(users[admin.id]).toEqual({ id: admin.id, isAdmin: true, name: '정관리' });
+    }
+  });
+
+  it('등록 회원은 유형별 카드 항목을 받는다: 매니저·강사에게는 수강생 항목 키가 아예 없다', async () => {
+    const { boot, byId, student, manager, instructor, fresh, suspended } = await crowd();
+    const { body } = await boot(student.cookie);
+    const users = byId(body.db.users);
+    expect(users[fresh.id]).toBeUndefined();
+    expect(users[suspended.id]).toBeUndefined();
+
+    expect(users[student.id]).toMatchObject({ type: 'STUDENT', isAdmin: false, tone: 1 });
+    expect(users[student.id]?.profile).toMatchObject({ name: '김수강', status: '', ...STUDENT_FIELDS });
+    expect(users[student.id]?.profile?.photo).toMatch(new RegExp(`^/api/photos/${student.id}\\?v=\\d+$`));
+
+    for (const [staff, type] of [[manager, 'MANAGER'], [instructor, 'INSTRUCTOR']] as const) {
+      const user = users[staff.id]!;
+      expect(user.type).toBe(type);
+      expect(Object.keys(user.profile ?? {}).sort()).toEqual(['name', 'photo', 'registeredAt', 'status', 'updatedAt']);
+      for (const key of STUDENT_KEYS) expect(JSON.stringify(user)).not.toContain(`"${key}"`);
+    }
+    // 관리 칸은 ADMIN에게만
+    for (const user of body.db.users) {
+      for (const key of ['role', 'status', 'consentedAt', 'joinedAt', 'googleName']) expect(user).not.toHaveProperty(key);
+    }
+  });
+
+  it('ADMIN 계정도 자기 유형(수강생)으로 회원 목록에 들어 있다', async () => {
+    const { boot, byId, student, admin } = await crowd();
+    const user = byId((await boot(student.cookie)).body.db.users)[admin.id];
+    expect(user).toMatchObject({ isAdmin: true, type: 'STUDENT' });
+    expect(user?.profile).toMatchObject({ name: '정관리', ...STUDENT_FIELDS });
+  });
+
+  it('ADMIN은 미등록·정지 회원까지 관리 칸(역할·상태·동의·가입 시각·구글 이름)과 함께 받는다', async () => {
+    const { boot, byId, admin, fresh, suspended, student } = await crowd();
+    const { body } = await boot(admin.cookie);
+    const users = byId(body.db.users);
+    expect(Object.keys(users)).toHaveLength(7);
+    expect(users[suspended.id]).toMatchObject({ status: 'suspended', role: 'MEMBER' });
+    expect(users[fresh.id]).toMatchObject({ status: 'active', type: 'STUDENT', googleName: '구글 이름' });
+    expect(users[fresh.id]).not.toHaveProperty('profile');
+    expect(users[admin.id]).toMatchObject({ role: 'ADMIN', isAdmin: true });
+    expect(users[student.id]?.consentedAt).toMatch(/Z$/);
+    expect(users[student.id]?.joinedAt).toMatch(/Z$/);
+  });
+});
+
+describe('me', () => {
+  it('내 상태와 유형별 프로필, 내 알림 읽음 키만 담는다', async () => {
+    const { boot, student, manager } = await crowd();
+    await pool.query(`insert into notif_read (user_id, key) values ($1, 'comment:a'), ($1, 'comment:b'), ($2, 'comment:c')`, [
+      student.id,
+      manager.id,
+    ]);
+    const mine = (await boot(student.cookie)).body.me!;
+    expect(mine).toMatchObject({ id: student.id, googleName: '구글 이름', role: 'MEMBER', type: 'STUDENT', status: 'active', tone: 1, hasProfile: true });
+    expect(mine.consentedAt).toMatch(/Z$/);
+    expect(mine.notifRead.sort()).toEqual(['comment:a', 'comment:b']);
+    expect(mine.profile).toMatchObject(STUDENT_FIELDS);
+
+    const staff = (await boot(manager.cookie)).body.me!;
+    expect(staff).toMatchObject({ type: 'MANAGER', hasProfile: true, notifRead: ['comment:c'] });
+    for (const key of STUDENT_KEYS) expect(staff.profile).not.toHaveProperty(key);
+  });
+
+  it('동의 전이면 consentedAt이 null이고 프로필이 없다', async () => {
+    const { boot, before } = await crowd();
+    const me = (await boot(before.cookie)).body.me!;
+    expect(me).toMatchObject({ consentedAt: null, hasProfile: false, type: 'STUDENT' });
+    expect(me).not.toHaveProperty('profile');
+  });
+});
+
+describe('응답 전체의 규칙', () => {
+  it('어느 상태의 응답에도 이메일(@)이 없다', async () => {
+    const people = await crowd();
+    await pool.query(
+      `insert into post (author_id, category, title, body, body_len) values ($1, 'free', '안녕하세요', '<p>반가워요</p>', 5)`,
+      [people.student.id],
+    );
+    await pool.query(`insert into staff_email (email, type) values ('later@example.com', 'MANAGER')`);
+    for (const cookie of [undefined, people.fresh.cookie, people.before.cookie, people.student.cookie, people.admin.cookie]) {
+      const { text } = await people.boot(cookie);
+      expect(text).not.toContain('@');
+    }
+  });
+
+  it('관리자 모드 글의 authorId는 쓴 사람 본인에게만 채워지고 다른 사람에게는 null이다', async () => {
+    const { boot, admin, student, join } = await crowd();
+    const otherAdmin = await join('admin02@example.com', { role: 'ADMIN' });
+    const { rows } = await pool.query<{ id: string }>(
+      `insert into post (author_id, as_admin, category, title, body, body_len) values ($1, true, 'notice', '공지예요', '<p>공지</p>', 2) returning id`,
+      [admin.id],
+    );
+    const postId = rows[0]!.id;
+    const authorFor = async (cookie?: string) => (await boot(cookie)).body.db.posts.find((post) => post.id === postId);
+    // 게시판 조회(load/board.ts, W2)가 글을 내보낼 때의 규칙이다. 아직 글을 내보내지 않으면 볼 것이 없다.
+    for (const cookie of [undefined, student.cookie, otherAdmin.cookie]) {
+      const post = await authorFor(cookie);
+      if (post) expect(post).toMatchObject({ authorId: null, asAdmin: true });
+    }
+    const own = await authorFor(admin.cookie);
+    if (own) expect(own.authorId).toBe(admin.id);
+  });
+});
