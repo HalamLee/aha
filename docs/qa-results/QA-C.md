@@ -65,3 +65,27 @@
 #### QA-SEC-07 검색 엔진 차단
 - 결과: 통과(로컬) · 배포 응답 헤더는 확인 필요 · 환경: 로컬
 - 메모: `<meta name="robots" content="noindex, nofollow">`, `/robots.txt`는 `Disallow: /`. `X-Robots-Tag`는 `prototype/vercel.json`에만 있어 배포에서 확인해야 해요.
+
+## ANL (분석)
+
+로컬 `.env.local`에는 분석 키가 없어서 실제 모드에서도 아무것도 보내지 않아요. ANL-02~05는 코드(`prototype/src/lib/analytics.ts`, 호출부)와 단위 테스트(`src/lib` 27개 통과)로 판정했고, 외부 전송은 하지 않았어요.
+
+#### QA-ANL-01 데모에서는 분석 요청이 하나도 없음
+- 결과: 통과 · 환경: 데모 · 계정: G
+- 메모: `google`·`gtag`·`amplitude` 자원 0건, `window.dataLayer`·`gtag`·`amplitude` 모두 없음. 가입 안내의 "(프로토타입에는 분석 도구가 없어요)"는 `Auth.tsx`에 데모 조건으로 있어요.
+
+#### QA-ANL-02 실제에서 화면마다 `page_view` 한 번
+- 결과: 확인 필요(배포) · 환경: 코드 판정
+- 메모: 같은 주소는 1번만 보내고, 탭 제목은 고정 문구를 먼저 바꾼 뒤 보내요. 다만 **문제 후보(중간)**: 로그인한 사람이 새로고침·재방문하면 첫 `page_view`가 `user_state: guest`, 사용자 ID 없이 나가요. `App.tsx`의 `pageView`는 `useLayoutEffect`, `identify`는 `useAnalyticsIdentity.ts`의 `useEffect`라서 React 순서상 `page_view`가 먼저예요(구글에서 막 돌아온 경우만 예외). 배포에서 첫 이벤트의 속성을 확인해 주세요.
+
+#### QA-ANL-03 이름·이메일·내용을 보내지 않음
+- 결과: 확인 필요(배포) · 코드상 통과 · 환경: 코드 판정
+- 메모: 허용 목록에 없는 속성은 버리고, 이메일 모양 값도 버려요. 사용자 ID는 내부 회원 ID. `post_create`·`comment_create`·`like_add`는 서버 성공 뒤에만 보내요. 게시판 검색어는 주소에 들어가지 않아 `page_path`로도 새지 않아요.
+
+#### QA-ANL-04 사용자 속성: 회원 구분과 관리자
+- 결과: 확인 필요(배포) · 코드상 통과 · 환경: 코드 판정
+- 메모: `is_admin`, `user_type`(소문자), 수강생 속성은 수강생일 때만, 승인 대기는 `user_state: pending`, `sign_up`에 `user_type`. 첫 `page_view`는 ANL-02의 문제 후보에 해당해요.
+
+#### QA-ANL-05 로그아웃 뒤 다른 계정은 다른 사용자
+- 결과: 확인 필요(배포) · 코드상 통과 · 환경: 코드 판정
+- 메모: 서버 로그아웃 뒤 `logout` 1번, 그 뒤 GA4 `user_id` 비우기 + Amplitude `reset()`.
