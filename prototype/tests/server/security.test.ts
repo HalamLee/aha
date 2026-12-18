@@ -90,3 +90,47 @@ describe('L1 가입 동의 전 계정의 bootstrap', () => {
     expect(db.users).toEqual([{ id: writer.id, isAdmin: false, name: '가상작성자' }]);
   });
 });
+
+describe('L4 이름 사칭과 숨은 글자', () => {
+  const PHOTO = `data:image/jpeg;base64,${Buffer.from([
+    0xff, 0xd8,
+    0xff, 0xc0, 0, 17, 8, 1, 0, 1, 0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+    0xff, 0xda, 0, 12, 3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0,
+    0x12, 0x34, 0xff, 0xd9,
+  ]).toString('base64')}`;
+
+  it('예약어(공백·전각·대소문자를 펴서 비교)와 제어·서식 문자가 든 이름은 400(field name)이다', async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('instructor01@example.com', { type: 'INSTRUCTOR', profile: false });
+    const save = (name: string) => app.call('/api/me/profile', { method: 'PUT', cookie, body: { name, status: '', photo: PHOTO } });
+    for (const name of ['관리자', ' 관 리 자 ', '운영자', '탈퇴한수강생', '알 수 없는  회원', '\u202e자리관', '관\u200b리자', '김\u0007하늘']) {
+      const response = await save(name);
+      expect(response.status, JSON.stringify(name)).toBe(400);
+      expect(((await response.json()) as { error: { field?: string } }).error.field).toBe('name');
+    }
+    expect((await save('관리자님')).status).toBe(200);
+  });
+
+  it('글 제목에 글자 방향 뒤집기·폭 없는 글자는 400, 이모지(ZWJ로 이은 것 포함)는 된다', async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('writer01@example.com');
+    const write = (title: string) =>
+      app.call('/api/posts', { method: 'POST', cookie, body: { category: 'free', title, body: `<p>${title.length}</p>` } });
+    expect((await write('공지\u202e요세하')).status).toBe(400);
+    expect((await write('보이지\u200b않는 글자')).status).toBe(400);
+    expect((await write('가운데\ufeff글자')).status).toBe(400);
+    expect((await write('개발자 👩‍💻 모임')).status).toBe(200);
+  });
+
+  it('댓글은 줄바꿈이 되고, 글자 방향 뒤집기·폭 없는 글자·제어 문자는 400이다', async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('writer01@example.com');
+    const postId = await writePostAndComment(app, cookie);
+    const comment = (body: string) => app.call(`/api/posts/${postId}/comments`, { method: 'POST', cookie, body: { body } });
+    expect((await comment('첫 줄\n둘째 줄\r\n셋째 줄')).status).toBe(200);
+    expect((await comment('👩‍💻 반가워요')).status).toBe(200);
+    expect((await comment('방향\u202e뒤집기')).status).toBe(400);
+    expect((await comment('폭\u2060없음')).status).toBe(400);
+    expect((await comment('널\u0000글자')).status).toBe(400);
+  });
+});

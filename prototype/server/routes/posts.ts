@@ -5,6 +5,7 @@
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { hasHiddenChar } from '../../src/lib/textRules.js';
 import { needConsent, needProfile, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadPost } from '../load/board.js';
@@ -40,7 +41,9 @@ const title = z
   .trim()
   .min(2)
   .max(100)
-  .refine((text) => !/[\r\n]/.test(text));
+  .refine((text) => !/[\r\n]/.test(text))
+  // 글자 방향 뒤집기·폭 없는 글자로 다른 제목인 척하지 못하게(SECURITY-REVIEW L4)
+  .refine((text) => !hasHiddenChar(text));
 
 const postInput = z.object({
   category: z.enum(['free', 'meetup', 'info', 'ask', 'notice']),

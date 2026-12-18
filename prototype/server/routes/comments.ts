@@ -4,6 +4,7 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { hasHiddenChar } from '../../src/lib/textRules.js';
 import { needProfile, viewerOf } from '../guards.js';
 import { fail, type AppEnv } from '../http.js';
 import { loadComment } from '../load/board.js';
@@ -13,7 +14,8 @@ import { isId, parseBody } from './posts.js';
 
 const WRITE_LIMIT_PER_HOUR = 60;
 
-const commentBody = z.string().trim().min(1).max(1000);
+// 줄바꿈은 되고, 글자 방향 뒤집기·폭 없는 글자는 안 된다(SECURITY-REVIEW L4).
+const commentBody = z.string().trim().min(1).max(1000).refine((text) => !hasHiddenChar(text));
 const commentInput = z.object({ body: commentBody, parentId: z.guid().optional(), asAdmin: z.boolean().optional() });
 const commentEdit = z.object({ body: commentBody });
 

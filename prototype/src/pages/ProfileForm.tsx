@@ -6,6 +6,7 @@ import { useUi } from '../components/Ui'
 import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gender, type Goal, type Profile, type User } from '../mock'
 import { prevScreen, takeHint, track } from '../lib/analytics'
 import { MAX_PHOTO_BYTES, photoToDataUrl } from '../lib/photo'
+import { NAME_NOT_ALLOWED, nameProblem } from '../lib/textRules'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
@@ -110,6 +111,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
   const errs: Partial<Record<ErrKey, string>> = {}
   if (!d.photo) errs.photo = '프로필 사진을 올려 주세요'
   if (charLen(d.name) < 1) errs.name = '이름을 적어 주세요'
+  else if (nameProblem(d.name.trim())) errs.name = NAME_NOT_ALLOWED
   if (student && !d.gender) errs.gender = '성별을 골라 주세요'
   if (student) {
     if (!d.sido || !d.sigungu) errs.region = '거주 지역을 시/도와 구·시·군까지 골라 주세요'
