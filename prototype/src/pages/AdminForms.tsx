@@ -9,7 +9,7 @@ import {
 import { navigate } from '../lib/router'
 import { nowIso, todayYmd } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { saveJob, saveNews, type JobInput, type NewsInput } from '../store/actions'
+import type { JobInput, NewsInput } from '../store/types'
 import { JobArticle, NewsArticle } from './FeedDetail'
 
 // 관리자 새 공고·새 소식 등록 화면. 사람이 붙여 넣어도 되고, Claude가 ego 브라우저로 이 폼을 채워도 돼요.
@@ -100,7 +100,7 @@ interface JobDraft {
 }
 
 export function JobForm({ id }: { id?: string }) {
-  const { db, update } = useStore()
+  const { db, act } = useStore()
   const ui = useUi()
   const job = id ? db.jobs.find((j) => j.id === id && !j.deletedAt) : undefined
   const [v, setV] = useState<JobDraft>(() => job
@@ -133,7 +133,7 @@ export function JobForm({ id }: { id?: string }) {
       company: v.company.trim(), title: v.title.trim(), url: v.url.trim(), role: v.role, career: v.career, location: v.location.trim(),
       domain: v.domain, deadline: v.always ? undefined : v.deadline, content: v.content.trim(), hidden: v.hidden,
     }
-    update((d) => saveJob(d, input, id))
+    void act.saveJob(input, id)
     navigate('/admin/jobs')
     ui.toast(v.hidden ? '숨김으로 저장했어요' : '저장했어요')
   }
@@ -191,7 +191,7 @@ interface NewsDraft {
 const NEWS_PICK = NEWS_PLATFORMS.filter(([c]) => c !== 'geeknews')
 
 export function NewsForm({ id }: { id?: string }) {
-  const { db, update } = useStore()
+  const { db, act } = useStore()
   const ui = useUi()
   const item = id ? db.news.find((n) => n.id === id && n.platform !== 'geeknews' && !n.deletedAt) : undefined
   const [v, setV] = useState<NewsDraft>(() => item
@@ -223,7 +223,7 @@ export function NewsForm({ id }: { id?: string }) {
       outlet: v.outlet.trim(), title: v.title.trim(), url: v.url.trim(), category: v.category as NewsCategory, summary: v.summary.trim() || undefined,
       content: v.content.trim(), hidden: v.hidden, publishedAt: `${v.publishedAt.slice(0, 10)}T09:00:00+09:00`,
     }
-    update((d) => saveNews(d, input, id))
+    void act.saveNews(input, id)
     navigate('/admin/news')
     ui.toast(v.hidden ? '숨김으로 저장했어요' : '저장했어요')
   }

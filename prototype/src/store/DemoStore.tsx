@@ -1,15 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ADMIN_ID, createSeed, ME_ID, NEWBIE_ID, type Db, type Job, type News, type Role, type User } from '../mock'
 import { isHtmlBody } from '../lib/richtext'
 import { makeAvatar } from '../mock/avatars'
-import { resetNewbie } from './actions'
+import { loadRead, saveRead } from '../lib/notifications'
+import * as A from './actions'
+import { SIGNUP_KEY, StoreCtx } from './context'
 import { stateOf, type DemoState } from './selectors'
+import type { Actions, DemoActions, Store } from './types'
 
 // 데이터는 이 브라우저의 localStorage에만 저장해요. "데모 초기화"로 처음 상태로 돌아가요.
 
 const KEY = 'aha-prototype:v1'
-/** 가입 동의 화면으로 오는 중인 사람이 있다는 표시(탭을 닫으면 사라져요) */
-export const SIGNUP_KEY = 'aha:signup'
 
 interface Saved { db: Db; userId: string | null; upgrades?: string[] }
 
@@ -120,58 +121,89 @@ function load(): Saved {
   return { db: createSeed(), userId: ME_ID }
 }
 
-interface Store {
-  db: Db
-  me: User | undefined
-  state: DemoState
-  update: (fn: (db: Db) => Db) => void
-  login: (userId: string | null) => void
-  setDemo: (s: DemoState) => void
-  loginAsNewcomer: () => void
-  resetAll: () => void
-}
-
-const Ctx = createContext<Store | null>(null)
-
-export function AppStoreProvider({ children }: { children: ReactNode }) {
+export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<Saved>(load)
+  const userId = saved.userId
+  const [notifRead, setNotifRead] = useState<Set<string>>(() => loadRead(userId ?? ''))
 
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(saved)) }, [saved])
+  useEffect(() => { setNotifRead(loadRead(userId ?? '')) }, [userId])
 
-  const update = useCallback((fn: (db: Db) => Db) => setSaved((s) => ({ ...s, db: fn(s.db) })), [])
-  const login = useCallback((userId: string | null) => setSaved((s) => ({ ...s, userId })), [])
+  // 데모 동작은 지금의 순수 함수(actions.ts) + setSaved예요. 내 ID는 저장된 상태에서 읽어요.
+  const edit = useCallback((fn: (db: Db, me: string) => Db) => setSaved((s) => (s.userId ? { ...s, db: fn(s.db, s.userId) } : s)), [])
+  const editDb = useCallback((fn: (db: Db) => Db) => setSaved((s) => ({ ...s, db: fn(s.db) })), [])
+  const done = Promise.resolve()
 
-  const setDemo = useCallback((st: DemoState) => {
-    sessionStorage.removeItem('aha:strip-closed')
-    setSaved((s) => {
-      if (st === 'guest') return { ...s, userId: null }
-      if (st === 'noprofile') return { db: resetNewbie(s.db, NEWBIE_ID), userId: NEWBIE_ID }
-      return { ...s, userId: st === 'admin' ? ADMIN_ID : ME_ID }
-    })
-  }, [])
+  const act = useMemo<Actions>(() => ({
+    signOut: () => { setSaved((s) => ({ ...s, userId: null })); return done },
+    // 동의 전에는 로그인되지 않은 상태라서, 가입 동의 화면에서는 NEWBIE_ID로 동의하고 로그인해요.
+    consent: () => { setSaved((s) => { const id = s.userId ?? NEWBIE_ID; return { ...s, db: A.consent(s.db, id), userId: id } }); return done },
+    saveProfile: (p) => { edit((d, me) => A.saveProfile(d, me, p)); return done },
+    createPost: (i) => {
+      const id = A.uid('p')
+      const { asAdmin, ...input } = i
+      edit((d, me) => A.createPost(d, me, input, id, !!asAdmin))
+      return Promise.resolve(id)
+    },
+    updatePost: (id, i) => { editDb((d) => A.updatePost(d, id, i)); return done },
+    deletePost: (id, by) => { editDb((d) => A.deletePost(d, id, by)); return done },
+    setPinned: (id, on) => { editDb((d) => A.setPinned(d, id, on)); return done },
+    viewPost: (id) => edit((d, me) => A.viewPost(d, id, me)),
+    addComment: (postId, body, parentId, asAdmin) => { edit((d, me) => A.addComment(d, postId, me, body, parentId, !!asAdmin)); return done },
+    editComment: (id, body) => { editDb((d) => A.editComment(d, id, body)); return done },
+    deleteComment: (id, by) => { editDb((d) => A.deleteComment(d, id, by)); return done },
+    setHeart: (key, on) => { edit((d, me) => ((d.hearts[key] ?? []).includes(me) === on ? d : A.toggleHeart(d, key, me))); return done },
+    setScrap: (type, id, on) => { edit((d, me) => (d.scraps.some((x) => x.userId === me && x.type === type && x.targetId === id) === on ? d : A.toggleScrap(d, me, type, id)[0])); return done },
+    saveJob: (i, id) => { editDb((d) => A.saveJob(d, i, id)); return done },
+    deleteJob: (id) => { editDb((d) => A.deleteJob(d, id)); return done },
+    setJobHidden: (id, h) => { editDb((d) => A.setJobHidden(d, id, h)); return done },
+    saveNews: (i, id) => { editDb((d) => A.saveNews(d, i, id)); return done },
+    deleteNews: (id) => { editDb((d) => A.deleteNews(d, id)); return done },
+    setNewsHidden: (id, h) => { editDb((d) => A.setNewsHidden(d, id, h)); return done },
+    updateUser: (id, c) => {
+      editDb((d) => {
+        let db = d
+        if (c.status) db = A.setUserStatus(db, id, c.status)
+        if (c.type) db = A.setUserType(db, id, c.type)
+        if (c.role) db = A.setUserRole(db, id, c.role)
+        return db
+      })
+      return done
+    },
+    setStaffEmail: (email, type) => { editDb((d) => A.setStaffEmail(d, email, type)); return done },
+    removeStaffEmail: (email) => { editDb((d) => A.removeStaffEmail(d, email)); return done },
+    markRead: (keys) => {
+      setNotifRead((prev) => { const next = new Set(prev); keys.forEach((k) => next.add(k)); saveRead(userId ?? '', next); return next })
+    },
+  }), [edit, editDb, userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 가짜 구글 로그인: 처음 온 사람(동의·프로필 전)을 준비만 해 둬요. 동의하기 전에는 로그인되지 않은 상태(userId null)로 두고,
-  // 가입 동의 화면이 NEWBIE_ID로 로그인시켜요(Signup).
-  const loginAsNewcomer = useCallback(() => {
-    sessionStorage.setItem(SIGNUP_KEY, '1')
-    setSaved((s) => ({ ...s, db: { ...s.db, users: s.db.users.map((u) => (u.id === NEWBIE_ID ? { ...u, profile: undefined, consentedAt: undefined } : u)) }, userId: null }))
-  }, [])
-
-  const resetAll = useCallback(() => {
-    sessionStorage.clear()
-    setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed', 'admin-mode', 'user-type'] })
-  }, [])
+  const demo = useMemo<DemoActions>(() => ({
+    setDemo: (st: DemoState) => {
+      sessionStorage.removeItem('aha:strip-closed')
+      setSaved((s) => {
+        if (st === 'guest') return { ...s, userId: null }
+        if (st === 'noprofile') return { db: A.resetNewbie(s.db, NEWBIE_ID), userId: NEWBIE_ID }
+        return { ...s, userId: st === 'admin' ? ADMIN_ID : ME_ID }
+      })
+    },
+    loginAs: (id) => setSaved((s) => ({ ...s, userId: id })),
+    // 가짜 구글 로그인: 처음 온 사람(동의·프로필 전)을 준비만 해 둬요. 동의하기 전에는 로그인되지 않은 상태(userId null)로 두고,
+    // 가입 동의 화면이 NEWBIE_ID로 로그인시켜요(Signup).
+    loginAsNewcomer: () => {
+      sessionStorage.setItem(SIGNUP_KEY, '1')
+      setSaved((s) => ({ ...s, db: { ...s.db, users: s.db.users.map((u) => (u.id === NEWBIE_ID ? { ...u, profile: undefined, consentedAt: undefined } : u)) }, userId: null }))
+    },
+    resetAll: () => {
+      sessionStorage.clear()
+      setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed', 'admin-mode', 'user-type'] })
+    },
+    collectNow: () => setSaved((s) => ({ ...s, db: A.collectNow(s.db) })),
+  }), [])
 
   const value = useMemo<Store>(() => {
     const me = saved.userId ? saved.db.users.find((u) => u.id === saved.userId) : undefined
-    return { db: saved.db, me, state: stateOf(me), update, login, setDemo, loginAsNewcomer, resetAll }
-  }, [saved, update, login, setDemo, loginAsNewcomer, resetAll])
+    return { db: saved.db, me, state: stateOf(me), mode: 'demo', status: 'ready', act, notifRead, demo }
+  }, [saved, act, notifRead, demo])
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
-}
-
-export function useStore(): Store {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('AppStoreProvider 안에서만 쓸 수 있어요')
-  return v
+  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>
 }

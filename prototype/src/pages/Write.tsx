@@ -6,7 +6,6 @@ import { useUi } from '../components/Ui'
 import { CATEGORY_HELP, type Category } from '../mock'
 import { navigate, replace, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { createPost, uid, updatePost } from '../store/actions'
 import { canEdit } from '../store/selectors'
 
 // 편집기(Tiptap)는 글쓰기·수정 화면에서만 쓰니까 그때 내려받아요(첫 화면이 무거워지지 않게)
@@ -28,7 +27,7 @@ export function useNeedProfile(next: string) {
 }
 
 export default function Write({ route, editId }: { route: Route; editId?: string }) {
-  const { db, me, update } = useStore()
+  const { db, me, act } = useStore()
   const ui = useUi()
   const ok = useNeedProfile(route.href)
   const editing = editId ? db.posts.find((p) => p.id === editId && !p.deletedAt) : undefined
@@ -76,7 +75,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     if (!dirty) return navigate(backTo)
     ui.confirm({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: () => navigate(backTo) })
   }
-  const submit = (e?: FormEvent) => {
+  const submit = async (e?: FormEvent) => {
     e?.preventDefault()
     setTried(true)
     // 빈 필수 항목이 있으면 첫 번째 빈 곳으로 초점을 옮기고 빨간 테두리를 보여 줘요
@@ -87,12 +86,11 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     }
     const input = { category: cat, title: title.trim(), body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
     if (editing) {
-      update((d) => updatePost(d, editing.id, input))
+      void act.updatePost(editing.id, input)
       navigate(`/board/${editing.id}`)
       ui.toast('저장했어요')
     } else {
-      const newId = uid('p')
-      update((d) => createPost(d, me.id, input, newId, adminMode))
+      const newId = await act.createPost({ ...input, asAdmin: adminMode })
       navigate(`/board/${newId}`)
       ui.toast(adminMode ? '공지를 등록했어요' : '글을 올렸어요')
     }

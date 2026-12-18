@@ -9,7 +9,6 @@ import { careerName, DOMAINS, jobRoleName, type Job } from '../mock'
 import { newsDate, stampTime, withinHours } from '../lib/time'
 import { type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { toggleScrap } from '../store/actions'
 import { isScrapped, jobList, newsList } from '../store/selectors'
 
 // SCR-JOB-01 채용 (JOB-01, P1: JOB-02 필터 · MY-03 스크랩) · SCR-NEWS-01 소식 (NEWS-01, P1: 분류 탭)
@@ -24,13 +23,13 @@ const lastUpdate = (iso?: string) => {
 }
 
 function JobCard({ job }: { job: Job }) {
-  const { db, me, update } = useStore()
+  const { db, me, act } = useStore()
   const ui = useUi()
   const closed = job.recruitClosed || (job.deadline ? new Date(`${job.deadline}T23:59:59+09:00`).getTime() < Date.now() : false)
   const on = isScrapped(db, me?.id, 'job', job.id)
   const scrap = () => {
     if (!me) return
-    update((d) => toggleScrap(d, me.id, 'job', job.id)[0])
+    void act.setScrap('job', job.id, !on)
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me', label: '보기' })
   }
@@ -127,13 +126,13 @@ const NEWS_TABS: [string | null, string][] = [[null, '전체'], ['fintech', '핀
 
 // 소식 카드의 스크랩 버튼(공고 카드와 같은 모양). 비로그인은 누르면 로그인 창이 떠요
 function NewsScrap({ id }: { id: string }) {
-  const { db, me, update } = useStore()
+  const { db, me, act } = useStore()
   const ui = useUi()
   const guard = useGuard()
   const on = isScrapped(db, me?.id, 'news', id)
   const click = () => {
     if (!guard('login', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
-    update((d) => toggleScrap(d, me!.id, 'news', id)[0])
+    void act.setScrap('news', id, !on)
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me/scraps/news', label: '보기' })
   }

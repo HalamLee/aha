@@ -4,7 +4,6 @@ import { focusComment } from '../lib/notifications'
 import { useRoute } from '../lib/router'
 import { relTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { addComment, deleteComment, editComment, toggleHeart } from '../store/actions'
 import { ADMIN_NAME, authorName, canEdit, displayName, heartsOf, threadsOf, userById } from '../store/selectors'
 import { Avatar, charLen, Linkify } from './bits'
 import { AdminAvatar } from './Byline'
@@ -67,7 +66,7 @@ function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel =
 }
 
 function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; reply?: boolean; onReply?: () => void }) {
-  const { db, me, state, update } = useStore()
+  const { db, me, state, act } = useStore()
   const ui = useUi()
   const guard = useGuard()
   const [menu, setMenu] = useState(false)
@@ -96,7 +95,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
   const goProfile = (e: MouseEvent) => { e.preventDefault(); if (guard('profile', memberTo) && author) ui.member(author) }
   const remove = () => ui.confirm({
     title: '댓글을 삭제할까요?', desc: '삭제한 댓글은 되돌릴 수 없어요.',
-    onOk: () => { update((d) => deleteComment(d, c.id, mine ? 'author' : 'admin')); ui.toast('삭제했어요') },
+    onOk: () => { void act.deleteComment(c.id, mine ? 'author' : 'admin'); ui.toast('삭제했어요') },
   })
 
   return (
@@ -124,11 +123,11 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
         </div>
         {editing
           ? <div className="c-edit"><Composer initial={c.body} placeholder="댓글을 고쳐 주세요" submitLabel="저장" autoFocus onCancel={() => setEditing(false)}
-              onSubmit={(b) => { update((d) => editComment(d, c.id, b)); setEditing(false); ui.toast('저장했어요') }} /></div>
+              onSubmit={(b) => { void act.editComment(c.id, b); setEditing(false); ui.toast('저장했어요') }} /></div>
           : <p className="text"><Linkify text={c.body} /></p>}
         <div className="actions">
           <button className="react-mini" aria-pressed={!!me && hearts.includes(me.id)} aria-label={`좋아요 ${hearts.length}`}
-            onClick={() => { if (guard('profile')) update((d) => toggleHeart(d, `comment:${c.id}`, me!.id)) }}>
+            onClick={() => { if (guard('profile')) void act.setHeart(`comment:${c.id}`, !(hearts.includes(me!.id))) }}>
             <Icon name="heart" size="sm" />{hearts.length}
           </button>
           {onReply && <button className="react-mini" aria-label={`${authorName(db, c)}님에게 답글`} onClick={() => { if (guard('profile')) onReply() }}><Icon name="reply" size="sm" />답글</button>}
@@ -139,7 +138,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
 }
 
 export function Comments({ post }: { post: Post }) {
-  const { db, me, state, update } = useStore()
+  const { db, me, state, act } = useStore()
   const ui = useUi()
   const [replyTo, setReplyTo] = useState<{ parent: string; name: string; key: number } | null>(null)
   const threads = threadsOf(db, post.id)
@@ -157,7 +156,7 @@ export function Comments({ post }: { post: Post }) {
   // 관리자일 때만 [내 이름 / 관리자] 선택이 보여요. 관리자 모드 글(공지) 아래서는 기본값이 관리자예요.
   const asChoice = me?.isAdmin ? { myName: displayName(me), defaultAdmin: !!post.asAdmin } : undefined
   const submit = (body: string, asAdmin: boolean, parentId?: string) => {
-    update((d) => addComment(d, post.id, me!.id, body, parentId, !!me?.isAdmin && asAdmin))
+    void act.addComment(post.id, body, parentId, !!me?.isAdmin && asAdmin)
     setReplyTo(null)
     ui.toast(parentId ? '답글을 남겼어요' : '댓글을 남겼어요')
   }

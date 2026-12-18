@@ -7,7 +7,6 @@ import { useUi } from '../components/Ui'
 import { replace } from '../lib/router'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { toggleScrap } from '../store/actions'
 import { authorName } from '../store/selectors'
 
 // SCR-MY-01 마이페이지 (MY-01, P1: MY-03 채용 스크랩 · MY-04 내가 쓴 글·댓글)
@@ -17,7 +16,7 @@ type Tab = 'posts' | 'jobs' | 'news' | 'mine'
 const TAB_PATH: Record<Tab, string> = { posts: '/me/scraps', jobs: '/me/scraps/jobs', news: '/me/scraps/news', mine: '/me/activity' }
 
 export default function MyPage({ path }: { path: string }) {
-  const { db, me, state, update } = useStore()
+  const { db, me, state, act } = useStore()
   const ui = useUi()
   const logout = useLogout()
   const tab: Tab = path === '/me/scraps/jobs' ? 'jobs' : path === '/me/scraps/news' ? 'news' : path === '/me/activity' ? 'mine' : 'posts'
@@ -35,7 +34,7 @@ export default function MyPage({ path }: { path: string }) {
   const myPosts = db.posts.filter((p) => p.authorId === me.id && !p.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const myComments = db.comments.filter((c) => c.authorId === me.id && !c.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
-  const unscrap = (type: 'post' | 'job' | 'news', id: string) => { update((d) => toggleScrap(d, me.id, type, id)[0]); ui.toast('스크랩을 해제했어요') }
+  const unscrap = (type: 'post' | 'job' | 'news', id: string) => { void act.setScrap(type, id, false); ui.toast('스크랩을 해제했어요') }
   const tabLink = (t: Tab, label: string, extra: ReactNode) => (
     <a href={`#${TAB_PATH[t]}`} aria-current={tab === t ? 'page' : undefined}>{label} {extra}</a>
   )

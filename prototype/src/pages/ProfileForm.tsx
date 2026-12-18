@@ -7,7 +7,6 @@ import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gen
 import { photoToDataUrl } from '../lib/photo'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { saveProfile } from '../store/actions'
 import { staffTypeOf } from '../store/selectors'
 
 // SCR-PROF-01 프로필 등록 (PROF-01·02) · SCR-MY-02 프로필 수정 (MY-02)
@@ -66,7 +65,7 @@ function Seg<T extends string>({ options, value, onChange, name, label }: { opti
 }
 
 export default function ProfileForm({ route, mode }: { route: Route; mode: 'create' | 'edit' }) {
-  const { db, me, update } = useStore()
+  const { db, me, act } = useStore()
   const ui = useUi()
   const next = safeNext(route.query.get('next'))
   const [d, setD] = useState<Draft | null>(() => (me ? initialDraft(me) : null))
@@ -122,7 +121,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     const input = student
       ? { ...d, goal: goal!, gender: gender!, name: d.name.trim(), status: d.status.trim() }
       : { photo: d.photo, name: d.name.trim(), status: d.status.trim() }
-    update((db) => saveProfile(db, me.id, input))
+    void act.saveProfile(input)
     if (mode === 'create') { navigate(next); ui.toast('프로필을 등록했어요. 이제 글쓰기와 수강생 보기가 열려요') }
     else { navigate('/me'); ui.toast('저장했어요') }
   }

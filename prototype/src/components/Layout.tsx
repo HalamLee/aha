@@ -25,11 +25,11 @@ function useMenuClick() {
 }
 
 export function useLogout() {
-  const { login } = useStore()
+  const { act } = useStore()
   // 먼저 홈으로 옮긴 뒤 로그아웃해요. 순서가 바뀌면 지금 화면이 "로그인 필요"를 보고 로그인 화면으로 끼어들어요.
   return () => {
-    if (currentHref() === '/') return login(null)
-    window.addEventListener('hashchange', () => login(null), { once: true })
+    if (currentHref() === '/') return void act.signOut()
+    window.addEventListener('hashchange', () => void act.signOut(), { once: true })
     navigate('/')
   }
 }

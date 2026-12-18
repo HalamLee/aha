@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { currentHref } from '../lib/router'
-import { focusComment, inFilter, computeNotifications, loadRead, saveRead, type Notif, type NotifFilter } from '../lib/notifications'
+import { focusComment, inFilter, computeNotifications, type Notif, type NotifFilter } from '../lib/notifications'
 import { relTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { Dday } from './bits'
@@ -113,17 +113,15 @@ function Panel({ id, style, all, read, filter, setFilter, panelRef, onClose, onR
 }
 
 export function NotificationCenter({ path }: { path: string }) {
-  const { db, me } = useStore()
+  const { db, me, act, notifRead: read } = useStore()
   const uid = me?.id ?? ''
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<NotifFilter>('all')
-  const [read, setRead] = useState<Set<string>>(() => loadRead(uid))
   const [pos, setPos] = useState({ top: 72, right: 16 })
   const btnRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const panelId = useId()
 
-  useEffect(() => { setRead(loadRead(uid)) }, [uid])
   useEffect(() => { setOpen(false) }, [path, uid]) // 화면이 바뀌거나 계정이 바뀌면 닫아요
   // 열 때마다 새로 계산해요(마감일은 날짜가 바뀌면 달라져요)
   const all = useMemo(() => (me ? computeNotifications(db, me) : []), [db, me, open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -165,10 +163,7 @@ export function NotificationCenter({ path }: { path: string }) {
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const mark = (ids: string[]) => {
-    const next = new Set(read)
-    ids.forEach((i) => next.add(i))
-    setRead(next)
-    saveRead(uid, next)
+    act.markRead(ids)
   }
 
   const go = (e: MouseEvent, n: Notif) => {

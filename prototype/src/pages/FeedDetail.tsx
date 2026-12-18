@@ -7,7 +7,6 @@ import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type Ne
 import { parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { toggleScrap } from '../store/actions'
 import { isScrapped } from '../store/selectors'
 import { JobsLocked } from './Feeds'
 
@@ -15,14 +14,14 @@ import { JobsLocked } from './Feeds'
 // 관리자 등록 화면의 미리보기도 JobArticle·NewsArticle을 그대로 써요(preview).
 
 function ScrapButton({ type, id, hide }: { type: 'job' | 'news'; id: string; hide?: boolean }) {
-  const { db, me, update } = useStore()
+  const { db, me, act } = useStore()
   const ui = useUi()
   const guard = useGuard()
   const on = isScrapped(db, me?.id, type, id)
   if (hide && !on) return null
   const click = () => {
     if (!guard('login', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
-    update((d) => toggleScrap(d, me!.id, type, id)[0])
+    void act.setScrap(type, id, !on)
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: type === 'job' ? '/me/scraps/jobs' : '/me/scraps/news', label: '보기' })
   }

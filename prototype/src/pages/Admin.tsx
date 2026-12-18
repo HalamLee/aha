@@ -6,7 +6,7 @@ import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type StaffType, type UserType } from '../mock'
 import { dateOnly, deadlineOf, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { collectNow, deleteJob, deleteNews, deletePost, hasStudentFields, removeStaffEmail, setJobHidden, setNewsHidden, setPinned, setStaffEmail, setUserRole, setUserStatus, setUserType } from '../store/actions'
+import { hasStudentFields } from '../store/actions'
 import { displayName, failedSources, typeOf, visiblePosts } from '../store/selectors'
 import { Head, JobForm, NewsForm } from './AdminForms'
 
@@ -74,7 +74,7 @@ function PlatformTable({ title, list, items, name }: { title: string; list: [str
 }
 
 function Collect() {
-  const { db, update } = useStore()
+  const { db, demo } = useStore()
   const ui = useUi()
   const failed = failedSources(db)
   const live = (s: 'job' | 'news') => (s === 'job' ? db.jobs : db.news).filter((x) => !x.deletedAt)
@@ -83,7 +83,7 @@ function Collect() {
     const last = db.lastCollectAt ? new Date(db.lastCollectAt).getTime() : 0
     const wait = Math.ceil((COOLDOWN_MS - (Date.now() - last)) / 60_000)
     if (wait > 0) return ui.toast(`지금 모으기는 10분에 한 번 쓸 수 있어요. ${wait}분 뒤에 다시 눌러 주세요`)
-    update(collectNow)
+    demo?.collectNow()
     ui.toast('GeekNews 피드를 다시 읽었어요 (프로토타입은 결과를 흉내만 내요)')
   }
   return (
@@ -140,7 +140,7 @@ function useRemove() {
 }
 
 function JobsAdmin() {
-  const { db, update } = useStore()
+  const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
   const rows = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
@@ -159,9 +159,9 @@ function JobsAdmin() {
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>
               <td className="muted">{short(j.collectedAt)}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
-                <button className={`btn ${j.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(j.hidden, () => update((d) => setJobHidden(d, j.id, !j.hidden)))}>{j.hidden ? '다시 보이기' : '숨김'}</button>
+                <button className={`btn ${j.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(j.hidden, () => void act.setJobHidden(j.id, !j.hidden))}>{j.hidden ? '다시 보이기' : '숨김'}</button>
                 <a className="btn btn-ghost btn-sm" href={`#/admin/jobs/${j.id}/edit`}>수정</a>
-                <button className="btn btn-danger btn-sm" onClick={() => remove(() => update((d) => deleteJob(d, j.id)))}>삭제</button>
+                <button className="btn btn-danger btn-sm" onClick={() => remove(() => void act.deleteJob(j.id))}>삭제</button>
               </td>
             </tr>
           )
@@ -173,7 +173,7 @@ function JobsAdmin() {
 }
 
 function NewsAdmin() {
-  const { db, update } = useStore()
+  const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
   const rows = db.news.filter((n) => !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
@@ -189,10 +189,10 @@ function NewsAdmin() {
             <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => update((d) => setNewsHidden(d, n.id, !n.hidden)))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
+              <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => void act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
               {n.platform !== 'geeknews' && <>
                 <a className="btn btn-ghost btn-sm" href={`#/admin/news/${n.id}/edit`}>수정</a>
-                <button className="btn btn-danger btn-sm" onClick={() => remove(() => update((d) => deleteNews(d, n.id)))}>삭제</button>
+                <button className="btn btn-danger btn-sm" onClick={() => remove(() => void act.deleteNews(n.id))}>삭제</button>
               </>}
             </td>
           </tr>
@@ -207,14 +207,14 @@ const PIN_LIMIT = 3
 
 /** 관리자 모드 글쓰기 = 공지 등록. 공지는 게시판에 다른 글과 함께 보이고, 고정은 선택이에요. */
 function NoticesAdmin() {
-  const { db, update } = useStore()
+  const { db, act } = useStore()
   const ui = useUi()
   const rows = visiblePosts(db).filter((p) => p.category === 'notice')
   const pinnedCount = rows.filter((p) => p.pinned).length
-  const pin = (id: string, on: boolean) => { update((d) => setPinned(d, id, on)); ui.toast(on ? '게시판 맨 위에 고정했어요' : '고정을 풀었어요') }
+  const pin = (id: string, on: boolean) => { void act.setPinned(id, on); ui.toast(on ? '게시판 맨 위에 고정했어요' : '고정을 풀었어요') }
   const remove = (id: string) => ui.confirm({
     title: '공지를 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
-    onOk: () => { update((d) => deletePost(d, id, 'admin')); ui.toast('삭제했어요') },
+    onOk: () => { void act.deletePost(id, 'admin'); ui.toast('삭제했어요') },
   })
   return (
     <>
@@ -251,15 +251,15 @@ const TYPES: UserType[] = ['STUDENT', 'INSTRUCTOR', 'MANAGER']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function UsersAdmin() {
-  const { db, me, update } = useStore()
+  const { db, me, act } = useStore()
   const ui = useUi()
   const rows = db.users.filter((u) => u.consentedAt).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
   const toggle = (id: string, name: string, active: boolean) => {
-    if (!active) { update((d) => setUserStatus(d, id, 'active')); ui.toast(`${name}님의 정지를 풀었어요`); return }
-    ui.confirm({ title: `${name}님을 정지할까요?`, desc: '정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요.', ok: '정지', onOk: () => { update((d) => setUserStatus(d, id, 'suspended')); ui.toast('정지했어요') } })
+    if (!active) { void act.updateUser(id, { status: 'active' }); ui.toast(`${name}님의 정지를 풀었어요`); return }
+    ui.confirm({ title: `${name}님을 정지할까요?`, desc: '정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요.', ok: '정지', onOk: () => { void act.updateUser(id, { status: 'suspended' }); ui.toast('정지했어요') } })
   }
   const changeType = (id: string, name: string, type: UserType, profile: (typeof rows)[number]['profile']) => {
-    const apply = () => { update((d) => setUserType(d, id, type)); ui.toast(`${name}님의 유형을 ${USER_TYPE_NAME[type]}(으)로 바꿨어요`) }
+    const apply = () => { void act.updateUser(id, { type }); ui.toast(`${name}님의 유형을 ${USER_TYPE_NAME[type]}(으)로 바꿨어요`) }
     if (type === 'STUDENT' && profile && !hasStudentFields(profile)) {
       ui.confirm({ title: `${name}님을 수강생으로 바꿀까요?`, desc: '수강생 항목(참여 목적 등)이 없어서 프로필 미등록 상태가 돼요. 다음 접속 때 본인이 채우면 다시 등록돼요.', ok: '바꾸기', danger: false, onOk: apply })
     } else apply()
@@ -268,7 +268,7 @@ function UsersAdmin() {
     title: admin ? `${name}님의 관리자 역할을 해제할까요?` : `${name}님을 관리자로 지정할까요?`,
     desc: admin ? '관리자 화면과 공지 등록·모든 글 삭제 권한이 없어져요.' : '관리자 화면, 공지 등록, 모든 글·댓글 삭제 권한이 생겨요. 유형은 그대로예요.',
     ok: admin ? '해제' : '지정', danger: admin,
-    onOk: () => { update((d) => setUserRole(d, id, admin ? 'MEMBER' : 'ADMIN')); ui.toast(admin ? '관리자 역할을 해제했어요' : '관리자로 지정했어요') },
+    onOk: () => { void act.updateUser(id, { role: admin ? 'MEMBER' : 'ADMIN' }); ui.toast(admin ? '관리자 역할을 해제했어요' : '관리자로 지정했어요') },
   })
   return (
     <>
@@ -306,7 +306,7 @@ function UsersAdmin() {
 
 /** 강사·매니저 이메일: 관리자가 미리 등록해 두면, 그 이메일로 구글 로그인해 프로필을 만들 때 유형이 자동으로 정해져요. 등록하지 않은 이메일은 모두 수강생이에요. */
 function StaffAdmin() {
-  const { db, update } = useStore()
+  const { db, act } = useStore()
   const ui = useUi()
   const [email, setEmail] = useState('')
   const [type, setType] = useState<StaffType>('INSTRUCTOR')
@@ -317,13 +317,13 @@ function StaffAdmin() {
     if (!EMAIL_RE.test(e) || e.length > 100) return setErr('이메일 모양으로 적어 주세요 (예: name@example.com)')
     if (db.staffEmails.some((s) => s.email.toLowerCase() === e.toLowerCase())) return setErr('이미 등록된 이메일이에요. 아래 목록에서 유형을 바꿀 수 있어요')
     const joined = memberOf(e)
-    update((d) => setStaffEmail(d, e, type))
+    void act.setStaffEmail(e, type)
     setEmail(''); setErr('')
     ui.toast(joined?.type ? `등록했어요. 이미 가입한 ${displayName(joined)}님의 유형도 ${USER_TYPE_NAME[type]}(으)로 바꿨어요` : '등록했어요')
   }
   const remove = (e: string) => ui.confirm({
     title: '이 이메일을 목록에서 뺄까요?', desc: '이미 가입한 사람의 유형은 그대로예요. 바꾸려면 회원 관리에서 바꿔 주세요.', ok: '빼기',
-    onOk: () => { update((d) => removeStaffEmail(d, e)); ui.toast('뺐어요') },
+    onOk: () => { void act.removeStaffEmail(e); ui.toast('뺐어요') },
   })
   return (
     <>
@@ -346,7 +346,7 @@ function StaffAdmin() {
             return (
               <tr key={s.email}>
                 <td className="t">{s.email}</td>
-                <td><select className="select sel-sm" aria-label={`${s.email} 유형`} value={s.type} onChange={(ev) => { update((d) => setStaffEmail(d, s.email, ev.target.value as StaffType)); ui.toast('유형을 바꿨어요') }}>
+                <td><select className="select sel-sm" aria-label={`${s.email} 유형`} value={s.type} onChange={(ev) => { void act.setStaffEmail(s.email, ev.target.value as StaffType); ui.toast('유형을 바꿨어요') }}>
                   <option value="INSTRUCTOR">{USER_TYPE_NAME.INSTRUCTOR}</option><option value="MANAGER">{USER_TYPE_NAME.MANAGER}</option>
                 </select></td>
                 <td>{m ? <span className="staff-joined">{m.type ? <span className={`tag ${USER_TYPE_TAG[typeOf(m)]}`}>{USER_TYPE_NAME[typeOf(m)]}</span> : <span className="muted">프로필 등록 전</span>}{displayName(m)}</span> : <span className="muted">가입 전</span>}</td>

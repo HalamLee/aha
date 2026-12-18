@@ -9,7 +9,6 @@ import { bodyToSafeHtml } from '../lib/richtext'
 import { navigate, replace } from '../lib/router'
 import { fullTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { deletePost, toggleHeart, toggleScrap, viewPost } from '../store/actions'
 import { ADMIN_NAME, canEdit, displayName, heartsOf, isScrapped, userById } from '../store/selectors'
 
 // SCR-BOARD-02 게시글 상세 (BOARD-03·06·09·10, MEM-03, ADMIN-03)
@@ -24,7 +23,7 @@ function Missing({ deleted }: { deleted?: boolean }) {
 }
 
 export default function PostPage({ id }: { id: string }) {
-  const { db, me, state, update } = useStore()
+  const { db, me, state, act } = useStore()
   const ui = useUi()
   const guard = useGuard()
   const post = db.posts.find((p) => p.id === id)
@@ -34,7 +33,7 @@ export default function PostPage({ id }: { id: string }) {
   // 비로그인이 주소로 바로 들어오면 로그인 화면 → 로그인 뒤 이 글로 (AUTH-04)
   useEffect(() => { if (state === 'guest') replace(`/login?next=${encodeURIComponent(`/board/${id}`)}`) }, [state, id])
   // 조회수: 로그인한 사람마다 한 번, 작성자 제외 (BOARD-03)
-  useEffect(() => { if (me && post && !post.deletedAt) update((d) => viewPost(d, id, me.id)) }, [me?.id, id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (me && post && !post.deletedAt) act.viewPost(id) }, [me?.id, id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (state === 'guest') return null
   if (!post) return <Missing />
@@ -50,17 +49,17 @@ export default function PostPage({ id }: { id: string }) {
   const memberTo = `/members?focus=${post.authorId}`
   // 이름·사진을 누르면 화면 이동 없이 수강생 카드를 창으로 띄워요
   const goProfile = (e: MouseEvent) => { e.preventDefault(); if (guard('profile', memberTo) && author) ui.member(author) }
-  const heart = (e: MouseEvent) => { e.preventDefault(); if (guard('profile')) update((d) => toggleHeart(d, `post:${post.id}`, me!.id)) }
+  const heart = (e: MouseEvent) => { e.preventDefault(); if (guard('profile')) void act.setHeart(`post:${post.id}`, !hearted) }
   const scrap = (e: MouseEvent) => {
     e.preventDefault()
     if (!guard('profile')) return
-    update((d) => toggleScrap(d, me!.id, 'post', post.id)[0])
+    void act.setScrap('post', post.id, !scrapped)
     if (scrapped) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me', label: '보기' })
   }
   const remove = () => ui.confirm({
     title: '글을 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
-    onOk: () => { update((d) => deletePost(d, post.id, mine ? 'author' : 'admin')); navigate('/board'); ui.toast('삭제했어요') },
+    onOk: () => { void act.deletePost(post.id, mine ? 'author' : 'admin'); navigate('/board'); ui.toast('삭제했어요') },
   })
 
   return (

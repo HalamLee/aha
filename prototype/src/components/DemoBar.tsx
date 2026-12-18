@@ -14,11 +14,12 @@ export const ProtoBand = () => (
 const STATES: [DemoState, string][] = [['guest', '비로그인'], ['noprofile', '프로필 미등록'], ['member', '수강생'], ['admin', '관리자']]
 
 export function DemoSwitcher() {
-  const { state, setDemo, resetAll } = useStore()
+  const { state, demo } = useStore()
   const ui = useUi()
   const [open, setOpen] = useState(false) // 화면을 가리지 않게 접힌 채로 시작해요
   const label = STATES.find(([s]) => s === state)?.[1]
 
+  if (!demo) return null // 실제 모드에는 데모 전환기가 없어요
   if (!open) {
     return (
       <button className="demo-switch demo-pill" onClick={() => setOpen(true)} aria-label={`데모 보기 열기, 지금: ${label}`}>
@@ -34,12 +35,12 @@ export function DemoSwitcher() {
       </div>
       <div className="demo-seg">
         {STATES.map(([s, name]) => (
-          <button key={s} aria-pressed={state === s} onClick={() => { setDemo(s); setOpen(false); ui.toast(`${name} 상태로 바꿨어요`) }}>{name}</button>
+          <button key={s} aria-pressed={state === s} onClick={() => { demo!.setDemo(s); setOpen(false); ui.toast(`${name} 상태로 바꿨어요`) }}>{name}</button>
         ))}
       </div>
       <button className="demo-reset" onClick={() => ui.confirm({
         title: '데모를 처음 상태로 되돌릴까요?', desc: '쓴 글, 댓글, 좋아요, 스크랩, 프로필 변경이 모두 처음 더미 데이터로 돌아가요.', ok: '초기화',
-        onOk: () => { resetAll(); navigate('/'); ui.toast('데모를 초기화했어요') },
+        onOk: () => { demo!.resetAll(); navigate('/'); ui.toast('데모를 초기화했어요') },
       })}><Icon name="refresh" size="sm" />데모 초기화</button>
     </div>
   )

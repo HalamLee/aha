@@ -1,23 +1,22 @@
 import { useEffect, useState } from 'react'
 import { GoogleG, Icon, LogoMark } from '../components/Icon'
-import { ME_ID, NEWBIE_ID } from '../mock'
+import { ME_ID } from '../mock'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { SIGNUP_KEY, useStore } from '../store/AppStore'
-import { consent } from '../store/actions'
 
 // SCR-AUTH-01 로그인 · SCR-AUTH-02 가입 동의 (AUTH-01·02·04)
 // 프로토타입이라 진짜 구글 로그인 대신 바로 로그인돼요.
 
 export function Login({ route }: { route: Route }) {
-  const { me, login, loginAsNewcomer } = useStore()
+  const { me, demo } = useStore()
   const next = safeNext(route.query.get('next'))
   const failed = route.query.get('error') === '1'
   const [entered, setEntered] = useState(false)
 
   useEffect(() => { if (me && !entered) replace('/') }, [me, entered]) // 이미 로그인했으면 홈으로
 
-  const google = () => { setEntered(true); loginAsNewcomer(); navigate(`/signup?next=${encodeURIComponent(next)}`) }
-  const asMember = () => { setEntered(true); login(ME_ID); navigate(next) }
+  const google = () => { setEntered(true); demo?.loginAsNewcomer(); navigate(`/signup?next=${encodeURIComponent(next)}`) }
+  const asMember = () => { setEntered(true); demo?.loginAs(ME_ID); navigate(next) }
 
   return (
     <div className="auth-wrap"><div className="auth-card">
@@ -48,7 +47,7 @@ export function Login({ route }: { route: Route }) {
 }
 
 export function Signup({ route }: { route: Route }) {
-  const { me, update, login } = useStore()
+  const { me, act } = useStore()
   const next = safeNext(route.query.get('next'))
   const [terms, setTerms] = useState(false)
   const [privacy, setPrivacy] = useState(false)
@@ -61,10 +60,8 @@ export function Signup({ route }: { route: Route }) {
   }, [me, pending, next])
   if (me?.consentedAt || (!me && !pending)) return null
 
-  const agree = () => {
-    const id = me?.id ?? NEWBIE_ID
-    update((d) => consent(d, id))
-    login(id)
+  const agree = async () => {
+    await act.consent()
     sessionStorage.removeItem(SIGNUP_KEY)
     navigate(`/onboarding/profile?next=${encodeURIComponent(next)}`)
   }
