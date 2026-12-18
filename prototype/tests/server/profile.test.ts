@@ -276,6 +276,47 @@ describe('사진 검사', () => {
   });
 });
 
+describe('사진 메타데이터(SECURITY-REVIEW L7)', () => {
+  /** SOI·APP0(JFIF)·COM·APP1(EXIF GPS)·APP2·크기·그림·끝으로 된 256×256 JPEG */
+  const withMeta = () => {
+    const plain = jpeg();
+    return bytes(
+      [0xff, 0xd8],
+      segment(0xe0, bytes(Buffer.from('JFIF\0'), [1, 1, 0, 0, 1, 0, 1, 0, 0])),
+      segment(0xfe, Buffer.from('<script>alert(1)</script>')),
+      [0xff], // 구역 사이를 채운 FF
+      segment(0xe1, bytes(Buffer.from('Exif\0\0'), Buffer.from('GPSLatitude 37.5'))),
+      segment(0xe2, Buffer.from('ICC_PROFILE\0')),
+      plain.subarray(2),
+    );
+  };
+
+  it('JPEG의 APP1~APP15·주석 구역은 빼고 APP0과 그림은 남긴다', () => {
+    const photo = readPhoto(dataUrl(withMeta()));
+    expect(photo?.contentType).toBe('image/jpeg');
+    const text = photo!.bytes.toString('latin1');
+    expect(text).not.toContain('GPSLatitude');
+    expect(text).not.toContain('<script>');
+    expect(text).not.toContain('ICC_PROFILE');
+    expect(text).toContain('JFIF');
+    // 메타데이터를 뺀 결과는 APP0 + 메타데이터가 없던 원래 JPEG와 같다.
+    const plain = jpeg();
+    expect(photo!.bytes).toEqual(bytes([0xff, 0xd8], segment(0xe0, bytes(Buffer.from('JFIF\0'), [1, 1, 0, 0, 1, 0, 1, 0, 0])), plain.subarray(2)));
+    // 다시 읽어도 256×256 JPEG다.
+    expect(readPhoto(dataUrl(photo!.bytes))?.bytes).toEqual(photo!.bytes);
+  });
+
+  it('API로 저장한 사진에도 EXIF·주석이 남지 않는다', async () => {
+    const { fresh, save, call } = opened();
+    const { cookie, id } = await fresh('member14@example.com');
+    expect((await save(cookie, { ...STUDENT, photo: dataUrl(withMeta()) })).status).toBe(200);
+    const { rows } = await pool.query<{ bytes: Buffer }>('select bytes from profile_photo where user_id = $1', [id]);
+    expect(rows[0]!.bytes.toString('latin1')).not.toMatch(/GPSLatitude|<script>/);
+    const served = Buffer.from(await (await call(`/api/photos/${id}`, { cookie })).arrayBuffer()).toString('latin1');
+    expect(served).not.toMatch(/GPSLatitude|<script>/);
+  });
+});
+
 describe('사진 주소(GET /api/photos/:userId)', () => {
   it('비로그인 401, 미등록 403, 등록 회원에게만 바이트를 준다', async () => {
     const { fresh, save, call, join } = opened();

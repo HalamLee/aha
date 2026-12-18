@@ -1,6 +1,6 @@
 /**
  * 보안 검토(docs/SECURITY-REVIEW.md) 발견을 고친 뒤, 재현하던 요청이 막히는지 본다. 항목 ID별로 describe를 나눈다.
- * M2(로그인 시작 횟수)는 auth.test.ts, L7(사진 메타데이터)은 photo.test.ts에 있다.
+ * M2(로그인 시작 횟수)는 auth.test.ts, L3(프로필 저장 횟수)·L7(사진 메타데이터)은 profile.test.ts에 있다.
  */
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

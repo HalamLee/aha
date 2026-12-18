@@ -28,8 +28,36 @@ export function readPhoto(dataUrl: string): Photo | null {
   const image = readImage(bytes);
   if (!image || image.width !== PHOTO_SIZE || image.height !== PHOTO_SIZE) return null;
   // 종류는 dataURL의 글자가 아니라 바이트로 정한다.
-  return { bytes, contentType: image.type === 'webp' ? 'image/webp' : 'image/jpeg' };
+  if (image.type === 'webp') return { bytes, contentType: 'image/webp' };
+  return { bytes: stripJpgMeta(bytes), contentType: 'image/jpeg' };
 }
+
+/**
+ * JPEG에서 EXIF(위치 등)·XMP·ICC 같은 APP1~APP15 구역과 주석(COM) 구역을 빼고 다시 잇는다(SECURITY-REVIEW L7).
+ * APP0(JFIF)과 그림에 필요한 구역은 그대로 둔다. 화면은 canvas로 다시 그려 EXIF가 없지만, API를 직접 부르면 들어올 수 있다.
+ * readImage가 구조를 확인한 바이트만 받는다(readJpg와 같은 순서로 걷는다).
+ */
+function stripJpgMeta(bytes: Buffer): Buffer {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const end = bytes.length - 2;
+  const kept: Buffer[] = [bytes.subarray(0, 2)];
+  for (let at = 2; at < end; ) {
+    const marker = view.getUint8(at + 1);
+    if (marker === 0xff) {
+      at += 1; // 구역 사이를 채운 FF는 버린다.
+      continue;
+    }
+    const next = at + 2 + view.getUint16(at + 2);
+    const stop = marker === SCAN ? skipScan(view, next, end) : next;
+    if (!isMeta(marker)) kept.push(bytes.subarray(at, stop));
+    at = stop;
+  }
+  kept.push(bytes.subarray(end));
+  return Buffer.concat(kept);
+}
+
+/** 저장하지 않는 구역: APP1~APP15와 주석(COM) */
+const isMeta = (marker: number): boolean => marker === 0xfe || (marker >= 0xe1 && marker <= 0xef);
 
 // ── 아래는 참고 구현 readImage.ts 그대로 ─────────────────────────
 
