@@ -27,12 +27,13 @@ function AsSelect({ myName, value, onChange }: { myName: string; value: boolean;
 }
 
 function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel = '등록', autoFocus, asChoice }: {
-  initial?: string; placeholder: string; onSubmit: (body: string, asAdmin: boolean) => void; onCancel?: () => void; submitLabel?: string; autoFocus?: boolean
+  initial?: string; placeholder: string; onSubmit: (body: string, asAdmin: boolean) => Promise<boolean>; onCancel?: () => void; submitLabel?: string; autoFocus?: boolean
   asChoice?: { myName: string; defaultAdmin: boolean } // 관리자일 때만 넘겨요
 }) {
   const ui = useUi()
   const [v, setV] = useState(initial)
   const [asAdmin, setAsAdmin] = useState(asChoice?.defaultAdmin ?? false)
+  const [busy, setBusy] = useState(false)
   const ref = useRef<HTMLTextAreaElement>(null)
   const n = charLen(v)
   // 처음 열릴 때 커서를 글 끝(@이름 뒤)에 둬요
@@ -59,7 +60,12 @@ function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel =
         </span>
         <span style={{ display: 'flex', gap: 6 }}>
           {onCancel && <button className="btn btn-ghost btn-sm" onClick={onCancel}>취소</button>}
-          <button className="btn btn-primary btn-sm" disabled={n === 0} onClick={() => { onSubmit(v.trim(), asAdmin); setV('') }}>{submitLabel}</button>
+          <button className="btn btn-primary btn-sm" disabled={n === 0 || busy} onClick={async () => {
+            // 서버가 받은 뒤에만 입력을 비워요. 실패하면 쓴 글을 그대로 둬요(QA-ERR-02)
+            setBusy(true)
+            const ok = await onSubmit(v.trim(), asAdmin).finally(() => setBusy(false))
+            if (ok) setV('')
+          }}>{submitLabel}</button>
         </span>
       </div>
     </div>
@@ -129,7 +135,10 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
         </div>
         {editing
           ? <div className="c-edit"><Composer initial={c.body} placeholder="댓글을 고쳐 주세요" submitLabel="저장" autoFocus onCancel={() => setEditing(false)}
-              onSubmit={(b) => { act.editComment(c.id, b).then(() => track('comment_update', { post_id: post.id, is_reply: !!c.parentId }), () => {}); setEditing(false); ui.toast('저장했어요') }} /></div>
+              onSubmit={async (b) => {
+                try { await act.editComment(c.id, b) } catch { return false }
+                track('comment_update', { post_id: post.id, is_reply: !!c.parentId }); setEditing(false); ui.toast('저장했어요'); return true
+              }} /></div>
           : <p className="text"><Linkify text={c.body} /></p>}
         <div className="actions">
           <button className="react-mini" aria-pressed={!!me && hearts.includes(me.id)} aria-label={`좋아요 ${hearts.length}`}
@@ -167,14 +176,17 @@ export function Comments({ post }: { post: Post }) {
 
   // 관리자일 때만 [내 이름 / 관리자] 선택이 보여요. 관리자 모드 글(공지) 아래서는 기본값이 관리자예요.
   const asChoice = me?.isAdmin ? { myName: displayName(me), defaultAdmin: !!post.asAdmin } : undefined
-  const submit = (body: string, asAdmin: boolean, parentId?: string) => {
+  const submit = async (body: string, asAdmin: boolean, parentId?: string) => {
     const admin = !!me?.isAdmin && asAdmin
-    act.addComment(post.id, body, parentId, admin).then(() => track('comment_create', {
+    // 서버가 받은 뒤에만 토스트·닫기. 실패하면 저장소가 실패 토스트 하나만 띄워요(QA-ERR-02)
+    try { await act.addComment(post.id, body, parentId, admin) } catch { return false }
+    track('comment_create', {
       post_id: post.id, post_category: post.category, is_reply: !!parentId, is_on_own_post: post.authorId === me?.id,
       post_author_is_admin: !!post.asAdmin, body_length: charLen(body), as_admin: admin,
-    }), () => {})
+    })
     setReplyTo(null)
     ui.toast(parentId ? '답글을 남겼어요' : '댓글을 남겼어요')
+    return true
   }
 
   return (

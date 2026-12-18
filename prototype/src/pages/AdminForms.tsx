@@ -16,7 +16,7 @@ import { JobArticle, NewsArticle } from './FeedDetail'
 // 섹션으로 나누고, 오른쪽(데스크톱)에 수강생 상세 화면 미리보기를 보여 줘요.
 // 필수값 검증은 글쓰기 화면과 같아요: 버튼은 잠그지 않고, 누르면 첫 빈 칸으로 초점을 옮기고 빨간 테두리를 보여 줘요.
 
-const CONTENT_MAX = 30000
+const CONTENT_MAX = 20000 // SPEC ADMIN-01·02, 서버 longText와 같아요
 const isUrl = (s: string) => /^https?:\/\/\S+\.\S+/.test(s.trim())
 
 export const Head = ({ title, desc, action }: { title: string; desc: string; action?: ReactNode }) => (
@@ -88,7 +88,7 @@ function EditLayout({ preview, children }: { preview: ReactNode; children: React
   )
 }
 
-function Actions({ back, onSave, label }: { back: string; onSave: () => void; label: string }) {
+function Actions({ back, onSave, label }: { back: string; onSave: () => void | Promise<void>; label: string }) {
   return <div className="adm-actions"><a className="btn btn-secondary btn-lg" href={`#${back}`}>취소</a><button type="submit" className="btn btn-strong btn-lg" onClick={(e) => { e.preventDefault(); onSave() }}>{label}</button></div>
 }
 
@@ -107,6 +107,7 @@ export function JobForm({ id }: { id?: string }) {
     ? { platform: job.platform, platformEtc: job.platformEtc ?? '', company: job.company, title: job.title, url: job.url, role: job.role, career: job.career, location: job.location, domain: job.domain, always: !job.deadline, deadline: job.deadline ?? '', content: job.content, hidden: job.hidden }
     : { platform: '', platformEtc: '', company: '', title: '', url: '', role: 'service_planning', career: 'check', location: '', domain: '', always: false, deadline: '', content: '', hidden: false })
   const [tried, setTried] = useState(false)
+  const [busy, setBusy] = useState(false)
   if (id && !job) return <Head title="채용 공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
   const set = <K extends keyof JobDraft>(k: K, val: JobDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof JobDraft) => (e: { target: { value: string } }) => set(k, e.target.value as never)
@@ -125,7 +126,8 @@ export function JobForm({ id }: { id?: string }) {
   const e = Object.fromEntries(errs.map(([sel, msg]) => [sel.slice(1).replace(/ button$/, ''), tried && msg]))
   const failed = errs.filter(([, m]) => m).map(([s]) => s)
 
-  const save = () => {
+  const save = async () => {
+    if (busy) return
     setTried(true)
     if (failed.length) return focusFirst(failed)
     const input: JobInput = {
@@ -133,9 +135,11 @@ export function JobForm({ id }: { id?: string }) {
       company: v.company.trim(), title: v.title.trim(), url: v.url.trim(), role: v.role, career: v.career, location: v.location.trim(),
       domain: v.domain, deadline: v.always ? undefined : v.deadline, content: v.content.trim(), hidden: v.hidden,
     }
-    void act.saveJob(input, id)
+    // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 두고 저장소가 실패 토스트를 띄워요(QA-ADMIN-03·04)
+    setBusy(true)
+    try { await act.saveJob(input, id) } catch { return } finally { setBusy(false) }
     navigate('/admin/jobs')
-    ui.toast(v.hidden ? '숨김으로 저장했어요' : '저장했어요')
+    ui.toast(`${v.hidden ? '숨김으로 ' : ''}${id ? '저장' : '등록'}했어요`)
   }
 
   const preview: Job = {
@@ -198,6 +202,7 @@ export function NewsForm({ id }: { id?: string }) {
     ? { platform: item.platform, platformEtc: item.platformEtc ?? '', outlet: item.outlet, title: item.title, url: item.url, category: item.category, publishedAt: item.publishedAt.slice(0, 10), summary: item.summary ?? '', content: item.content, hidden: item.hidden }
     : { platform: '', platformEtc: '', outlet: '', title: '', url: '', category: '', publishedAt: todayYmd(), summary: '', content: '', hidden: false })
   const [tried, setTried] = useState(false)
+  const [busy, setBusy] = useState(false)
   if (id && !item) return <Head title="소식 수정" desc="찾을 수 없거나, 자동으로 들어온 소식이라 고칠 수 없어요." />
   const set = <K extends keyof NewsDraft>(k: K, val: NewsDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof NewsDraft) => (ev: { target: { value: string } }) => set(k, ev.target.value as never)
@@ -215,7 +220,8 @@ export function NewsForm({ id }: { id?: string }) {
   const e = Object.fromEntries(errs.map(([sel, msg]) => [sel.slice(1).replace(/ button$/, ''), tried && msg]))
   const failed = errs.filter(([, m]) => m).map(([s]) => s)
 
-  const save = () => {
+  const save = async () => {
+    if (busy) return
     setTried(true)
     if (failed.length) return focusFirst(failed)
     const input: NewsInput = {
@@ -223,9 +229,11 @@ export function NewsForm({ id }: { id?: string }) {
       outlet: v.outlet.trim(), title: v.title.trim(), url: v.url.trim(), category: v.category as NewsCategory, summary: v.summary.trim() || undefined,
       content: v.content.trim(), hidden: v.hidden, publishedAt: `${v.publishedAt.slice(0, 10)}T09:00:00+09:00`,
     }
-    void act.saveNews(input, id)
+    // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 두고 저장소가 실패 토스트를 띄워요(QA-ADMIN-03·04)
+    setBusy(true)
+    try { await act.saveNews(input, id) } catch { return } finally { setBusy(false) }
     navigate('/admin/news')
-    ui.toast(v.hidden ? '숨김으로 저장했어요' : '저장했어요')
+    ui.toast(`${v.hidden ? '숨김으로 ' : ''}${id ? '저장' : '등록'}했어요`)
   }
 
   const preview: News = {

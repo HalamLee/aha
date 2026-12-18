@@ -91,11 +91,14 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     }
     const input = { category: cat, title: title.trim(), body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
     if (editing) {
-      act.updatePost(editing.id, input).then(() => track('post_update', { post_id: editing.id, post_category: cat }), () => {})
+      // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 둬요(QA-ERR-02)
+      try { await act.updatePost(editing.id, input) } catch { return }
+      track('post_update', { post_id: editing.id, post_category: cat })
       navigate(`/board/${editing.id}`)
       ui.toast('저장했어요')
     } else {
-      const newId = await act.createPost({ ...input, asAdmin: adminMode })
+      let newId: string
+      try { newId = await act.createPost({ ...input, asAdmin: adminMode }) } catch { return }
       // 서버가 저장을 마친 뒤에만 보내요(실패하면 위에서 멈춰요). 제목·본문은 길이만 보내요
       track('post_create', { post_id: newId, post_category: cat, title_length: tLen, body_length: bLen, has_link: /<a[\s>]/i.test(input.body), as_admin: adminMode })
       navigate(`/board/${newId}`)

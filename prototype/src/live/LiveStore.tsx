@@ -184,7 +184,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       case 'parent_deleted': return show('지워진 댓글에는 답글을 달 수 없어요')
       case 'deleted_target': return show('지워진 댓글이라 반영하지 못했어요')
       case 'duplicate_url': return show('같은 원문 링크가 이미 등록돼 있어요. 목록에서 찾아 고쳐 주세요')
-      case 'type_locked': return show('유형은 관리자만 바꿀 수 있어요')
+      case 'type_locked': return show('회원 구분은 관리자만 바꿀 수 있어요')
       case 'conflict': return show('지금은 할 수 없는 변경이에요')
       case 'too_many': return show('짧은 시간에 너무 많이 보냈어요. 잠시 후 다시 해 주세요')
       case 'too_long': return show('내용이 너무 길어요. 줄여서 다시 해 주세요')

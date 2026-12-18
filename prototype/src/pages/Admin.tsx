@@ -278,22 +278,22 @@ function UsersAdmin() {
   }
   // 관리자가 바꾼 구분은 승인된 것으로 봐요(승인 대기·거절이던 사람도 바로 승인돼요)
   const changeType = (id: string, name: string, type: UserType, profile: (typeof rows)[number]['profile']) => {
-    const apply = () => after(act.updateUser(id, { type }), `${name}님의 유형을 ${USER_TYPE_NAME[type]}(으)로 바꿨어요`)
+    const apply = () => after(act.updateUser(id, { type }), `${name}님의 회원 구분을 ${USER_TYPE_NAME[type]}(으)로 바꿨어요`)
     if (type === 'STUDENT' && profile && !hasStudentFields(profile)) {
       ui.confirm({ title: `${name}님을 수강생으로 바꿀까요?`, desc: '수강생 항목(참여 목적 등)이 없어서 프로필 미등록 상태가 돼요. 다음 접속 때 본인이 채우면 다시 등록돼요.', ok: '바꾸기', danger: false, onOk: apply })
     } else apply()
   }
   const changeRole = (id: string, name: string, admin: boolean) => ui.confirm({
     title: admin ? `${name}님의 관리자 역할을 해제할까요?` : `${name}님을 관리자로 지정할까요?`,
-    desc: admin ? '관리자 화면과 공지 등록·모든 글 삭제 권한이 없어져요.' : '관리자 화면, 공지 등록, 모든 글·댓글 삭제 권한이 생겨요. 유형은 그대로예요.',
+    desc: admin ? '관리자 화면과 공지 등록·모든 글 삭제 권한이 없어져요.' : '관리자 화면, 공지 등록, 모든 글·댓글 삭제 권한이 생겨요. 회원 구분은 그대로예요.',
     ok: admin ? '해제' : '지정', danger: admin,
     onOk: () => after(act.updateUser(id, { role: admin ? 'MEMBER' : 'ADMIN' }), admin ? '관리자 역할을 해제했어요' : '관리자로 지정했어요'),
   })
   return (
     <>
-      <Head title="회원 관리" desc="유형과 관리자 역할을 바꾸고, 정지할 수 있어요. 정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요." />
+      <Head title="회원 관리" desc="회원 구분과 관리자 역할을 바꾸고, 정지할 수 있어요. 정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요." />
       <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>이름</th><th>유형</th><th>역할</th><th>가입일</th><th>프로필</th><th>상태</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>회원 구분</th><th>역할</th><th>가입일</th><th>프로필</th><th>상태</th><th /></tr></thead>
         <tbody>{rows.map((u) => {
           const active = u.status === 'active'
           const self = u.id === me?.id
@@ -302,7 +302,7 @@ function UsersAdmin() {
             <tr key={u.id} className={active ? '' : 'hidden-row'}>
               <td className="t"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar user={u} size="xs" />{name}</span></td>
               <td>{u.type
-                ? <select className="select sel-sm" aria-label={`${name} 유형`} value={u.type} onChange={(e) => changeType(u.id, name, e.target.value as UserType, u.profile)}>
+                ? <select className="select sel-sm" aria-label={`${name} 회원 구분`} value={u.type} onChange={(e) => changeType(u.id, name, e.target.value as UserType, u.profile)}>
                     {TYPES.map((t) => <option key={t} value={t}>{USER_TYPE_NAME[t]}</option>)}
                   </select>
                 : <span className="muted">-</span>}</td>
@@ -318,7 +318,7 @@ function UsersAdmin() {
           )
         })}</tbody>
       </table></div>
-      <p className="help" style={{ marginTop: 12 }}>관리자는 정지할 수 없어요. 먼저 관리자 역할을 해제해 주세요. 유형은 프로필을 등록한 회원만 바꿀 수 있어요.</p>
+      <p className="help" style={{ marginTop: 12 }}>관리자는 정지할 수 없어요. 먼저 관리자 역할을 해제해 주세요. 회원 구분은 프로필을 등록한 회원만 바꿀 수 있어요.</p>
     </>
   )
 }
