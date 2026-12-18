@@ -15,7 +15,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { MeResponse, UserType } from '../../src/live/contract.js';
-import { nameProblem } from '../../src/lib/textRules.js';
+import { hasHiddenChar, nameProblem } from '../../src/lib/textRules.js';
 import { DOMAINS, JOBS, MAJORS, REGIONS } from '../../src/mock/codes.js';
 import { needConsent, needLogin, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
@@ -52,6 +52,8 @@ const etcText = z
   .string()
   .trim()
   .refine((text) => chars(text) <= 20 && !NEWLINE.test(text), 'too long')
+  // 글자 방향 뒤집기·보이지 않는 글자(SECURITY-REVIEW R-3)
+  .refine((text) => !hasHiddenChar(text), 'hidden char')
   .optional();
 
 const staffShape = {
@@ -64,7 +66,9 @@ const staffShape = {
   status: z
     .string()
     .trim()
-    .refine((text) => chars(text) <= 50 && !NEWLINE.test(text), 'status must be 0~50 chars'),
+    .refine((text) => chars(text) <= 50 && !NEWLINE.test(text), 'status must be 0~50 chars')
+    // 카드에 보이는 글이라 이름과 같은 규칙으로 숨은 글자를 막는다(SECURITY-REVIEW R-3)
+    .refine((text) => !hasHiddenChar(text), 'status has a hidden char'),
   // 256×256 사진의 dataURL. 정확한 검사는 readPhoto가 한다. 본문 한도(256KB)보다 길 수 없다.
   photo: z.string().max(300_000).optional(),
 };

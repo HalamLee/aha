@@ -205,6 +205,41 @@ describe('R-2 Cc·Cf가 아닌 보이지 않는 글자', () => {
   });
 });
 
+describe('R-3 상태 메시지·기타 직접 입력의 숨은 글자', () => {
+  const PHOTO = `data:image/jpeg;base64,${Buffer.from([
+    0xff, 0xd8,
+    0xff, 0xc0, 0, 17, 8, 1, 0, 1, 0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+    0xff, 0xda, 0, 12, 3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0,
+    0x12, 0x34, 0xff, 0xd9,
+  ]).toString('base64')}`;
+
+  it('상태 메시지에 글자 방향 뒤집기·채움 문자가 있으면 400(field status)이고, 이모지(ZWJ·FE0F)는 된다', async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('instructor01@example.com', { type: 'INSTRUCTOR', profile: false });
+    const save = (status: string) => app.call('/api/me/profile', { method: 'PUT', cookie, body: { name: '가상강사', status, photo: PHOTO } });
+    for (const status of ['\u202e요세하녕안', '안녕\u3164', '안녕\u200b', '안녕\u2800']) {
+      const response = await save(status);
+      expect(response.status, JSON.stringify(status)).toBe(400);
+      expect(((await response.json()) as { error: { field?: string } }).error.field).toBe('status');
+    }
+    expect((await save('같이 해요 👩\u200d💻 ❤\ufe0f')).status).toBe(200);
+  });
+
+  it("'기타' 직접 입력에 숨은 글자가 있으면 400(그 칸 이름)이다", async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('student01@example.com', { profile: false });
+    const fields = { name: '가상수강생', status: '', photo: PHOTO, goal: 'both', prevJobs: ['etc'], prevDomains: [], wantJobs: ['etc'], wantDomains: [], sido: '서울특별시', sigungu: '영등포구', gender: 'f' };
+    const save = (extra: Record<string, unknown>) => app.call('/api/me/profile', { method: 'PUT', cookie, body: { ...fields, prevJobEtc: '기획', wantJobEtc: '개발', ...extra } });
+    const ok = await save({});
+    expect(ok.status, await ok.clone().text()).toBe(200);
+    for (const [field, text] of [['prevJobEtc', '기획\u202e'], ['wantJobEtc', '\u3164개발']] as const) {
+      const response = await save({ [field]: text });
+      expect(response.status, field).toBe(400);
+      expect(((await response.json()) as { error: { field?: string } }).error.field).toBe(field);
+    }
+  });
+});
+
 describe('L5 관리자 명단', () => {
   it('ADMIN이 아닌 사람에게 남의 isAdmin은 false이고, 본인과 ADMIN 보기에서는 true다', async () => {
     const app = openApp(pool);
