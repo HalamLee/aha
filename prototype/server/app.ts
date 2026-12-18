@@ -7,7 +7,8 @@
  * 4. 로그인 없이 되는 주소: /api/health, /api/auth/* 세 개. bootstrap과 news/:id는 세션이 있으면 읽고, 없어도 통과
  * 5. 세션이 있으면 viewer를 붙인다. 정지면 세션을 지우고 403 suspended, X-User-Id가 다르면 409 account_changed,
  *    동의 전이면 BEFORE_CONSENT 주소만(403 needs_consent)
- * 6. 주소별 검사(guards.ts): needLogin → needConsent → needProfile. /api/admin/*은 needAdmin(404)
+ * 6. 로그인 없이 부르는 읽기(bootstrap, news/:id)는 IP마다 1분 120번(429 too_many, SECURITY-REVIEW M3)
+ * 7. 주소별 검사(guards.ts): needLogin → needConsent → needProfile. /api/admin/*은 needAdmin(404)
  *
  * 주소 파일은 아래 mount 표대로 붙어 있다. 각 워커는 자기 routes/*.ts만 채우면 되고 이 파일은 고치지 않는다.
  * 경로를 바꾸면 BEFORE_CONSENT·BODY_LIMITS의 글자도 함께 바꿔야 한다(matchedRoutes의 경로 패턴과 글자 그대로 비교).
@@ -19,6 +20,7 @@ import type { Pool } from 'pg';
 import { createAuth, type AuthEnv } from './auth.js';
 import { loadViewer, needAdmin } from './guards.js';
 import { fail, logError, PHOTO_CACHE, type AppEnv } from './http.js';
+import { clientIp, hitLimit } from './rateLimit.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { bootstrapRoutes } from './routes/bootstrap.js';
@@ -42,6 +44,10 @@ const BODY_LIMITS: Record<string, number> = {
 
 /** 가입 동의 전에도 되는 주소(2.4절 끝). 로그아웃은 /api/auth라 이 검사 앞에서 끝난다. */
 const BEFORE_CONSENT = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/news/:id', 'HEAD /api/news/:id', 'POST /api/me/consent'];
+
+/** 로그인 없이 부를 수 있는 읽기 주소. 세션이 없으면 IP마다 센다(6번). 두 주소가 한 통을 함께 쓴다. */
+const GUEST_LIMITED = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/news/:id', 'HEAD /api/news/:id'];
+export const GUEST_LIMIT = { max: 120, windowSeconds: 60 };
 
 const routesOf = (c: Context): string[] => matchedRoutes(c).map(({ method, path }) => `${method} ${path}`);
 
@@ -139,7 +145,18 @@ export function createApp({ pool, env }: AppDeps): Hono<AppEnv> {
     return next();
   });
 
-  // 6. 관리자 주소는 관리자가 아니면 모두 404(비로그인·미등록 포함)
+  // 6. 로그인 없이 부르는 읽기는 요청마다 표를 여러 개 읽어서, 반복 호출로 DB 사용량이 바닥나지 않게 IP마다 센다.
+  //    IP를 못 읽으면 세지 않는다. 모두를 한 통에 넣으면 한 사람이 전체를 막을 수 있어서다(그때는 Vercel 방화벽이 막는다).
+  app.use('/api/*', async (c, next) => {
+    if (c.get('viewer') !== null || !routesOf(c).some((route) => GUEST_LIMITED.includes(route))) return next();
+    const ip = clientIp(c.req.raw, auth.options);
+    if (ip !== null && !(await hitLimit(pool, `guest:${ip}`, GUEST_LIMIT.max, GUEST_LIMIT.windowSeconds))) {
+      return fail(c, 429, 'too_many', 'too many requests, try again later');
+    }
+    return next();
+  });
+
+  // 7. 관리자 주소는 관리자가 아니면 모두 404(비로그인·미등록 포함)
   app.use('/api/admin/*', needAdmin);
 
   // 주소 파일(담당 워커): bootstrap·me·photos = W1, posts·comments·reactions = W2, feeds·notifications·admin = W3
