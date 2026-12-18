@@ -1,6 +1,6 @@
 # 아하 분석 이벤트 설계 (Tracking Plan)
 
-기준일: 2026-12-19 (처음 쓴 날 2026-12-18, 12-19 사용자 결정 반영 — 노션 구분을 플랫폼으로 바꾸고 알림센터 이벤트를 더함) · 도구: **GA4 + Amplitude** (회의 뒤 담당자 요청) · 대상 버전: MVP
+기준일: 2026-12-19 (처음 쓴 날 2026-12-18, 12-19 사용자 결정 반영 — 노션 구분을 플랫폼으로 바꾸고 알림센터 이벤트를 더함, **사용자 속성 `user_type` 추가·관리자 화면 ID 추가·데모는 분석 꺼짐**) · 도구: **GA4 + Amplitude** (회의 뒤 담당자 요청) · 대상 버전: MVP
 
 어떤 지표를 왜 보는지는 [PRD 4절](PRD.md#4-목표와-성공-지표), 기능 ID는 [SPEC.md](SPEC.md), 화면 ID는 [IA.md](IA.md)에 있어요. 이 문서는 전부 [제안]이에요. 도구를 두 개 쓰는 것만 [회의 뒤 요청]이에요.
 
@@ -9,7 +9,8 @@
 1. **두 도구에 같은 이벤트를 같은 이름·같은 속성으로 보내요.** 숫자가 다르면 도구 차이인지 설계 차이인지 헷갈려요. 코드에서는 이벤트를 보내는 곳을 한 군데로 모아 두 도구에 동시에 보내요(10절).
 2. **개인을 알아볼 수 있는 정보는 절대 보내지 않아요.** 이름, 이메일, 구글 ID, 사진 주소, 상태 메시지, 성별, 거주지, 글 제목·본문, 댓글 내용, **알림 문구**, 검색어는 보내지 않아요. 회원은 무작위 내부 회원 ID로만 구분해요.
 3. **성공한 뒤에 보내요.** 글 등록, 댓글 등록처럼 저장이 필요한 동작은 서버가 성공을 돌려준 뒤에 보내요. 실패한 시도는 세지 않아요.
-4. **관리자 계정은 지표에서 빼요.** 사용자 속성 `is_admin`(`true` / `false`)으로 관리자 계정을 걸러요. 수강생/관리자 역할 구분은 없어요(운영은 관리자 계정 하나). 수강생은 20명, 강사·매니저가 가입하면 합쳐 약 30명이에요.
+4. **지표는 "수강생"만 세요.** 사용자 속성 `user_type`이 `student`이고 `is_admin`이 `false`인 회원만 세요. **회원 구분(`user_type`: `student` / `instructor` / `manager`)과 역할(`is_admin`)은 따로예요.** 관리자 역할은 어떤 회원 구분에도 붙을 수 있어서(처음 관리자는 기획·개발에 참여한 수강생 본인) **관리자 본인이 수강생이어도 지표에서는 빠져요.** 강사·매니저와 승인 대기 중인 사람도 `user_type`으로 걸러요(코호트를 따로 만들 필요 없어요). 수강생은 20명, 강사·매니저를 합쳐 약 30명이에요. [사용자 결정, 2026-12-19]
+4-1. **데모 배포(`aha-prototype`)에서는 분석이 꺼져 있어요.** 스크립트를 불러오지 않고 아무것도 보내지 않아요. 분석은 **실제 배포(`aha-sesac`)에서만** 켜지고, 켜는 조건은 9.3절에 있어요(실제 모드 + `VITE_ANALYTICS_ENABLED=true` + 키 둘 다).
 5. **20명은 아주 작은 표본이에요.** 분석 도구는 "어디서 멈추는가"를 보고, 핵심 숫자(가입·글·댓글 수)는 DB와 맞춰 봐요. 광고 차단 프로그램을 쓰는 사람의 이벤트는 빠질 수 있어요.
 
 ## 2. 이름 규칙
@@ -29,8 +30,10 @@
 | 속성 | 값 | 설명 |
 |---|---|---|
 | `screen_id` | IA의 화면 ID(예: `SCR-BOARD-02`) | 어느 화면에서 일어났는지 |
-| `user_state` | `guest` / `no_profile` / `member` | 이벤트 시점의 사용자 상태(SPEC 2.1절). 관리자도 `member` |
-| `app_env` | `production` / `preview` | 미리보기 배포에서 보낸 것을 걸러내요 |
+| `user_state` | `guest` / `no_profile` / `pending` / `member` | 이벤트 시점의 사용자 상태(SPEC 2.1절). `pending`은 강사·매니저 승인 대기. 관리자도 `member`예요. (프로토타입 코드는 아직 `pending`을 보내지 않아요 — 승인 흐름을 구현할 때 함께 더해요) |
+| `app_env` | `production` / `preview` | 실제 배포(`production`)와 그 밖의 것을 걸러내요. **미리보기 배포는 데모로 빌드돼 분석이 꺼져 있어서** `preview` 값은 사실상 쓰이지 않아요(LIVE-PLAN 5.2절) |
+
+**`screen_id`에 새로 생긴 화면 ID** [사용자 결정, 2026-12-19, IA 3절에서 정했어요]: `SCR-ADMIN-07` = 공지 등록·관리(`/admin/notices`), `SCR-ADMIN-08` = 가입 승인(`/admin/approvals`). 공지 등록 글쓰기(`/board/new?as=admin`)는 글쓰기 화면과 같은 `SCR-BOARD-03`이에요. 프로토타입 코드(`src/lib/analytics.ts`)는 이 두 화면을 아직 `SCR-ADMIN-NA`로 보내요 — 코드에서 `SCR-ADMIN-07`·`SCR-ADMIN-08`로 바꿔야 해요(문서만 고쳤어요).
 
 ## 4. 이벤트 표
 
@@ -42,10 +45,11 @@
 |---|---|---|---|---|
 | `page_view` | 화면(주소)이 바뀔 때마다 1번 | `page_path`(주소, 쿼리 포함), `page_title`(표 아래 메모 참고), 공통 속성 | 방문, 재방문, 리텐션 | P0 |
 | `login_click` | 로그인 버튼을 누를 때 | `entry_point`: `header` / `home_hero` / `login_page` / `gate` | 가입 퍼널 | P0 |
-| `sign_up` | 첫 로그인 후 가입 동의를 마쳤을 때 | `method`: `google` | 가입 | P0 |
+| `sign_up` | 첫 로그인 후 가입 동의를 마쳤을 때 | `method`: `google`, **`user_type`: `student` / `instructor` / `manager`(가입 동의 화면에서 고른 회원 구분)** | 가입, 회원 구분별 가입 수 | P0 |
+| `approval_resolved` | **관리자가** 가입 승인에서 처리했을 때(서버가 성공을 돌려준 뒤. P1) | `result`: `approve` / `approve_as_student`([수강생으로 바꿔 승인]) / `reject`, `requested_type`: `instructor` / `manager`. 누구인지는 보내지 않아요 | 강사·매니저 승인 대기가 얼마나 걸리는지, 수강생으로 바뀌는 비율 | P1 |
 | `login` | 이미 가입한 사람이 로그인에 성공했을 때 | `method`: `google` | 재방문 | P0 |
 | `logout` | 로그아웃할 때 | — | — | P0 |
-| `gate_view` | 로그인 필요 창 또는 프로필 등록 필요 창이 뜰 때 | `gate_type`: `login` / `profile`, `trigger`: `post_view` / `post_write` / `comment` / `like` / `footer_contact`(푸터 [관리자 문의]) / `scrap`(`scrap_target`: `post` / `job` / `news`을 함께 보내요. 소식 상세·**소식 목록 카드**는 비로그인도 열려서 비로그인이 스크랩을 누르면 이 이벤트로 로그인 유도가 잡혀요) / `member_list` / `author_click`(글쓴이 이름·사진 → 수강생 카드 창) / `my_page` / `job_list` / `job_detail`(채용 목록·상세는 비로그인에게 **잠금 화면**이라 잠금 화면이 뜰 때 `gate_type` = `login`으로 보내요, PRD 12절 17번 확정) | 막힌 곳 찾기 | P0 |
+| `gate_view` | 로그인 필요 창·프로필 등록 필요 창·**승인 대기 안내 창**이 뜰 때 | `gate_type`: `login` / `profile` / **`pending`**(승인 대기 안내 창, 강사·매니저 · [사용자 결정, 2026-12-19]), `trigger`: `post_view` / `post_write` / `comment` / `like` / `footer_contact`(푸터 [관리자 문의]) / `scrap`(`scrap_target`: `post` / `job` / `news`을 함께 보내요. 소식 상세·**소식 목록 카드**는 비로그인도 열려서 비로그인이 스크랩을 누르면 이 이벤트로 로그인 유도가 잡혀요) / `member_list` / `author_click`(글쓴이 이름·사진 → 수강생 카드 창) / `my_page` / `job_list` / `job_detail`(채용 목록·상세는 비로그인에게 **잠금 화면**이라 잠금 화면이 뜰 때 `gate_type` = `login`으로 보내요, PRD 12절 17번 확정) | 막힌 곳 찾기 | P0 |
 | `gate_cta_click` | 그 창의 버튼(로그인·프로필 등록)을 누를 때 | `gate_type`, `trigger` | 게이트 전환율 | P0 |
 | `error_view` | 오류 안내가 뜰 때 | `error_type`: `network` / `server` / `not_found` / `forbidden` / `login_failed` | 가드레일 | P0 |
 
@@ -56,13 +60,13 @@
 | 이벤트 | 언제 발생 | 속성 | 연결 지표 | 우선 |
 |---|---|---|---|---|
 | `profile_start` | 프로필 등록 화면에 들어올 때 | `entry_point`: `onboarding` / `banner` / `gate` / `my_page` | 프로필 등록 퍼널 | P0 |
-| `profile_complete` | 프로필 등록 저장에 성공했을 때(처음 1번) | `purpose`, `prev_job_count`, `target_job_count`, `optional_filled_count`(선택 항목을 몇 개 채웠는지, 0~3: 상태 메시지·이전 도메인·희망 도메인. **사진·성별·거주 지역은 필수라 세지 않아요**(거주 지역은 2026-12-19에 필수로 바뀌었어요)) | 프로필 등록 | P0 |
+| `profile_complete` | 프로필 등록 저장에 성공했을 때(처음 1번) | `purpose`, `prev_job_count`, `target_job_count`, `optional_filled_count`(선택 항목을 몇 개 채웠는지, 0~3: 상태 메시지·이전 도메인·희망 도메인. **사진·성별·거주 지역은 필수라 세지 않아요**(거주 지역은 2026-12-19에 필수로 바뀌었어요)). **수강생에게만** 보내요 — 강사·매니저는 사진·이름·상태 메시지만이라 이 값들이 없어요(그때는 `user_type`만) | 프로필 등록 | P0 |
 | `profile_photo_upload` | 프로필 사진을 올리려고 파일을 골랐을 때(성공·실패 모두) | `result`: `success` / `invalid_type`(이미지 아님) / `too_large`(5MB 초과) / `upload_error`(저장소 오류), `context`: `onboarding` / `profile_edit`. 파일 이름·주소·크기 값은 보내지 않아요 | 등록 단계별 이탈(사진에서 막히는지) | P0 |
 | `profile_skip` | [나중에 하기]를 누를 때 | — | 등록 이탈 | P0 |
 | `profile_update` | 프로필 수정 저장에 성공했을 때 | `changed_fields`: 바뀐 항목 **이름**만, 쉼표로(`status_message,target_jobs`). 값은 보내지 않아요 | — | P0 |
 | `member_list_view` | 수강생 목록 화면이 열릴 때 | `entry`: `menu` / `home` / `post_author` / `comment_author` / `direct`, `is_focus`: 이름을 눌러 특정 카드로 강조 이동했는지(`true`/`false`) | 서로를 찾아보는가, 교류 퍼널 | P0 |
 | `member_list_scroll` | 수강생 목록에서 카드 목록의 50%, 100% 지점을 처음 지나갈 때(한 방문당 각 1번) | `depth_pct`: `50` / `100`, `card_count`(목록에 있던 카드 수) | 서로를 찾아보는가 | P0 |
-| `member_card_open` | 게시글 상세·댓글에서 글쓴이 이름·사진을 눌러 **수강생 카드 창(모달)** 이 열릴 때(2026-12-19, 페이지 이동이 없어 `member_list_view`가 생기지 않으므로 "프로필 조회"를 이 이벤트가 대신해요) | `entry`: `post_author` / `comment_author`, `is_own`(내 카드인지, `true`/`false`). 누구의 카드인지는 보내지 않아요 | 서로를 찾아보는가, 교류 퍼널 | P0 |
+| `member_card_open` | 게시글 상세·댓글에서 글쓴이 이름·사진을 눌러 **수강생 카드 창(모달)** 이 열릴 때(2026-12-19, 페이지 이동이 없어 `member_list_view`가 생기지 않으므로 "프로필 조회"를 이 이벤트가 대신해요) | `entry`: `post_author` / `comment_author`, `is_own`(내 카드인지, `true`/`false`), **`card_kind`: `student` / `staff`(강사·매니저 간단 카드)**. 누구의 카드인지는 보내지 않아요 | 서로를 찾아보는가, 교류 퍼널 | P0 |
 
 - 누가 누구를 봤는지는 남기지 않아요(`target_member_id` 없음). 강조 이동한 카드가 누구인지도 보내지 않아요. 목록에 들어왔다는 사실, 이름을 눌러 왔는지 여부, 얼마나 내렸는지만 봐요.
 - **PRD "수강생 카드 열람" 지표** = 한 수강생이 `member_card_open`(남의 카드, `is_own` = false)을 했거나, 로그인·프로필 등록 뒤 이어져 `member_list_view`(`is_focus` = true)를 했거나 `member_list_scroll`(`depth_pct` = 50 이상)에 도달한 수. 내 이름을 눌러 마이페이지로 간 것은 세지 않아요(수강생 목록으로 가지 않아요).
@@ -72,12 +76,12 @@
 
 | 이벤트 | 언제 발생 | 속성 | 연결 지표 | 우선 |
 |---|---|---|---|---|
-| `board_category_select` | 카테고리 탭을 바꿀 때 | `post_category`: `all` / `free` / `meetup` / `info` / `ask`(문의/건의) | 카테고리 관심도 | P0 |
+| `board_category_select` | 카테고리 탭을 바꿀 때 | `post_category`: `all` / **`notice`(공지)** / `free` / `meetup` / `info` / `ask`(문의/건의) | 카테고리 관심도 | P0 |
 | `post_view` | 게시글 상세를 열 때 | `post_id`, `post_category`, `source`: `home_card` / `board_list` / `my_scraps` / `direct`, `is_own_content`, `author_is_admin` | 읽기, 교류 퍼널 | P0 |
-| `post_create` | 글 등록에 성공했을 때 | `post_id`, `post_category`, `title_length`, `body_length`, `has_link` | 첫 참여, 수강생 글 수 | P0 |
+| `post_create` | 글 등록에 성공했을 때 | `post_id`, `post_category`, `title_length`, `body_length`, `has_link`, **`as_admin`**(관리자 모드로 쓴 글인지, 공지 등록 포함) | 첫 참여, 수강생 글 수(`as_admin` = false인 글만) | P0 |
 | `post_update` | 글 수정에 성공했을 때 | `post_id`, `post_category` | — | P0 |
 | `post_delete` | 글 삭제에 성공했을 때 | `post_id`, `post_category`, `deleted_by`: `author` / `admin`, `comment_count` | 가드레일 | P0 |
-| `comment_create` | 댓글·대댓글 등록에 성공했을 때 | `post_id`, `post_category`, `is_reply`, `is_on_own_post`, `post_author_is_admin`, `body_length` | 첫 참여, 답이 달린 글, 북극성 | P0 |
+| `comment_create` | 댓글·대댓글 등록에 성공했을 때 | `post_id`, `post_category`, `is_reply`, `is_on_own_post`, `post_author_is_admin`, `body_length`, **`as_admin`**(관리자로 단 댓글인지) | 첫 참여, 답이 달린 글, 북극성 | P0 |
 | `comment_update` | 댓글 수정에 성공했을 때 | `post_id`, `is_reply` | — | P0 |
 | `comment_delete` | 댓글 삭제에 성공했을 때 | `post_id`, `is_reply`, `deleted_by`, `has_replies` | 가드레일 | P0 |
 | `like_add` | 좋아요를 켤 때(저장 성공 뒤) | `target_type`: `post` / `comment` / `reply`, `post_id`, `post_category`, `is_own_content` | 북극성 | P0 |
@@ -132,11 +136,12 @@
 
 ## 5. 사용자 속성 (User Properties)
 
-로그인에 성공하면 설정하고, 프로필을 등록·수정하면 다시 설정해요. 값은 모두 코드 값이에요(SPEC 4.4절 태그 코드).
+로그인에 성공하면 설정하고, 프로필을 등록·수정하면 다시 설정해요. 값은 모두 코드 값이에요(SPEC 4.4절 태그 코드). **수강생 항목(`purpose`·직무·도메인 속성)은 `user_type`이 `student`일 때만 보내요.** 강사·매니저는 `user_type`·`is_admin`·`has_profile`·`cohort`·`signup_date`만 보내요.
 
 | 속성 | 값 | GA4 | Amplitude | 설명 |
 |---|---|---|---|---|
-| `is_admin` | `true` / `false` | O | O | **관리자 계정 여부**(운영 계정은 하나). 지표는 `false`만 세요. 수강생/관리자 역할 구분은 없어요 |
+| `user_type` | `student` / `instructor` / `manager` | O | O | **회원 구분**(가입 동의 화면에서 고른 값. 승인 대기 중에도 고른 값, 관리자가 바꾸면 바뀐 값). **지표는 `student`만 세요.** 프로토타입 코드의 허용 목록에 이미 들어 있어요 [사용자 결정, 2026-12-19] |
+| `is_admin` | `true` / `false` | O | O | **관리자 역할 여부**. 회원 구분과는 따로예요(관리자 본인이 수강생일 수 있어요). 지표는 `false`만 세요. 처음 관리자는 개발자가 DB에서 직접 지정해요 |
 | `has_profile` | `true` / `false` | O | O | 프로필 등록 여부 |
 | `purpose` | `education` / `job` / `both` | O | O | 참여 목적 |
 | `prev_job_main` | 첫 번째로 고른 이전 직무 코드(예: `fin_sales`) | O | O | GA4는 값이 36자까지라 대표 하나만 |
@@ -151,7 +156,7 @@
 
 - **보내지 않는 것:** 이름, 이메일, 구글 ID, 사진(파일·주소), 상태 메시지, **성별, 거주지**. 성별·거주 지역은 필수 항목이 됐지만(거주 지역은 2026-12-19에 필수로 바뀜) 공개 부담이 큰 정보라 분석에는 쓰지 않아요.
 - "기타(직접 입력)" 태그는 코드 `etc`만 보내고 직접 쓴 글은 보내지 않아요.
-- 기획·개발에 참여한 수강생과 가입한 강사·매니저는 `is_admin` = `false`(일반 회원)예요. 이들을 지표에서 따로 빼고 싶으면 Amplitude에서 회원 ID로 코호트를 만들어 제외해요(분석 도구에 이름은 보내지 않아요).
+- 기획·개발에 참여한 수강생은 관리자 역할을 가지면 `is_admin` = `true`로 빠지고(회원 구분은 `student`), 가입한 강사·매니저는 `user_type`이 `instructor`·`manager`라 `user_type` 필터로 빠져요. 코호트를 따로 만들 필요가 없어요(분석 도구에 이름은 보내지 않아요).
 
 ## 6. 사용자 식별
 
@@ -166,7 +171,7 @@
 
 ## 7. 퍼널·리텐션 정의
 
-모든 정의는 `is_admin` = `false`, `app_env` = `production`만 세요. 시간 기준은 한국 시간(Asia/Seoul), 주는 월요일~일요일이에요.
+모든 정의는 **`user_type` = `student`**, `is_admin` = `false`, `app_env` = `production`만 세요. 시간 기준은 한국 시간(Asia/Seoul), 주는 월요일~일요일이에요.
 
 ### 7.1 핵심 퍼널 (가입 → 프로필 → 첫 글·댓글)
 
@@ -222,7 +227,7 @@
 
 ## 9. 사용자가 직접 해야 할 준비
 
-개발 시작 전(12-18 밤~12-19 오전)에 끝내 주세요. 관리자이 함께 쓰는 구글 계정으로 만들고, 개인 계정이면 나중에 다른 담당자를 GA4 관리자로 추가해 두세요.
+개발 시작 전(12-18 밤~12-19 오전)에 끝내 주세요. 관리자가 함께 쓰는 구글 계정으로 만들고, 개인 계정이면 나중에 다른 담당자를 GA4 관리자로 추가해 두세요.
 
 ### 9.1 GA4
 
@@ -240,7 +245,7 @@
 ### 9.2 Amplitude
 
 1. [amplitude.com](https://amplitude.com)에서 가입하고 조직을 만들어요. **데이터 저장 지역(US/EU)은 처음에만 고를 수 있어요.** 특별한 이유가 없으면 US로 하고, 처리방침에 적어요.
-2. 프로젝트를 두 개 만들어요: `aha-prod`(운영), `aha-dev`(개발·미리보기). 개발 중 테스트 이벤트가 운영 데이터에 섞이지 않아요.
+2. 프로젝트를 두 개 만들어요: `aha-prod`(운영), `aha-dev`(**로컬에서 확인할 때만** 써요). 개발 중 테스트 이벤트가 운영 데이터에 섞이지 않아요. **미리보기(Preview) 배포는 데모로 빌드돼 분석이 꺼져 있어서 `aha-dev` 키를 넣지 않아요.** [사용자 결정, 2026-12-19, LIVE-PLAN 5.5절]
 3. 각 프로젝트의 **설정 → API Key**를 복사해 개발자에게 줘요. → `VITE_AMPLITUDE_KEY`(운영과 개발 값이 달라요)
 4. **Secret Key는 절대 주지 마세요.** 화면 코드에 들어가면 안 되는 값이에요. API Key는 브라우저에 보여도 되는 값이에요.
 5. 프로젝트 설정에서 시간대를 **Asia/Seoul**로 바꿔요.
@@ -251,9 +256,9 @@
 | 이름 | 값 | 어디에 |
 |---|---|---|
 | `VITE_GA4_ID` | GA4 측정 ID (`G-…`) | Vercel 프로젝트 설정 → Environment Variables (Production) |
-| `VITE_AMPLITUDE_KEY` | Amplitude API Key | Production에는 `aha-prod` 값, Preview·로컬에는 `aha-dev` 값 |
-| `VITE_ANALYTICS_ENABLED` | `true` / `false` | Production `true`, 로컬 `false`(개발 중 기록이 쌓이지 않게) |
-| `VITE_APP_ENV` | `production` / `preview` / `local` | 공통 속성 `app_env`로 보내요 |
+| `VITE_AMPLITUDE_KEY` | Amplitude API Key | **실제 배포(`aha-sesac`)의 Production**에만 `aha-prod` 값. 로컬 확인용으로만 `aha-dev` 값(Preview·데모 배포에는 넣지 않아요) |
+| `VITE_ANALYTICS_ENABLED` | `true` / `false` | **실제 배포 Production만 `true`**, 데모 배포·미리보기·로컬 기본값은 `false`(개발 중 기록이 쌓이지 않게). 켜지는 조건은 **실제 모드(`VITE_APP_MODE=live`) + `true` + 키 둘 다**이고, 하나라도 아니면 스크립트도 불러오지 않아요 |
+| `VITE_APP_ENV` | `production` / `local` | 공통 속성 `app_env`로 보내요(`preview`는 분석이 꺼져 있어 쓰이지 않아요) |
 
 - `VITE_`로 시작하는 값은 브라우저에 그대로 보여요. 위 네 개는 보여도 되는 값이지만, **비밀 값(DB 주소, 구글 로그인 비밀키, Amplitude Secret Key, `CRON_SECRET`)은 절대 `VITE_`로 시작하게 하지 않아요.**
 - 로컬에서는 `.env.local` 파일에 넣어요. 이 파일은 저장소에 올라가지 않아요(`.gitignore`에 `.env.*`가 있어요). 저장소에는 값 없이 이름만 적은 `.env.example`을 둬요.
@@ -273,7 +278,7 @@
 ## 11. 배포 전 검증 체크리스트
 
 - [ ] GA4 **DebugView** 또는 **실시간** 보고서에서 `page_view`, `sign_up`, `profile_complete`, `post_create`, `comment_create`, `like_add`가 보여요
-- [ ] Amplitude `aha-dev` 프로젝트의 사용자 조회(User Lookup)에서 같은 이벤트가 같은 이름·속성으로 보여요
+- [ ] (로컬에서 `aha-dev` 키로 확인) Amplitude `aha-dev` 프로젝트의 사용자 조회(User Lookup)에서 같은 이벤트가 같은 이름·속성으로 보여요
 - [ ] 로그인 뒤 두 도구에 사용자 ID가 내부 회원 ID로 보이고, 이메일이 아니에요
 - [ ] 이벤트·사용자 속성 어디에도 이름, 이메일, 글 내용, 성별, 거주지가 없어요
 - [ ] 수강생 목록 화면(카드 강조로 이동했을 때도)과 채용·소식 상세의 탭 제목이 고정 문구이고 이름·공고 제목이 없어요
@@ -281,9 +286,10 @@
 - [ ] (알림센터는 프로토타입에 있어요. 붙인다면) 종을 열면 `notification_open`, 항목을 누르면 `notification_click`이 `notif_type`과 함께 1번만 들어오고 알림 문구는 어디에도 없어요
 - [ ] 도메인 필터를 여러 개 골라도 `job_filter_apply`가 바꿀 때마다 1번만 들어와요
 - [ ] 화면 하나를 열었을 때 `page_view`가 1번만 들어와요(두 번 세지 않음)
-- [ ] 관리자 계정의 `is_admin`이 `true`로 들어와요
+- [ ] 관리자 역할 회원의 `is_admin`이 `true`로, 강사·매니저의 `user_type`이 `instructor`·`manager`로 들어오고, 수강생이면서 관리자인 사람은 `user_type` = `student` + `is_admin` = `true`로 들어와요(지표에서 빠져요)
+- [ ] **데모 배포(`aha-prototype`)와 미리보기에서는 분석 요청이 하나도 나가지 않아요**(네트워크 탭에 `gtag`·Amplitude 요청이 없어요)
 - [ ] 로그아웃 뒤 다른 계정으로 로그인하면 다른 사용자로 보여요
-- [ ] Production에는 `aha-prod` 키가, Preview에는 `aha-dev` 키가 들어가 있어요
+- [ ] **실제 배포 Production**에만 `aha-prod` 키가 들어가 있고, Preview·데모에는 키가 없어요(`aha-dev`는 로컬 확인용)
 - [ ] 공개 직전에 개발 중 만든 테스트 계정 기록이 운영 프로젝트에 없어요(있으면 `app_env`나 회원 ID로 걸러요)
 
 참고: GA4 이벤트 수집 제한 — [Google Analytics 도움말 "Event collection limits"](https://support.google.com/analytics/answer/9267744?hl=en), Amplitude Browser SDK 2 — [Amplitude 문서](https://amplitude.com/docs/sdks/analytics/browser/browser-sdk-2) (2026-12-18 확인)
