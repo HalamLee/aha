@@ -1,0 +1,22 @@
+/** GET /api/bootstrap(공개, 로그인하면 더 많이). 화면이 쓰는 데이터를 한 번에(LIVE-PLAN 4.3절). 조립만 하고 거르는 일은 load/가 한다. */
+import { Hono } from 'hono';
+import type { BootstrapResponse } from '../../src/live/contract.js';
+import type { AppEnv } from '../http.js';
+import { loadBoard } from '../load/board.js';
+import { loadFeeds } from '../load/feeds.js';
+import { loadMe, loadUsers } from '../load/members.js';
+import type { RouteDeps } from './deps.js';
+
+export function bootstrapRoutes({ pool }: RouteDeps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+  app.get('/bootstrap', async (c) => {
+    const seer = c.get('viewer');
+    const me = await loadMe(pool, seer);
+    const users = await loadUsers(pool, seer);
+    const board = await loadBoard(pool, seer);
+    const feeds = await loadFeeds(pool, seer);
+    const body: BootstrapResponse = { me, db: { users, ...board, ...feeds } };
+    return c.json(body);
+  });
+  return app;
+}

@@ -1,0 +1,403 @@
+// 실제 버전의 화면(src/live)과 서버(server/)가 함께 지키는 API 모양이에요. 정본은 docs/LIVE-PLAN.md 4절이고,
+// 2.6절 맨 위 "사용자 결정 변경" 상자가 우선해요(유형은 관리자가 미리 등록한 이메일로 정함, 공지·고정, ADMIN_EMAILS 없음).
+//
+// 규칙
+// - 이 파일은 다른 파일을 불러오지 않아요. 서버(Node 규칙, tsconfig.server.json)와 화면이 같은 파일을 그대로 써요.
+// - 시각은 모두 ISO 문자열(UTC, toISOString() 모양 '...Z')이에요. 날짜만인 값(마감일·발행일 입력)은 'YYYY-MM-DD'.
+// - 이메일은 어떤 응답에도 넣지 않아요. 예외는 관리자의 강사·매니저 이메일 목록(StaffEmail) 하나뿐이에요.
+// - 화면의 Db(src/mock/types.ts)로 바꾸는 일은 src/live/adapter.ts가 해요(5.4절).
+
+// ── 코드 값 ─────────────────────────────────────────────
+
+export type Role = 'MEMBER' | 'ADMIN'
+export type UserType = 'MANAGER' | 'INSTRUCTOR' | 'STUDENT'
+export type StaffType = Exclude<UserType, 'STUDENT'>
+export type MemberStatus = 'active' | 'suspended'
+export type Tone = 1 | 2 | 3 | 4 | 5
+export type Goal = 'edu' | 'job' | 'both'
+export type Gender = 'f' | 'm'
+/** notice(공지)는 ADMIN이 관리자 모드(asAdmin: true)로 쓸 때만 돼요. 일반 글쓰기에서는 고를 수 없어요 */
+export type Category = 'free' | 'meetup' | 'info' | 'ask' | 'notice'
+export type WritableCategory = Exclude<Category, 'notice'>
+export type DeletedBy = 'author' | 'admin'
+export type HeartTarget = 'post' | 'comment'
+export type ScrapTarget = 'post' | 'job' | 'news'
+export type JobPlatform = 'wanted' | 'saramin' | 'jobkorea' | 'remember' | 'rocketpunch' | 'jumpit' | 'company' | 'etc'
+export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'etc'
+export type NewsCategory = 'fintech' | 'pm' | 'dev'
+
+// ── 오류 ────────────────────────────────────────────────
+
+/** 화면은 code로만 판단해요. message는 개발자가 읽는 영어 한 줄이에요 */
+export type ErrorCode =
+  | 'bad_request' // 400 입력이 틀림(field에 칸 이름)
+  | 'signed_out' // 401 로그인 필요
+  | 'bad_origin' // 403 다른 사이트에서 온 쓰기 요청
+  | 'bad_content_type' // 403 JSON이 아닌 본문
+  | 'suspended' // 403 이용 정지(세션도 지워짐)
+  | 'needs_consent' // 403 가입 동의 전
+  | 'needs_profile' // 403 프로필 등록 전
+  | 'forbidden' // 403 남의 글 수정, 일반 회원의 asAdmin 등
+  | 'not_found' // 404 없는 주소·글. 관리자가 아닌 사람의 관리자 주소도 404
+  | 'account_changed' // 409 X-User-Id가 세션의 사람과 다름
+  | 'type_locked' // 409 이미 정해진 유형과 다른 프로필 저장
+  | 'parent_deleted' // 409 지워진 댓글에 답글
+  | 'deleted_target' // 409 지워진 댓글에 좋아요 등
+  | 'duplicate_url' // 409 같은 원문 링크의 채용·소식(id 함께)
+  | 'conflict' // 409 그 밖의 규칙 위반(정지할 수 없는 사람, 마지막 ADMIN 내리기 등)
+  | 'deleted' // 410 지워진 글
+  | 'too_long' // 413 본문이 너무 큼
+  | 'too_many' // 429 횟수 제한
+  | 'server_error' // 500
+  | 'db_unavailable' // 503
+
+export interface ApiErrorBody {
+  error: { code: ErrorCode; message: string; field?: string; id?: string }
+}
+
+/** 로그인 실패로 '/?error=<코드>'에 붙어 오는 값(2.3절) */
+export type SignInError = 'access_denied' | 'suspended' | 'email_not_verified' | 'server_error'
+
+// ── 회원 ────────────────────────────────────────────────
+
+/** 매니저·강사의 프로필이자 모든 유형의 공통 프로필 */
+export interface LiveBaseProfile {
+  name: string
+  status: string // 상태 메시지(0~50자)
+  /** 사진 주소 '/api/photos/<id>?v=<수정 시각>'. 등록 회원에게만 와요 */
+  photo: string
+  registeredAt: string
+  updatedAt: string
+}
+
+/** 수강생 항목. 수강생(type 'STUDENT')에게만 와요. 매니저·강사 응답에는 이 키가 아예 없어요 */
+export interface StudentFields {
+  goal: Goal
+  prevJobs: string[]
+  prevJobEtc?: string
+  prevDomains: string[]
+  prevDomainEtc?: string
+  wantJobs: string[]
+  wantJobEtc?: string
+  wantDomains: string[]
+  wantDomainEtc?: string
+  sido: string
+  sigungu: string
+  gender: Gender
+}
+
+export type LiveStudentProfile = LiveBaseProfile & StudentFields
+export type LiveProfile = LiveBaseProfile | LiveStudentProfile
+
+/**
+ * bootstrap의 users 한 명. 보는 사람에 따라 채워지는 칸이 달라요(4.3절 표).
+ * - 로그인·미등록: { id, isAdmin, name }만(유형·사진·카드 항목 없음)
+ * - 등록: 등록한 회원 전부의 type, tone, profile(유형별 항목 + 사진 주소). ADMIN도 자기 유형으로 들어가요
+ * - ADMIN: 위 + role, status, consentedAt, joinedAt, googleName. 미등록·정지 회원도 포함
+ */
+export interface LiveUser {
+  id: string
+  isAdmin: boolean // role === 'ADMIN'
+  /** 미등록 보는 사람에게 오는 이름(profile 대신) */
+  name?: string
+  type?: UserType
+  tone?: Tone
+  profile?: LiveProfile
+  // ADMIN 보기에만
+  role?: Role
+  status?: MemberStatus
+  consentedAt?: string | null
+  joinedAt?: string
+  googleName?: string
+}
+
+/** 로그인한 나 */
+export interface Me {
+  id: string
+  googleName: string
+  role: Role
+  /** 가입 때 staff_email로 정해져요(없으면 STUDENT). 정해지기 전이면 null */
+  type: UserType | null
+  status: MemberStatus
+  consentedAt: string | null
+  tone: Tone
+  /** 프로필 등록 상태(2.4절 끝): 매니저·강사는 profile, 수강생은 profile + 수강생 항목 */
+  hasProfile: boolean
+  profile?: LiveProfile
+  /** 읽은 알림 키(최근 500개) */
+  notifRead: string[]
+}
+
+// ── 게시판 ──────────────────────────────────────────────
+
+export interface LivePost {
+  id: string
+  /** 관리자 모드 글(asAdmin)은 쓴 사람 본인에게만 채우고 나머지는 null. 비로그인에게는 늘 null. 탈퇴하면 null */
+  authorId: string | null
+  asAdmin: boolean
+  category: Category
+  title: string
+  /** 정리한 HTML. 비로그인에게는 없음 */
+  body?: string
+  views: number
+  /** 내가 이미 본 글인지(조회수 중복 방지, 화면의 viewedBy 계산용) */
+  viewedByMe: boolean
+  /** 게시판 맨 위 고정. 공지(notice)만 true일 수 있어요 */
+  pinned: boolean
+  createdAt: string
+  updatedAt?: string
+  deletedAt?: string
+  deletedBy?: DeletedBy
+}
+
+/** 비로그인에게는 댓글 수 계산용 껍데기(id, postId, parentId, createdAt, deletedAt)만 와요 */
+export interface LiveComment {
+  id: string
+  postId: string
+  parentId?: string
+  authorId?: string | null
+  asAdmin?: boolean
+  body?: string
+  createdAt: string
+  updatedAt?: string
+  deletedAt?: string
+  deletedBy?: DeletedBy
+}
+
+/** 키는 화면과 같은 모양 'post:<id>', 'comment:<id>'. mine은 로그인했을 때만 의미가 있어요 */
+export type LiveHearts = Record<string, { count: number; mine: boolean }>
+
+// ── 채용·소식 ───────────────────────────────────────────
+
+/** 목록에는 content(원문 본문)가 없어요. 상세(GET /api/jobs/:id)에서 받아요 */
+export interface LiveJob {
+  id: string
+  platform: JobPlatform
+  platformEtc?: string
+  company: string
+  title: string
+  role: string
+  career: string
+  location: string
+  deadline?: string // YYYY-MM-DD
+  recruitClosed: boolean
+  domain: string
+  url: string
+  content?: string
+  postedAt: string
+  collectedAt: string
+  hidden: boolean // ADMIN만 true인 것을 받아요
+}
+
+export interface LiveNews {
+  id: string
+  platform: NewsPlatform
+  platformEtc?: string
+  category: NewsCategory
+  outlet: string
+  title: string
+  summary?: string
+  url: string
+  content?: string
+  publishedAt: string
+  collectedAt: string
+  hidden: boolean
+}
+
+/** 스크랩할 때의 정보. 원문이 숨김·삭제돼도 마이페이지에 남아요 */
+export interface SavedJob {
+  company: string
+  title: string
+  deadline?: string
+  url: string
+}
+export interface SavedNews {
+  outlet: string
+  title: string
+  category: NewsCategory
+  publishedAt: string
+  url: string
+}
+
+export interface LiveScrap {
+  type: ScrapTarget
+  targetId: string
+  at: string
+  saved?: SavedJob | SavedNews
+}
+
+export interface LiveSource {
+  key: 'geeknews'
+  name: string
+  status: 'ok' | 'fail'
+  lastSuccessAt: string
+  lastTriedAt: string
+  count: number
+  error?: string
+}
+
+// ── GET /api/bootstrap ─────────────────────────────────
+
+export interface LiveDb {
+  users: LiveUser[]
+  posts: LivePost[]
+  comments: LiveComment[]
+  hearts: LiveHearts
+  /** 내 것만. 비로그인·미등록은 [] */
+  scraps: LiveScrap[]
+  /** 비로그인은 [](잠금) */
+  jobs: LiveJob[]
+  news: LiveNews[]
+  /** 긱뉴스는 P1이라 지금은 [] */
+  sources: LiveSource[]
+}
+
+export interface BootstrapResponse {
+  me: Me | null
+  db: LiveDb
+}
+
+// ── 입력(요청 본문) ─────────────────────────────────────
+
+export interface ConsentInput {
+  termsVersion: string // 1~20자
+}
+
+/**
+ * PUT /api/me/profile. 유형은 본인이 보내지 않아요(2.6절 변경 상자 2번): 서버가 member.type을 보고 모양을 골라요.
+ * - 매니저·강사: StaffProfileInput만(수강생 칸이 같이 오면 400)
+ * - 수강생: StudentProfileInput(수강생 칸 모두 필수 규칙)
+ * photo: 'data:image/(jpeg|webp);base64,...' 256×256. 처음 등록할 때 필수, 수정할 때 빠지면 기존 사진 유지
+ */
+export interface StaffProfileInput {
+  name: string
+  status: string
+  photo?: string
+}
+export type StudentProfileInput = StaffProfileInput & StudentFields
+export type ProfileInput = StaffProfileInput | StudentProfileInput
+
+export interface PostInput {
+  category: Category // notice는 asAdmin: true일 때만
+  title: string
+  body: string // HTML
+  asAdmin?: boolean // ADMIN만(만들 때만 정해지고 수정에서는 무시)
+  pinned?: boolean // notice일 때만
+}
+
+export interface CommentInput {
+  body: string
+  parentId?: string
+  asAdmin?: boolean // ADMIN만
+}
+
+export interface CommentEditInput {
+  body: string
+}
+
+export interface HeartInput {
+  targetType: HeartTarget
+  targetId: string
+  on: boolean
+}
+
+export interface ScrapInput {
+  targetType: ScrapTarget
+  targetId: string
+  on: boolean
+}
+
+export interface NotifReadInput {
+  keys: string[] // 1~200개, 각 1~80자
+}
+
+export interface JobInput {
+  platform: JobPlatform
+  platformEtc?: string
+  company: string
+  title: string
+  url: string
+  role?: string
+  career?: string
+  location?: string
+  deadline?: string // YYYY-MM-DD
+  domain?: string
+  content: string
+  imageOnly?: boolean
+  recruitClosed?: boolean
+  hidden: boolean
+}
+
+export interface NewsInput {
+  platform: Exclude<NewsPlatform, 'geeknews'>
+  platformEtc?: string
+  category: NewsCategory
+  outlet: string
+  title: string
+  url: string
+  publishedAt: string // YYYY-MM-DD
+  summary?: string
+  content: string
+  hidden: boolean
+}
+
+export interface HiddenInput {
+  hidden: boolean
+}
+
+/** PUT /api/admin/users/:id. 하나 이상 */
+export interface AdminUserChange {
+  status?: MemberStatus
+  type?: UserType
+  role?: Role
+}
+
+/** 관리자가 미리 등록한 강사·매니저 이메일(관리자 화면에서만 보여요) */
+export interface StaffEmail {
+  email: string
+  type: StaffType
+  createdAt: string
+  /** 이 이메일로 이미 가입한 회원이 있으면 그 ID */
+  userId?: string
+}
+export interface StaffEmailInput {
+  email: string
+  type: StaffType
+}
+
+// ── 응답 ────────────────────────────────────────────────
+
+export interface MeResponse {
+  me: Me
+}
+export interface PostResponse {
+  post: LivePost
+}
+export interface CommentResponse {
+  comment: LiveComment
+}
+export interface ViewResponse {
+  views: number
+}
+export interface HeartResponse {
+  on: boolean
+  count: number
+}
+export interface ScrapResponse {
+  on: boolean
+}
+export interface JobResponse {
+  job: LiveJob
+}
+export interface NewsResponse {
+  news: LiveNews
+}
+export interface UserResponse {
+  user: LiveUser
+}
+export interface StaffEmailsResponse {
+  staffEmails: StaffEmail[]
+}
+export interface HealthResponse {
+  ok: true
+}

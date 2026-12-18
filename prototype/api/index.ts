@@ -1,0 +1,33 @@
+/**
+ * Vercel의 입구. api/에는 이 파일만 둔다(파일 하나 = 서버 함수 하나). vercel.json이 /api/(.*)를 모두 여기로 보낸다.
+ * VITE_APP_MODE가 live일 때만 실제 앱을 켠다. 데모(비움·demo)에서는 아무 설정도 읽지 않고 모든 요청에 JSON 404를 주고,
+ * 실제 앱의 코드(Better Auth, DB)는 불러오지도 않는다. 로컬 서버(server/dev.ts)는 이 파일을 쓰지 않는다.
+ */
+import { Hono } from 'hono';
+import { readAppMode } from '../server/env.js';
+import { fail } from '../server/http.js';
+
+/** 서버가 꺼진 데모 배포 */
+function offApp(): Hono {
+  const app = new Hono();
+  app.use(async (c, next) => {
+    await next();
+    c.header('Cache-Control', 'no-store');
+  });
+  app.all('*', (c) => fail(c, 404, 'not_found', 'not found'));
+  return app;
+}
+
+async function liveApp() {
+  const [{ createApp }, { createPool }, { readEnv }] = await Promise.all([
+    import('../server/app.js'),
+    import('../server/db.js'),
+    import('../server/env.js'),
+  ]);
+  // 하나라도 없거나 모양이 틀리면 이름만 알리고 멈춘다(값은 로그에 남지 않는다).
+  const env = readEnv(['DATABASE_URL', 'APP_URL', 'BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']);
+  const { DATABASE_URL, ...authEnv } = env;
+  return createApp({ pool: createPool(DATABASE_URL), env: authEnv });
+}
+
+export default readAppMode() === 'live' ? await liveApp() : offApp();

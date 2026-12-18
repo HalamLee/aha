@@ -1,2 +1,5 @@
 .vercel
 .env*
+!.env.example
+# 로컬 서버가 남기는 DB와 로그인 비밀 키(pnpm dev:reset으로 지워요)
+.local-data/

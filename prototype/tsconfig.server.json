@@ -1,0 +1,21 @@
+{
+  // 서버 쪽(Vercel 함수, 로컬 서버, 스크립트, 서버 테스트)을 Node의 규칙으로 검사해요.
+  // 불러올 파일의 .js 확장자를 빠뜨리면 로컬에서는 되고 배포하면 멈추는데, 여기서 먼저 걸려요.
+  // 화면 코드(src)는 tsconfig.json이 검사해요. 서버가 src의 파일을 불러오면 그 파일도 여기서 함께 검사돼요.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["api", "server", "scripts", "tests"]
+}
