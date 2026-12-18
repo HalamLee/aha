@@ -380,6 +380,46 @@ describe('저장 횟수(SECURITY-REVIEW L3, LIVE-PLAN 4.6절)', () => {
     expect((await meOf(again)).profile?.status).toBe('다시');
   });
 
+  // SECURITY-REVIEW I-2: 옛 행 청소는 트랜잭션 밖(pool)에서 한다. 안에서 하면 동시 저장끼리 지울 행을 두고 교착이 생길 수 있다.
+  it('새 구간을 시작할 때 옛 행(2시간 지남) 청소는 트랜잭션이 열려 있는 동안 나가지 않고, 청소는 실제로 된다', async () => {
+    // 연결마다 begin~commit/rollback 사이인지 따라가면서 delete가 어느 때 나갔는지 적는다.
+    const open = new WeakMap<object, boolean>();
+    const wrapped = new WeakSet<object>();
+    const purges: { insideTransaction: boolean }[] = [];
+    const spied = Object.create(pool) as Pool;
+    // pg-pool의 query는 내부에서 this.connect(콜백)을 부르므로, query는 실제 pool로 넘긴다.
+    spied.query = ((...args: unknown[]) => (pool.query as (...a: unknown[]) => unknown)(...args)) as Pool['query'];
+    spied.connect = (async () => {
+      const client = await pool.connect();
+      if (!wrapped.has(client)) {
+        wrapped.add(client);
+        const original = client.query.bind(client) as (...a: unknown[]) => unknown;
+        client.query = ((...args: unknown[]) => {
+          const sql = String(typeof args[0] === 'string' ? args[0] : (args[0] as { text: string }).text);
+          if (/^\s*begin/i.test(sql)) open.set(client, true);
+          if (/^\s*(commit|rollback)/i.test(sql)) open.set(client, false);
+          if (/delete\s+from\s+app_rate/i.test(sql)) purges.push({ insideTransaction: open.get(client) === true });
+          return original(...args);
+        }) as typeof client.query;
+      }
+      return client;
+    }) as Pool['connect'];
+
+    const app = openApp(spied);
+    const { cookie, id } = await app.join('instructor01@example.com', { type: 'INSTRUCTOR', profile: false });
+    await pool.query(`insert into app_rate (key, count, window_start) values ('guest:198.51.100.1', 5, now() - interval '3 hours')`);
+    // 같은 사람의 옛 행: 새 구간으로 갱신한 행을 바로 지우려 들면 자기 잠금에 걸려 멈춘다.
+    await pool.query(`insert into app_rate (key, count, window_start) values ($1, 7, now() - interval '3 hours')`, [`profile:${id}`]);
+    purges.length = 0;
+
+    const response = await app.call('/api/me/profile', { method: 'PUT', cookie, body: { ...STAFF, photo: PHOTO } });
+    expect(response.status).toBe(200);
+
+    expect(purges).toEqual([{ insideTransaction: false }]);
+    expect((await pool.query(`select 1 from app_rate where key = 'guest:198.51.100.1'`)).rowCount).toBe(0);
+    expect((await pool.query('select count from app_rate where key = $1', [`profile:${id}`])).rows).toEqual([{ count: 1 }]);
+  });
+
   it('입력이 틀려 저장하지 않은 요청은 세지 않는다', async () => {
     const { fresh, save } = opened();
     const { cookie, id } = await fresh('instructor01@example.com', 'INSTRUCTOR');

@@ -21,7 +21,7 @@ import { needConsent, needLogin, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadMe } from '../load/members.js';
 import { readPhoto, type Photo } from '../photo.js';
-import { hitLimit } from '../rateLimit.js';
+import { hitLimit, purgeOldRates } from '../rateLimit.js';
 import { inTransaction } from '../transaction.js';
 import type { RouteDeps } from './deps.js';
 
@@ -151,7 +151,9 @@ async function saveProfile(
   input: StaffInput | StudentInput,
   photo: Photo | null,
 ): Promise<SaveResult> {
-  return inTransaction(deps.pool, async (client) => {
+  // 옛 행 청소는 트랜잭션 밖에서 한다(SECURITY-REVIEW I-2). 저장이 취소돼도 청소는 해도 된다.
+  let purge = false;
+  const result = await inTransaction(deps.pool, async (client) => {
     // 같은 사람의 저장이 겹치거나 관리자가 그 사이 유형을 바꿔도 엇갈리지 않게 회원 행을 잠근다.
     const { rows } = await client.query<{ type: UserType | null; hasPhoto: boolean }>(
       `select m.type, exists (select 1 from profile_photo ph where ph.user_id = m.user_id) as "hasPhoto"
@@ -161,7 +163,10 @@ async function saveProfile(
     if (rows[0]?.type !== type) return 'type_changed';
     if (!photo && !rows[0].hasPhoto) return 'needs_photo';
     // 실제로 저장할 때만 센다. 저장이 실패해 트랜잭션이 취소되면 센 것도 취소된다.
-    if (!(await hitLimit(client, `profile:${userId}`, PROFILE_SAVE_LIMIT.max, PROFILE_SAVE_LIMIT.windowSeconds))) return 'too_many';
+    const allowed = await hitLimit(client, `profile:${userId}`, PROFILE_SAVE_LIMIT.max, PROFILE_SAVE_LIMIT.windowSeconds, () => {
+      purge = true;
+    });
+    if (!allowed) return 'too_many';
 
     await client.query(
       `insert into profile (user_id, name, status_msg) values ($1, $2, $3)
@@ -205,6 +210,9 @@ async function saveProfile(
     }
     return 'saved';
   });
+  // 청소가 실패해도 저장 결과는 그대로 알린다. 다음 구간 시작 때 다시 지운다.
+  if (purge) await purgeOldRates(deps.pool).catch(() => {});
+  return result;
 }
 
 // ── 주소 ────────────────────────────────────────────────
