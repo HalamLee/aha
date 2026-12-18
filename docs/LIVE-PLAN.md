@@ -461,7 +461,7 @@ prototype/
 | 로그인 주소 | Better Auth 기본값. 단 로그인 시작(`/sign-in/social`)은 같은 IP 1분 60번(교실 동시 로그인, SECURITY-REVIEW M2) | `rateLimit` 표(DB). 서버 함수끼리 메모리를 나누지 않아서 DB에 세요. `customRules`로 로그인 시작만 풀어요 |
 | 글쓰기 | 한 사람 1시간 20개 | 저장 전 `post` 개수 조회 → 429 `too_many` |
 | 댓글 | 한 사람 1시간 60개 | `comment` 개수 조회 |
-| 프로필 저장 | 한 사람 1시간 20번 | `profile.updated_at` 기록으로 근사(사진 처리 부담 방지) |
+| 프로필 저장 | 한 사람 1시간 20번 → 429 `too_many` | `app_rate` 표(007)에 저장할 때만 세요(사진 처리 부담 방지, SECURITY-REVIEW L3) |
 | `/api` 전체 | IP마다 1분 300번 | Vercel 방화벽 규칙(참고 구현이 쓴 방식. **새 프로젝트의 Hobby 요금제에서 규칙을 만들 수 있는지 확인 필요**) |
 | 비로그인 `GET /api/bootstrap`·`/api/news/:id` | IP마다 1분 120번(두 주소가 한 통) → 429 `too_many` | 앱 안 `app_rate` 표(007). IP는 Better Auth와 같은 방식(`getIP`)으로 읽고, 못 읽으면 세지 않아요(SECURITY-REVIEW M3) |
 

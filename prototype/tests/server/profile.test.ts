@@ -316,3 +316,35 @@ describe('사진 주소(GET /api/photos/:userId)', () => {
     expect((await call(`/api/photos/${owner.id}`, { cookie: admin.cookie })).status).toBe(200);
   });
 });
+
+describe('저장 횟수(SECURITY-REVIEW L3, LIVE-PLAN 4.6절)', () => {
+  it('한 사람 1시간 20번까지 저장하고, 21번째는 429 too_many로 바꾸지 않는다. 1시간이 지나면 다시 된다', async () => {
+    const { fresh, save, meOf } = opened();
+    const { cookie, id } = await fresh('instructor01@example.com', 'INSTRUCTOR');
+    expect((await save(cookie, { ...STAFF, photo: PHOTO })).status).toBe(200);
+    for (let i = 2; i <= 20; i += 1) expect((await save(cookie, { ...STAFF, status: `${i}번째` })).status).toBe(200);
+
+    const over = await save(cookie, { ...STAFF, status: '21번째' });
+    expect(over.status).toBe(429);
+    expect(await errorOf(over)).toBe('too_many');
+    expect((await pool.query('select status_msg from profile where user_id = $1', [id])).rows).toEqual([{ status_msg: '20번째' }]);
+
+    // 다른 사람은 따로 센다.
+    const other = await fresh('instructor02@example.com', 'INSTRUCTOR');
+    expect((await save(other.cookie, { ...STAFF, photo: PHOTO })).status).toBe(200);
+
+    await pool.query(`update app_rate set window_start = now() - interval '61 minutes' where key = $1`, [`profile:${id}`]);
+    const again = await save(cookie, { ...STAFF, status: '다시' });
+    expect(again.status).toBe(200);
+    expect((await meOf(again)).profile?.status).toBe('다시');
+  });
+
+  it('입력이 틀려 저장하지 않은 요청은 세지 않는다', async () => {
+    const { fresh, save } = opened();
+    const { cookie, id } = await fresh('instructor01@example.com', 'INSTRUCTOR');
+    for (let i = 0; i < 25; i += 1) expect((await save(cookie, { ...STAFF, name: '' })).status).toBe(400);
+    expect((await save(cookie, { ...STAFF })).status).toBe(400); // 사진 없음
+    expect((await pool.query('select 1 from app_rate where key = $1', [`profile:${id}`])).rowCount).toBe(0);
+    expect((await save(cookie, { ...STAFF, photo: PHOTO })).status).toBe(200);
+  });
+});

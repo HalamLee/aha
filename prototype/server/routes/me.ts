@@ -20,6 +20,7 @@ import { needConsent, needLogin, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadMe } from '../load/members.js';
 import { readPhoto, type Photo } from '../photo.js';
+import { hitLimit } from '../rateLimit.js';
 import { inTransaction } from '../transaction.js';
 import type { RouteDeps } from './deps.js';
 
@@ -131,7 +132,10 @@ const CHOOSE_TYPE_SET = `type = $2, requested_type = $2,
 /** '기타'를 고르지 않았으면 직접 적은 글은 버린다. */
 const etcOf = (codes: string[], etc: string | undefined): string | null => (codes.includes('etc') && etc ? etc : null);
 
-type SaveResult = 'saved' | 'needs_photo' | 'type_changed';
+type SaveResult = 'saved' | 'needs_photo' | 'type_changed' | 'too_many';
+
+/** 프로필 저장은 한 사람 1시간 20번(LIVE-PLAN 4.6절). 사진(최대 200KB)을 매번 덮어써서 DB 쓰기 부담이 크다. */
+export const PROFILE_SAVE_LIMIT = { max: 20, windowSeconds: 60 * 60 };
 
 async function saveProfile(
   deps: RouteDeps,
@@ -149,6 +153,8 @@ async function saveProfile(
     );
     if (rows[0]?.type !== type) return 'type_changed';
     if (!photo && !rows[0].hasPhoto) return 'needs_photo';
+    // 실제로 저장할 때만 센다. 저장이 실패해 트랜잭션이 취소되면 센 것도 취소된다.
+    if (!(await hitLimit(client, `profile:${userId}`, PROFILE_SAVE_LIMIT.max, PROFILE_SAVE_LIMIT.windowSeconds))) return 'too_many';
 
     await client.query(
       `insert into profile (user_id, name, status_msg) values ($1, $2, $3)
@@ -258,6 +264,7 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
     const result = await saveProfile(deps, viewer.id, viewer.type, parsed.data, photo);
     if (result === 'needs_photo') return fail(c, 400, 'bad_request', 'photo is required', { field: 'photo' });
     if (result === 'type_changed') return fail(c, 409, 'type_locked', 'member type changed, reload and try again');
+    if (result === 'too_many') return fail(c, 429, 'too_many', 'too many profile saves, try again later');
     return answerMe(c);
   });
 
