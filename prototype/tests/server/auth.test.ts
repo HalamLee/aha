@@ -104,6 +104,24 @@ describe('로그인 주소', () => {
     expect(forged.headers.get('location')).toBe('/?error=server_error');
     expect((await pool.query('select 1 from "user"')).rowCount).toBe(0);
   });
+
+  it('같은 IP(교실 와이파이)에서 로그인 시작 20번 연속도 모두 200이고, 1분 60번을 넘으면 429다(SECURITY-REVIEW M2)', async () => {
+    const { call } = openApp(pool);
+    const start = () =>
+      call('/api/auth/sign-in/social', { method: 'POST', body: { provider: 'google' }, headers: { 'X-Forwarded-For': '203.0.113.7' } });
+    const first20: number[] = [];
+    for (let i = 0; i < 20; i += 1) first20.push((await start()).status);
+    expect(first20).toEqual(Array(20).fill(200));
+    for (let i = 20; i < 60; i += 1) expect((await start()).status).toBe(200);
+    expect((await start()).status).toBe(429);
+    // 다른 IP는 따로 센다.
+    const other = await call('/api/auth/sign-in/social', {
+      method: 'POST',
+      body: { provider: 'google' },
+      headers: { 'X-Forwarded-For': '198.51.100.9' },
+    });
+    expect(other.status).toBe(200);
+  });
 });
 
 describe('동의 전', () => {

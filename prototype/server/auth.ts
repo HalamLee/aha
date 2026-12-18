@@ -40,7 +40,9 @@ export const authOptions = (pool: Pool, env: AuthEnv) =>
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     account: { updateAccountOnSignIn: false, accountLinking: { enabled: false } },
     // 서버 함수끼리 메모리를 나누지 않아서 DB에 센다.
-    rateLimit: { enabled: true, storage: 'database' },
+    // 로그인 시작은 구글로 보낼 주소만 만들어서(맞힐 비밀번호가 없다) 넉넉하게 연다. 기본 규칙(10초 3번)이면
+    // 공인 IP 하나를 함께 쓰는 교실에서 동시에 누를 때 429가 쏟아진다(SECURITY-REVIEW M2).
+    rateLimit: { enabled: true, storage: 'database', customRules: { '/sign-in/social': { window: 60, max: 60 } } },
     user: {
       validateUserInfo: async ({ user, source }) => {
         try {
