@@ -5,7 +5,7 @@
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootstrapResponse } from '../../src/live/contract.js';
-import { GUEST_LIMIT } from '../../server/app.js';
+import { GUEST_LIMIT, USER_LIMIT } from '../../server/app.js';
 import { emptyTables, errorOf, openApp, openTestDb } from './helpers.js';
 
 let pool: Pool;
@@ -33,12 +33,45 @@ describe('M3 로그인 없이 부르는 읽기의 IP별 제한', () => {
     expect((await call('/api/bootstrap', { headers: fromIp('198.51.100.9') })).status).toBe(200);
   });
 
-  it('로그인한 사람은 같은 IP여도 세지 않는다', async () => {
+  it('로그인한 사람은 IP가 아니라 사람마다 센다(R-1): 같은 IP의 비로그인 통과는 로그인한 사람에게 영향이 없다', async () => {
     const { call, join } = openApp(pool);
-    const { cookie } = await join('member01@example.com');
+    const { cookie, id } = await join('member01@example.com');
     await pool.query(`insert into app_rate (key, count) values ('guest:203.0.113.7', $1)`, [GUEST_LIMIT.max]);
     expect((await call('/api/bootstrap', { headers: fromIp('203.0.113.7') })).status).toBe(429);
     expect((await call('/api/bootstrap', { cookie, headers: fromIp('203.0.113.7') })).status).toBe(200);
+    const { rows } = await pool.query(`select count from app_rate where key = $1`, [`user:${id}`]);
+    expect(rows).toEqual([{ count: 1 }]);
+  });
+
+  it('로그인한 사람은 1분 60번까지 200이고 61번째는 429다. 같은 IP의 다른 사람은 따로 센다', async () => {
+    const { call, join } = openApp(pool);
+    const a = await join('member01@example.com');
+    const b = await join('member02@example.com');
+    for (let i = 0; i < USER_LIMIT.max; i += 1) {
+      expect((await call('/api/bootstrap', { cookie: a.cookie, headers: fromIp('203.0.113.7') })).status).toBe(200);
+    }
+    const over = await call('/api/bootstrap', { cookie: a.cookie, headers: fromIp('203.0.113.7') });
+    expect(over.status).toBe(429);
+    expect(await errorOf(over)).toBe('too_many');
+    // 소식 한 건도 같은 통을 쓴다.
+    expect((await call('/api/news/00000000-0000-0000-0000-000000000000', { cookie: a.cookie, headers: fromIp('203.0.113.7') })).status).toBe(429);
+    expect((await call('/api/bootstrap', { cookie: b.cookie, headers: fromIp('203.0.113.7') })).status).toBe(200);
+  });
+
+  it('가입 동의 전 세션도 사람마다 센다(R-1 재현: 동의 전 세션으로 300번 부르기)', async () => {
+    const { call, join } = openApp(pool);
+    const before = await join('before01@example.com', { consented: false, profile: false });
+    const statuses: number[] = [];
+    for (let i = 0; i < 100; i += 1) statuses.push((await call('/api/bootstrap', { cookie: before.cookie, headers: fromIp('203.0.113.7') })).status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(USER_LIMIT.max);
+    expect(statuses.filter((status) => status === 429)).toHaveLength(100 - USER_LIMIT.max);
+  });
+
+  it('로그인한 사람의 제한은 IP를 못 읽어도 적용된다', async () => {
+    const { call, join } = openApp(pool);
+    const { cookie, id } = await join('member01@example.com');
+    await pool.query(`insert into app_rate (key, count) values ($1, $2)`, [`user:${id}`, USER_LIMIT.max]);
+    expect((await call('/api/bootstrap', { cookie })).status).toBe(429);
   });
 
   it('1분이 지나면 다시 1번부터 센다', async () => {

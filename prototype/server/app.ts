@@ -48,6 +48,8 @@ const BEFORE_CONSENT = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/n
 /** 로그인 없이 부를 수 있는 읽기 주소. 세션이 없으면 IP마다 센다(6번). 두 주소가 한 통을 함께 쓴다. */
 const GUEST_LIMITED = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/news/:id', 'HEAD /api/news/:id'];
 export const GUEST_LIMIT = { max: 120, windowSeconds: 60 };
+/** 로그인한 사람(가입 동의 전 포함)은 IP가 아니라 사람마다 센다(SECURITY-REVIEW R-1). 화면은 1분에 한 번쯤 불러서 넉넉하다. */
+export const USER_LIMIT = { max: 60, windowSeconds: 60 };
 
 const routesOf = (c: Context): string[] => matchedRoutes(c).map(({ method, path }) => `${method} ${path}`);
 
@@ -145,10 +147,18 @@ export function createApp({ pool, env }: AppDeps): Hono<AppEnv> {
     return next();
   });
 
-  // 6. 로그인 없이 부르는 읽기는 요청마다 표를 여러 개 읽어서, 반복 호출로 DB 사용량이 바닥나지 않게 IP마다 센다.
-  //    IP를 못 읽으면 세지 않는다. 모두를 한 통에 넣으면 한 사람이 전체를 막을 수 있어서다(그때는 Vercel 방화벽이 막는다).
+  // 6. 요청마다 표를 여러 개 읽는 bootstrap·소식 상세는 반복 호출로 DB 사용량이 바닥나지 않게 센다(M3).
+  //    로그인한 사람(가입 동의 전 포함)은 사람마다 센다(R-1). 구글 계정 하나로 무제한 부르는 길을 막는다.
+  //    로그인 없는 요청은 IP마다 센다. IP를 못 읽으면 세지 않는다. 모두를 한 통에 넣으면 한 사람이 전체를 막을 수 있어서다(그때는 Vercel 방화벽이 막는다).
   app.use('/api/*', async (c, next) => {
-    if (c.get('viewer') !== null || !routesOf(c).some((route) => GUEST_LIMITED.includes(route))) return next();
+    if (!routesOf(c).some((route) => GUEST_LIMITED.includes(route))) return next();
+    const viewer = c.get('viewer');
+    if (viewer !== null) {
+      if (!(await hitLimit(pool, `user:${viewer.id}`, USER_LIMIT.max, USER_LIMIT.windowSeconds))) {
+        return fail(c, 429, 'too_many', 'too many requests, try again later');
+      }
+      return next();
+    }
     const ip = clientIp(c.req.raw, auth.options);
     if (ip !== null && !(await hitLimit(pool, `guest:${ip}`, GUEST_LIMIT.max, GUEST_LIMIT.windowSeconds))) {
       return fail(c, 429, 'too_many', 'too many requests, try again later');
