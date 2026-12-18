@@ -131,6 +131,8 @@ describe('주소 → 화면 ID', () => {
       ['/board/p9/edit', 'SCR-BOARD-04'], ['/board/p9', 'SCR-BOARD-02'], ['/members?focus=u1', 'SCR-MEM-01'],
       ['/jobs', 'SCR-JOB-01'], ['/jobs/j1', 'SCR-JOB-02'], ['/news/n1', 'SCR-NEWS-02'], ['/me/scraps/jobs', 'SCR-MY-01'],
       ['/me/profile/edit', 'SCR-MY-02'], ['/admin/jobs/j1/edit', 'SCR-ADMIN-02'], ['/admin', 'SCR-ADMIN-06'],
+      ['/admin/notices', 'SCR-ADMIN-07'], ['/admin/approvals', 'SCR-ADMIN-08'],
+      ['/admin/staff', 'SCR-ETC-03'], // 강사·매니저 관리 화면은 없어졌어요(가입 승인으로 합쳐짐)
       ['/no/such/page', 'SCR-ETC-03'],
     ]
     for (const [href, id] of cases) expect(a.screenIdOf(href), href).toBe(id)
@@ -187,6 +189,20 @@ describe('identify · reset', () => {
     const last = gtagCalls().filter(c => c[0] === 'set' && c[1] === 'user_properties').pop()![2] as Record<string, unknown>
     expect(last.purpose).toBeNull()
     expect(last.user_type).toBe('instructor')
+  })
+
+  it('강사·매니저 승인 대기면 user_state는 pending', async () => {
+    const a = await load()
+    a.identify({ id: 'member-0004', role: 'MEMBER', type: 'INSTRUCTOR', hasProfile: false, approval: 'pending' })
+    a.track('gate_view', { gate_type: 'pending', trigger: 'post_write' })
+    await a.analyticsReady()
+    expect(amp.track.mock.calls[0][1]).toMatchObject({ user_state: 'pending', gate_type: 'pending', trigger: 'post_write' })
+  })
+
+  it('가입·카드·글 이벤트의 새 속성(user_type, card_kind, as_admin)은 통과하고 이름은 버려요', async () => {
+    const a = await load()
+    expect(a.cleanEventProps({ user_type: 'student', card_kind: 'staff', as_admin: true, requested_type: 'manager', name: '홍길동', email: 'a@example.com' }))
+      .toEqual({ user_type: 'student', card_kind: 'staff', as_admin: true, requested_type: 'manager' })
   })
 
   it('프로필이 없으면 user_state는 no_profile, 등록하면 member', async () => {

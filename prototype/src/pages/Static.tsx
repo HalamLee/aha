@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Icon } from '../components/Icon'
+import { track } from '../lib/analytics'
+import { useTrackOnce } from '../lib/useTrackOnce'
 
 // SCR-ETC-01 개인정보 처리방침 · SCR-ETC-02 이용약관 · SCR-ETC-03 404 (ETC-01)
 // 문구는 시안 그대로의 예시예요. 실제 문구는 확정 전이에요.
@@ -53,7 +55,9 @@ export const Terms = () => (
   </Legal>
 )
 
-export const NotFound = () => (
+export const NotFound = () => {
+  useTrackOnce('not-found', () => track('error_view', { error_type: 'not_found' }))
+  return (
   <div className="container page" style={{ minHeight: '60vh', display: 'grid', placeItems: 'center' }}>
     <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, maxWidth: 420 }}>
       <svg viewBox="0 0 120 100" width="140" height="117" aria-hidden="true">
@@ -65,4 +69,5 @@ export const NotFound = () => (
       <a className="btn btn-primary btn-lg" href="#/" style={{ marginTop: 8 }}><Icon name="home" />홈으로</a>
     </div>
   </div>
-)
+  )
+}

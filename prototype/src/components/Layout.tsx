@@ -1,4 +1,5 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { hintEntry, track } from '../lib/analytics'
 import { currentHref, navigate } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { USER_TYPE_NAME } from '../mock'
@@ -19,12 +20,12 @@ function useMenuClick() {
   return (to: string) => (e: MouseEvent) => {
     if (to === '/members' && state === 'guest') {
       e.preventDefault()
-      ui.gate('login', '/members', '수강생 프로필은 SeSAC 핀테크 기획자 과정 수강생끼리만 봐요.')
+      ui.gate('login', '/members', '수강생 프로필은 SeSAC 핀테크 기획자 과정 수강생끼리만 봐요.', 'member_list')
     }
     // 승인 대기 중에는 수강생·채용이 막혀 있어요
     if ((to === '/members' || to === '/jobs') && state === 'pending') {
       e.preventDefault()
-      ui.gate('pending', to)
+      ui.gate('pending', to, undefined, to === '/members' ? 'member_list' : 'job_list')
     }
   }
 }
@@ -89,7 +90,7 @@ export function Header({ path }: { path: string }) {
             {state !== 'guest' && <NotificationCenter path={path} />}
             {state === 'guest'
               // 화면 안에 로그인 입구가 있는 곳(홈 로그인 카드, 게시판 안내 띠, 채용 잠금 화면, 로그인 화면)에서는 숨기고, 나머지(소식 등)에서만 보여요
-              ? (['/', '/board', '/jobs', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`}>로그인</a>)
+              ? (['/', '/board', '/jobs', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`} onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
               : (
                 <div className="me-wrap">
                   <a className="me-button" href="#/me" onClick={onMe} aria-haspopup="menu" aria-expanded={menu} aria-label={`내 메뉴: 마이페이지${state === 'admin' ? ', 관리자' : ''}, 로그아웃`}>
@@ -135,7 +136,7 @@ function Drawer({ path, onClose }: { path: string; onClose: () => void }) {
         </nav>
         <div className="drawer-foot">
           {state === 'guest'
-            ? <a className="btn btn-primary btn-block" href="#/login">로그인</a>
+            ? <a className="btn btn-primary btn-block" href="#/login" onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>
             : <>
               <a className="btn btn-secondary btn-block" href="#/me"><Icon name="user" />{state === 'pending' ? '내 프로필' : '마이페이지'}</a>
               {state === 'admin' && <a className="btn btn-secondary btn-block" href="#/admin"><Icon name="settings" />관리자<CountBadge n={pendingUsers(db).length} label="가입 승인 대기" /></a>}
@@ -157,7 +158,7 @@ function PendingStrip({ path }: { path: string }) {
       <div className="container">
         <Icon name="lock" />
         <p>{PENDING_TITLE}. {PENDING_DESC}</p>
-        {!me?.profile && path !== '/onboarding/profile' && <a className="btn btn-strong btn-sm" href="#/onboarding/profile">프로필 미리 등록</a>}
+        {!me?.profile && path !== '/onboarding/profile' && <a className="btn btn-strong btn-sm" href="#/onboarding/profile" onClick={() => hintEntry('banner')}>프로필 미리 등록</a>}
       </div>
     </div>
   )
@@ -172,7 +173,7 @@ function ProfileStrip({ converted }: { converted: boolean }) {
       <div className="container">
         <Icon name="idcard" />
         <p>{converted ? '수강생으로 가입됐어요. 수강생 프로필을 채우면 글을 쓰고 수강생을 볼 수 있어요' : '프로필을 등록하면 글을 쓰고 수강생을 볼 수 있어요'}</p>
-        <a className="btn btn-strong btn-sm" href="#/onboarding/profile">등록하기</a>
+        <a className="btn btn-strong btn-sm" href="#/onboarding/profile" onClick={() => hintEntry('banner')}>등록하기</a>
         <button className="close" aria-label="안내 닫기" onClick={() => { sessionStorage.setItem(STRIP_KEY, '1'); setClosed(true) }}><Icon name="x" size="sm" /></button>
       </div>
     </div>
@@ -182,7 +183,7 @@ function ProfileStrip({ converted }: { converted: boolean }) {
 export function Footer() {
   const guard = useGuard()
   // 관리자 문의 = 게시판 문의/건의 글쓰기. 비로그인·프로필 미등록이면 로그인·프로필 안내를 먼저 띄워요
-  const ask = (e: MouseEvent) => { e.preventDefault(); const to = '/board/new?category=ask'; if (guard('profile', to)) navigate(to) }
+  const ask = (e: MouseEvent) => { e.preventDefault(); const to = '/board/new?category=ask'; if (guard('profile', to, undefined, 'footer_contact')) navigate(to) }
   return (
     <footer className="site-footer">
       <div className="container">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { track } from '../lib/analytics'
 import { Empty } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
@@ -31,7 +32,9 @@ export default function Board({ route }: { route: Route }) {
   const [q, setQ] = useState('')
 
   const href = (c: Category | null, p = 1) => `#/board?${new URLSearchParams({ ...(c ? { category: c } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
-  const write = () => { const to = `/board/new${cat && cat !== 'notice' ? `?category=${cat}` : ''}`; if (guard('profile', to)) navigate(to) }
+  const write = () => { const to = `/board/new${cat && cat !== 'notice' ? `?category=${cat}` : ''}`; if (guard('profile', to, undefined, 'post_write')) navigate(to) }
+  // 카테고리 탭을 바꿀 때(같은 탭을 다시 눌러도 바뀐 게 아니라서 보내지 않아요)
+  const pick = (c: Category | null) => () => { if (c !== cat) track('board_category_select', { post_category: c ?? 'all' }) }
 
   const term = q.trim()
   const { pinned, normal } = boardList(db, cat, term)
@@ -52,18 +55,18 @@ export default function Board({ route }: { route: Route }) {
           : <button className="btn btn-primary hide-mobile" onClick={write}><Icon name="pen" />글쓰기</button>}
       </div>
       <nav className="tabs board-tabs" aria-label="카테고리">
-        <a href={href(null)} aria-current={!cat ? 'page' : undefined}>전체</a>
-        {CATS.map((c) => <a key={c} href={href(c)} aria-current={cat === c ? 'page' : undefined}>{CATEGORY_NAME[c]}</a>)}
+        <a href={href(null)} aria-current={!cat ? 'page' : undefined} onClick={pick(null)}>전체</a>
+        {CATS.map((c) => <a key={c} href={href(c)} aria-current={cat === c ? 'page' : undefined} onClick={pick(c)}>{CATEGORY_NAME[c]}</a>)}
       </nav>
       <div className="chip-row scroll only-mobile">
-        <a className="chip" href={href(null)} aria-current={!cat ? 'true' : undefined}>전체</a>
-        {CATS.map((c) => <a key={c} className="chip" href={href(c)} aria-current={cat === c ? 'true' : undefined}>{CATEGORY_NAME[c]}</a>)}
+        <a className="chip" href={href(null)} aria-current={!cat ? 'true' : undefined} onClick={pick(null)}>전체</a>
+        {CATS.map((c) => <a key={c} className="chip" href={href(c)} aria-current={cat === c ? 'true' : undefined} onClick={pick(c)}>{CATEGORY_NAME[c]}</a>)}
       </div>
       {state === 'guest' && (
         <div className="prompt-banner">
           <span className="pb-icon"><Icon name="user" /></span>
           <div className="pb-text"><strong>로그인하면 글을 읽고 이야기에 참여할 수 있어요</strong><span>지금은 제목만 보여요. 작성자 이름은 수강생끼리만 보여요.</span></div>
-          <a className="btn btn-strong btn-sm" href="#/login?next=%2Fboard">Google로 로그인</a>
+          <a className="btn btn-strong btn-sm" href="#/login?next=%2Fboard" onClick={() => track('login_click', { entry_point: 'gate' })}>Google로 로그인</a>
         </div>
       )}
       {state !== 'guest' && <div className="board-tools">

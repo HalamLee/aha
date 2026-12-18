@@ -10,10 +10,11 @@ import { useUi } from './Ui'
 export function useGuard() {
   const { state } = useStore()
   const ui = useUi()
-  return (level: 'login' | 'profile', next?: string, loginText?: string): boolean => {
-    if (state === 'guest') { ui.gate('login', next, loginText); return false }
-    if (level === 'profile' && state === 'pending') { ui.gate('pending', next); return false }
-    if (level === 'profile' && state === 'noprofile') { ui.gate('profile', next); return false }
+  // trigger: 막힌 동작의 이용 통계 코드(ANALYTICS 4.1 gate_view). scrapTarget은 trigger가 scrap일 때만
+  return (level: 'login' | 'profile', next?: string, loginText?: string, trigger?: string, scrapTarget?: string): boolean => {
+    if (state === 'guest') { ui.gate('login', next, loginText, trigger, scrapTarget); return false }
+    if (level === 'profile' && state === 'pending') { ui.gate('pending', next, undefined, trigger, scrapTarget); return false }
+    if (level === 'profile' && state === 'noprofile') { ui.gate('profile', next, undefined, trigger, scrapTarget); return false }
     return true
   }
 }

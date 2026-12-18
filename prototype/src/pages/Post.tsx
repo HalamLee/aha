@@ -1,4 +1,6 @@
 import { useEffect, useMemo, type MouseEvent } from 'react'
+import { sourceOf, track } from '../lib/analytics'
+import { useTrackOnce } from '../lib/useTrackOnce'
 import { Avatar, CatTag, Empty } from '../components/bits'
 import { AdminAvatar } from '../components/Byline'
 import { Comments } from '../components/Comments'
@@ -14,6 +16,7 @@ import { ADMIN_NAME, authorLabel, authorOf, canEdit, displayName, heartsOf, isSc
 // SCR-BOARD-02 게시글 상세 (BOARD-03·06·09·10, MEM-03, ADMIN-03)
 
 function Missing({ deleted }: { deleted?: boolean }) {
+  useTrackOnce('missing', () => track('error_view', { error_type: 'not_found' }))
   return (
     <div className="container container-narrow page">
       <Empty icon="message" title={deleted ? '삭제된 글이에요' : '찾을 수 없는 글이에요'} desc="목록에서 다른 글을 둘러보세요."
@@ -29,6 +32,10 @@ export default function PostPage({ id }: { id: string }) {
   const post = db.posts.find((p) => p.id === id)
   // 본문은 보여 주기 직전에 항상 정리해요(허용한 태그만). 예전 일반 텍스트 글도 여기서 HTML로 바꿔요.
   const bodyHtml = useMemo(() => (post ? bodyToSafeHtml(post.body) : ''), [post?.body]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 글을 열 때 post_view 1번(비로그인은 로그인 화면으로 가서 보내지 않아요)
+  useTrackOnce(me && post && !post.deletedAt ? `post:${id}` : null, () => track('post_view', {
+    post_id: id, post_category: post!.category, source: sourceOf(), is_own_content: me!.id === post!.authorId, author_is_admin: !!post!.asAdmin,
+  }))
 
   // 비로그인이 주소로 바로 들어오면 로그인 화면 → 로그인 뒤 이 글로 (AUTH-04)
   useEffect(() => { if (state === 'guest') replace(`/login?next=${encodeURIComponent(`/board/${id}`)}`) }, [state, id])
@@ -48,18 +55,29 @@ export default function PostPage({ id }: { id: string }) {
 
   const memberTo = `/members?focus=${post.authorId}`
   // 이름·사진을 누르면 화면 이동 없이 수강생 카드를 창으로 띄워요
-  const goProfile = (e: MouseEvent) => { e.preventDefault(); if (guard('profile', memberTo) && author) ui.member(author) }
-  const heart = (e: MouseEvent) => { e.preventDefault(); if (guard('profile')) void act.setHeart(`post:${post.id}`, !hearted) }
+  const goProfile = (e: MouseEvent) => { e.preventDefault(); if (guard('profile', memberTo, undefined, 'author_click') && author) ui.member(author, 'post_author') }
+  const heart = (e: MouseEvent) => {
+    e.preventDefault()
+    if (!guard('profile', undefined, undefined, 'like')) return
+    const on = !hearted
+    act.setHeart(`post:${post.id}`, on).then(() => track(on ? 'like_add' : 'like_remove', { target_type: 'post', post_id: post.id, post_category: post.category, is_own_content: mine }), () => {})
+  }
   const scrap = (e: MouseEvent) => {
     e.preventDefault()
-    if (!guard('profile')) return
-    void act.setScrap('post', post.id, !scrapped)
+    if (!guard('profile', undefined, undefined, 'scrap', 'post')) return
+    const on = !scrapped
+    act.setScrap('post', post.id, on).then(() => track(on ? 'scrap_add' : 'scrap_remove', { target_type: 'post', target_id: post.id, source: 'post_detail' }), () => {})
     if (scrapped) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me', label: '보기' })
   }
   const remove = () => ui.confirm({
     title: '글을 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
-    onOk: () => { void act.deletePost(post.id, mine ? 'author' : 'admin'); navigate('/board'); ui.toast('삭제했어요') },
+    onOk: () => {
+      const by = mine ? 'author' : 'admin'
+      const comments = db.comments.filter((c) => c.postId === post.id && !c.deletedAt).length
+      act.deletePost(post.id, by).then(() => track('post_delete', { post_id: post.id, post_category: post.category, deleted_by: by, comment_count: comments }), () => {})
+      navigate('/board'); ui.toast('삭제했어요')
+    },
   })
 
   return (

@@ -1,3 +1,4 @@
+import { hintEntry } from '../lib/analytics'
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { currentHref } from '../lib/router'
@@ -168,6 +169,7 @@ export function NotificationCenter({ path }: { path: string }) {
   }
 
   const go = (e: MouseEvent, n: Notif) => {
+    hintEntry('notification') // 도착한 글·공고 상세의 source = notification
     mark([n.id])
     setOpen(false)
     // 이미 그 글을 보고 있으면 주소가 안 바뀌어서, 댓글 위치로만 옮겨요

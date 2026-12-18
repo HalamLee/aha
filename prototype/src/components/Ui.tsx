@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { hintEntry, track } from '../lib/analytics'
 import { currentHref, navigate } from '../lib/router'
+import { useStore } from '../store/AppStore'
 import { GoogleG, Icon } from './Icon'
 import { MemberCard } from './MemberCard'
 import { USER_TYPE_NAME, type User } from '../mock'
@@ -8,14 +10,15 @@ import { USER_TYPE_NAME, type User } from '../mock'
 
 interface ToastOpt { msg: string; link?: { href: string; label: string }; error?: boolean }
 interface ConfirmOpt { title: string; desc?: string; ok?: string; danger?: boolean; onOk: () => void }
-type Gate = { kind: 'login' | 'profile' | 'pending'; next: string; text?: string }
+type Gate = { kind: 'login' | 'profile' | 'pending'; next: string; text?: string; trigger?: string; scrapTarget?: string }
 
 interface Ui {
   toast: (msg: string, link?: ToastOpt['link']) => void
-  gate: (kind: Gate['kind'], next?: string, text?: string) => void
+  /** trigger: 무엇을 하려다 막혔는지(이용 통계 gate_view의 trigger 코드. ANALYTICS 4.1) */
+  gate: (kind: Gate['kind'], next?: string, text?: string, trigger?: string, scrapTarget?: string) => void
   confirm: (opt: ConfirmOpt) => void
   /** 글쓴이 이름을 누르면 카드를 창으로 띄워요(수강생은 전체 카드, 매니저·강사는 간단한 카드) */
-  member: (user: User) => void
+  member: (user: User, entry: 'post_author' | 'comment_author') => void
 }
 
 /** 승인 대기 띠·안내 창의 문구(2.6절 변경 상자 9번) */
@@ -25,6 +28,9 @@ export const PENDING_DESC = '승인되면 글쓰기·댓글·수강생·채용�
 const Ctx = createContext<Ui | null>(null)
 
 export function UiProvider({ children }: { children: ReactNode }) {
+  const { me } = useStore()
+  const meId = useRef<string | undefined>(undefined)
+  meId.current = me?.id
   const [toast, setToast] = useState<ToastOpt | null>(null)
   const [gate, setGate] = useState<Gate | null>(null)
   const [confirm, setConfirm] = useState<ConfirmOpt | null>(null)
@@ -37,9 +43,16 @@ export function UiProvider({ children }: { children: ReactNode }) {
       setToast({ msg, link })
       timer.current = window.setTimeout(() => setToast(null), 3000)
     },
-    gate: (kind, next, text) => setGate({ kind, next: next ?? currentHref(), text }),
+    gate: (kind, next, text, trigger, scrapTarget) => {
+      setGate({ kind, next: next ?? currentHref(), text, trigger, scrapTarget })
+      track('gate_view', { gate_type: kind, trigger, ...(trigger === 'scrap' ? { scrap_target: scrapTarget } : {}) })
+    },
     confirm: (opt) => setConfirm(opt),
-    member: (user) => setMember(user),
+    member: (user, entry) => {
+      setMember(user)
+      // 누구의 카드인지는 보내지 않아요(is_own·card_kind만)
+      track('member_card_open', { entry, is_own: user.id === meId.current, card_kind: (user.type ?? 'STUDENT') === 'STUDENT' ? 'student' : 'staff' })
+    },
   }), [])
 
   const closeGate = useCallback(() => setGate(null), [])
@@ -50,6 +63,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('hashchange', off)
   }, [])
   const go = (to: string) => { setGate(null); navigate(to) }
+  const cta = () => { if (gate) track('gate_cta_click', { gate_type: gate.kind, trigger: gate.trigger }) }
 
   return (
     <Ctx.Provider value={api}>
@@ -65,7 +79,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
           <span className="dlg-mark"><Icon name="user" size="lg" /></span>
           <h2 id="gl-t">로그인이 필요해요</h2>
           <div className="dlg-actions">
-            <button className="google-button" onClick={() => go(`/login?next=${encodeURIComponent(gate.next)}`)}><GoogleG />Google로 계속하기</button>
+            <button className="google-button" onClick={() => { cta(); track('login_click', { entry_point: 'gate' }); go(`/login?next=${encodeURIComponent(gate.next)}`) }}><GoogleG />Google로 계속하기</button>
           </div>
         </Dialog>
       )}
@@ -75,7 +89,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
           <h2 id="gp-t">프로필을 등록하면 함께할 수 있어요</h2>
           <p>서로 알아야 교류가 시작돼요. 필수 항목 네 가지만 채우면 바로 글쓰기·댓글·좋아요가 열려요.</p>
           <div className="dlg-actions">
-            <button className="btn btn-strong btn-lg" onClick={() => go(`/onboarding/profile?next=${encodeURIComponent(gate.next)}`)}>프로필 등록하기</button>
+            <button className="btn btn-strong btn-lg" onClick={() => { cta(); hintEntry('gate'); go(`/onboarding/profile?next=${encodeURIComponent(gate.next)}`) }}>프로필 등록하기</button>
             <button className="btn btn-ghost" onClick={closeGate}>다음에 할게요</button>
           </div>
         </Dialog>
@@ -86,7 +100,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
           <h2 id="gw-t">{PENDING_TITLE}</h2>
           <p>{PENDING_DESC}</p>
           <div className="dlg-actions">
-            <button className="btn btn-strong btn-lg" onClick={closeGate}>확인</button>
+            <button className="btn btn-strong btn-lg" onClick={() => { cta(); closeGate() }}>확인</button>
           </div>
         </Dialog>
       )}

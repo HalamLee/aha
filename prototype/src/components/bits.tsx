@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { track } from '../lib/analytics'
+import { useTrackOnce } from '../lib/useTrackOnce'
 import { CATEGORY_NAME, CATEGORY_TAG, NEWS_CATEGORY_NAME, NEWS_CATEGORY_TAG, type Category, type NewsCategory, type User } from '../mock'
 import { deadlineOf } from '../lib/time'
 import { displayName, initialOf } from '../store/selectors'
@@ -54,7 +56,8 @@ export const CountBadge = ({ n, label }: { n: number; label: string }) =>
   n > 0 ? <span className="count-badge" aria-label={`${label} ${n}명`}>{n > 99 ? '99+' : n}</span> : null
 
 /** 승인 대기인 사람에게 막힌 화면(채용·수강생) 위에 띄우는 안내. 잠금 화면(.locked)과 같은 모양이에요 */
-export function PendingLock({ grid = 'sk-grid' }: { grid?: 'sk-grid' | 'profile-grid' }) {
+export function PendingLock({ grid = 'sk-grid', trigger }: { grid?: 'sk-grid' | 'profile-grid'; trigger: string }) {
+  useTrackOnce('pending-lock', () => track('gate_view', { gate_type: 'pending', trigger })) // 잠금 화면이 뜰 때
   return (
     <div className="locked">
       <div className={grid} aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="sk"><span className="c" /><i /><i /><i /></div>)}</div>

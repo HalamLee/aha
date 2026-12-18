@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import { CatTag, charLen, Empty } from '../components/bits'
+import { track } from '../lib/analytics'
 import { BODY_LIMIT, bodyToEditorHtml, bodyToSave } from '../lib/richtext'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
@@ -23,7 +24,7 @@ export function useNeedProfile(next: string) {
   useEffect(() => {
     if (state === 'guest') replace(`/login?next=${encodeURIComponent(next)}`)
     // 승인 대기는 글을 쓸 수 없어요: 게시판으로 돌려보내고 안내 창을 띄워요
-    else if (state === 'pending') { replace('/board'); ui.gate('pending', next) }
+    else if (state === 'pending') { replace('/board'); ui.gate('pending', next, undefined, 'post_write') }
     else if (state === 'noprofile') replace(`/onboarding/profile?next=${encodeURIComponent(next)}`)
   }, [state, next]) // eslint-disable-line react-hooks/exhaustive-deps
   return state === 'member' || state === 'admin'
@@ -90,11 +91,13 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     }
     const input = { category: cat, title: title.trim(), body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
     if (editing) {
-      void act.updatePost(editing.id, input)
+      act.updatePost(editing.id, input).then(() => track('post_update', { post_id: editing.id, post_category: cat }), () => {})
       navigate(`/board/${editing.id}`)
       ui.toast('저장했어요')
     } else {
       const newId = await act.createPost({ ...input, asAdmin: adminMode })
+      // 서버가 저장을 마친 뒤에만 보내요(실패하면 위에서 멈춰요). 제목·본문은 길이만 보내요
+      track('post_create', { post_id: newId, post_category: cat, title_length: tLen, body_length: bLen, has_link: /<a[\s>]/i.test(input.body), as_admin: adminMode })
       navigate(`/board/${newId}`)
       ui.toast(adminMode ? '공지를 등록했어요' : '글을 올렸어요')
     }

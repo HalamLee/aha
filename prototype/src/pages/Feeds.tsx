@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { track } from '../lib/analytics'
+import { useTrackOnce } from '../lib/useTrackOnce'
 import { Dday, Empty, NewsTag, PendingLock } from '../components/bits'
 import { GoogleG, Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
@@ -29,7 +31,8 @@ function JobCard({ job }: { job: Job }) {
   const on = isScrapped(db, me?.id, 'job', job.id)
   const scrap = () => {
     if (!me) return
-    void act.setScrap('job', job.id, !on)
+    const next = !on
+    act.setScrap('job', job.id, next).then(() => track(next ? 'scrap_add' : 'scrap_remove', { target_type: 'job', target_id: job.id, source: 'job_list' }), () => {})
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me', label: '보기' })
   }
@@ -55,7 +58,8 @@ function JobCard({ job }: { job: Job }) {
   )
 }
 
-export function JobsLocked({ next = '/jobs' }: { next?: string }) {
+export function JobsLocked({ next = '/jobs', trigger = 'job_list' }: { next?: string; trigger?: 'job_list' | 'job_detail' }) {
+  useTrackOnce('jobs-lock', () => track('gate_view', { gate_type: 'login', trigger })) // 잠금 화면이 뜰 때
   return (
     <div className="locked">
       <div className="sk-grid" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="sk"><span className="c" /><i /><i /><i /></div>)}</div>
@@ -63,7 +67,7 @@ export function JobsLocked({ next = '/jobs' }: { next?: string }) {
         {/* 로그인 창(Ui.tsx)과 같은 모양: 사람 아이콘 + "로그인이 필요해요" + 구글 버튼 */}
         <span className="dlg-mark"><Icon name="user" size="lg" /></span>
         <h2>로그인이 필요해요</h2>
-        <div className="dlg-actions"><a className="google-button" href={`#/login?next=${encodeURIComponent(next)}`}><GoogleG />Google로 계속하기</a></div>
+        <div className="dlg-actions"><a className="google-button" href={`#/login?next=${encodeURIComponent(next)}`} onClick={() => { track('gate_cta_click', { gate_type: 'login', trigger }); track('login_click', { entry_point: 'gate' }) }}><GoogleG />Google로 계속하기</a></div>
       </div></div>
     </div>
   )
@@ -94,7 +98,7 @@ export function Jobs() {
   return (
     <div className="container page">
       <div className="page-head"><div><h1>채용</h1></div></div>
-      {state === 'guest' ? <JobsLocked /> : state === 'pending' ? <PendingLock /> : open.length + closed.length === 0 ? (
+      {state === 'guest' ? <JobsLocked /> : state === 'pending' ? <PendingLock trigger="job_list" /> : open.length + closed.length === 0 ? (
         <Empty icon="briefcase" title="곧 공고를 모아 올게요" desc="매일 아침 7시와 11시에 새 공고를 확인해요. 좋은 공고를 보셨다면 게시판 ‘정보’에 나눠 주세요."
           action={<a className="btn btn-secondary" href="#/board?category=info">게시판 정보 글 보기</a>} />
       ) : (
@@ -131,8 +135,9 @@ function NewsScrap({ id }: { id: string }) {
   const guard = useGuard()
   const on = isScrapped(db, me?.id, 'news', id)
   const click = () => {
-    if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
-    void act.setScrap('news', id, !on)
+    if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.', 'scrap', 'news')) return
+    const next = !on
+    act.setScrap('news', id, next).then(() => track(next ? 'scrap_add' : 'scrap_remove', { target_type: 'news', target_id: id, source: 'news_list' }), () => {})
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me/scraps/news', label: '보기' })
   }

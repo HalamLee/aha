@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { hintEntry, memberEntryOf, track } from '../lib/analytics'
+import { useTrackOnce } from '../lib/useTrackOnce'
 import { PendingLock } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { MemberCard } from '../components/MemberCard'
@@ -19,6 +21,7 @@ function useNeedLogin(next: string) {
 }
 
 function LockedGrid({ next }: { next: string }) {
+  useTrackOnce('members-lock', () => track('gate_view', { gate_type: 'profile', trigger: 'member_list' })) // 프로필 등록 잠금 화면이 뜰 때
   return (
     <div className="locked">
       <div className="profile-grid" aria-hidden="true">
@@ -28,7 +31,7 @@ function LockedGrid({ next }: { next: string }) {
         <span className="dlg-mark"><Icon name="users" /></span>
         <h2>프로필을 등록하면 수강생을 볼 수 있어요</h2>
         <p>나를 먼저 소개한 사람끼리 서로의 카드를 봐요. 필수 항목만 채우면 1분이면 끝나요.</p>
-        <a className="btn btn-strong btn-lg" href={`#/onboarding/profile?next=${encodeURIComponent(next)}`}>프로필 등록하기</a>
+        <a className="btn btn-strong btn-lg" href={`#/onboarding/profile?next=${encodeURIComponent(next)}`} onClick={() => { track('gate_cta_click', { gate_type: 'profile', trigger: 'member_list' }); hintEntry('gate') }}>프로필 등록하기</a>
       </div></div>
     </div>
   )
@@ -48,6 +51,26 @@ export function Members({ route }: { route: Route }) {
   const focusAt = focus ? list.findIndex((u) => u.id === focus) : -1
   useEffect(() => { if (focusAt >= shown) setShown(focusAt + 1) }, [focusAt]) // eslint-disable-line react-hooks/exhaustive-deps
   const focusReady = focusAt >= 0 && focusAt < shown
+  // 목록이 열릴 때 1번. 누구 카드인지는 보내지 않고 이름을 눌러 왔는지(is_focus)만 봐요
+  useTrackOnce(ready ? 'members' : null, () => track('member_list_view', { entry: memberEntryOf(), is_focus: !!focus }))
+  // 카드 목록의 50%·100% 지점을 처음 지나갈 때(한 방문에 각 1번). 아래로 내리면 카드가 더 붙어서 100%는 끝까지 불러온 뒤에만 세요
+  const grid = useRef<HTMLDivElement>(null)
+  const depth = useRef({ d50: false, d100: false })
+  const total = list.length
+  useEffect(() => {
+    if (!ready || total === 0) return
+    const check = () => {
+      const el = grid.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const seen = (window.innerHeight - r.top) / r.height // 화면 아래 끝이 카드 목록의 어디까지 왔는지
+      if (!depth.current.d50 && seen >= 0.5) { depth.current.d50 = true; track('member_list_scroll', { depth_pct: 50, card_count: total }) }
+      if (!depth.current.d100 && seen >= 1 && shown >= total) { depth.current.d100 = true; track('member_list_scroll', { depth_pct: 100, card_count: total }) }
+    }
+    check()
+    window.addEventListener('scroll', check, { passive: true })
+    return () => window.removeEventListener('scroll', check)
+  }, [ready, total, shown])
   useEffect(() => {
     if (!ready || !focus || !focusReady) return
     const el = document.getElementById(`member-${focus}`)
@@ -71,10 +94,10 @@ export function Members({ route }: { route: Route }) {
   return (
     <div className="container page">
       <div className="page-head"><div><h1>수강생</h1></div></div>
-      {state === 'pending' ? <PendingLock grid="profile-grid" /> : state === 'noprofile' ? <LockedGrid next={route.href} /> : (
+      {state === 'pending' ? <PendingLock grid="profile-grid" trigger="member_list" /> : state === 'noprofile' ? <LockedGrid next={route.href} /> : (
         <>
           <p className="result">수강생 {list.length}명</p>
-          <div className="member-grid">{list.slice(0, shown).map((u) => <MemberCard key={u.id} user={u} mine={u.id === me?.id} highlight={lit === u.id} />)}</div>
+          <div className="member-grid" ref={grid}>{list.slice(0, shown).map((u) => <MemberCard key={u.id} user={u} mine={u.id === me?.id} highlight={lit === u.id} />)}</div>
           {shown < list.length && <div ref={more} className="grid-more" aria-hidden="true" />}
         </>
       )}

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GoogleG, Icon, LogoMark } from '../components/Icon'
+import { track } from '../lib/analytics'
+import { useTrackOnce } from '../lib/useTrackOnce'
 import { ME_ID, type UserType } from '../mock'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { takeNext } from '../live/next'
@@ -32,7 +34,11 @@ export function Login({ route }: { route: Route }) {
     replace(me.profile ? to : `/onboarding/profile?next=${encodeURIComponent(to)}`)
   }, [me, entered]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 로그인에 실패해서 돌아왔을 때 오류 안내가 뜨면 error_view 1번
+  useTrackOnce(failed ? `fail:${error}` : null, () => track('error_view', { error_type: 'login_failed' }))
+
   const google = () => {
+    track('login_click', { entry_point: 'login_page' })
     if (!demo) { setBusy(true); act.signIn(next).catch(() => setBusy(false)); return }
     setEntered(true); demo.loginAsNewcomer(); navigate(`/signup?next=${encodeURIComponent(next)}`)
   }

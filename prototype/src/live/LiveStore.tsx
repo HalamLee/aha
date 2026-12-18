@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon, LogoMark } from '../components/Icon'
+import { identify, track, type AnalyticsMe } from '../lib/analytics'
 import { currentHref, navigate, replace } from '../lib/router'
-import type { Db } from '../mock'
+import { useAnalyticsIdentity } from '../lib/useAnalyticsIdentity'
+import type { Db, User } from '../mock'
 import * as A from '../store/actions'
 import { SIGNUP_KEY, StoreCtx } from '../store/context'
 import { stateOf, typeOf } from '../store/selectors'
@@ -10,7 +12,7 @@ import { api, ApiError, setApiUser } from './api'
 import { NEXT_KEY, takeNext } from './next'
 import { adapt, heartList, profileInput, toJob, toNews, toPost } from './adapter'
 import type {
-  BootstrapResponse, JobResponse, NewsResponse, PostResponse, SignInError, ViewResponse, HeartResponse,
+  BootstrapResponse, JobResponse, LiveProfile, NewsResponse, PostResponse, SignInError, ViewResponse, HeartResponse,
 } from './contract'
 
 // 실제 모드 저장소(LIVE-PLAN 5.1·5.3절). VITE_APP_MODE=live로 빌드할 때만 쓰여요(데모 빌드에는 들어가지 않아요).
@@ -44,6 +46,29 @@ function moveSignInError() {
 
 const pathOf = (href: string) => href.split('?')[0] || '/'
 
+/** 구글 로그인 버튼을 누르고 구글로 나간 표시. 돌아와서 이미 가입한 사람이면 login 이벤트를 한 번 보내요(탭을 닫으면 사라져요) */
+const LOGIN_FLAG = 'aha:login-click'
+
+/** 이용 통계 식별에 필요한 만큼만 뽑은 내 정보(이름·이메일은 들어 있지 않아요) */
+function analyticsMeOf(u: User | undefined): AnalyticsMe | null {
+  if (!u) return null
+  return {
+    id: u.id, role: u.role, type: u.type ?? null, hasProfile: !!u.profile, approval: u.approval,
+    profile: u.profile as unknown as LiveProfile | undefined, consentedAt: u.consentedAt ?? null,
+  }
+}
+
+/** 오류 안내가 뜰 때의 error_type(ANALYTICS 4.1) */
+function errorTypeOf(code: string): 'network' | 'server' | 'not_found' | 'forbidden' | null {
+  switch (code) {
+    case 'network': case 'timeout': return 'network'
+    case 'forbidden': return 'forbidden'
+    case 'not_found': case 'deleted': return 'not_found'
+    case 'server_error': return 'server'
+    default: return null
+  }
+}
+
 interface RunOpt<T> {
   /** 서버를 부르기 전에 화면을 먼저 바꾸는 순수 함수(실패하면 되돌려요) */
   local?: (db: Db, me: string) => Db
@@ -60,6 +85,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Store['status']>('loading')
   const [notifRead, setNotifRead] = useState<Set<string>>(() => new Set())
   const readRef = useRef(notifRead)
+  const loginPending = useRef(false)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number>(undefined)
   const seq = useRef(0)
@@ -95,6 +121,12 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     const sameUser = liveRef.current?.sessionId === a.sessionId
     setApiUser(a.sessionId)
     commit({ db, sessionId: a.sessionId, needsConsent: a.needsConsent })
+    // 구글에서 돌아온 직후: 이미 가입한 사람이면 login 1번(처음 온 사람은 가입 동의 뒤 sign_up이 대신해요)
+    if (sessionStorage.getItem(LOGIN_FLAG)) {
+      sessionStorage.removeItem(LOGIN_FLAG)
+      const meNow = analyticsMeOf(a.me)
+      if (meNow && !a.needsConsent) { identify(meNow); loginPending.current = true } // 화면이 그려진 뒤(아래 효과)에 보내요: 그래야 screen_id가 붙어요
+    }
     // 아직 서버에 닿지 않은 읽음 표시가 있을 수 있어 같은 사람이면 합쳐요
     setRead(new Set([...a.notifRead, ...(sameUser ? readRef.current : [])]))
     setStatus('ready')
@@ -132,6 +164,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
   const handleError = useCallback((e: unknown, what: string) => {
     const code = e instanceof ApiError ? e.code : 'server_error'
     const here = currentHref()
+    const errorType = errorTypeOf(code)
+    if (errorType) track('error_view', { error_type: errorType })
     switch (code) {
       case 'signed_out':
         show('로그인이 끝났어요. 다시 로그인해 주세요')
@@ -198,14 +232,25 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     return {
       signIn: async (next) => {
         sessionStorage.setItem(NEXT_KEY, next)
-        const { url } = await run('로그인을 시작하지', () => api<{ url: string }>('POST', '/api/auth/sign-in/social', { provider: 'google' }), none)
-        window.location.assign(url)
+        sessionStorage.setItem(LOGIN_FLAG, '1')
+        try {
+          const { url } = await run('로그인을 시작하지', () => api<{ url: string }>('POST', '/api/auth/sign-in/social', { provider: 'google' }), none)
+          window.location.assign(url)
+        } catch (e) { sessionStorage.removeItem(LOGIN_FLAG); throw e }
       },
       signOut: async () => {
         await run('로그아웃하지', () => api('POST', '/api/auth/sign-out'), { reload: 'wait' })
+        track('logout') // 서버가 끝난 뒤. 사용자 ID 비우기(reset)는 내 정보가 사라질 때 훅이 해요
         setRead(new Set())
       },
-      consent: async (type) => { await run('동의를 저장하지', () => api('POST', '/api/me/consent', { termsVersion: TERMS_VERSION, type }), { reload: 'wait' }) },
+      consent: async (type) => {
+        await run('동의를 저장하지', () => api('POST', '/api/me/consent', { termsVersion: TERMS_VERSION, type }), { reload: 'wait' })
+        // 화면이 새로 그려지기 전이라 사용자 ID부터 설정하고 sign_up을 보내요(그래야 가입이 이 사람 기록에 붙어요)
+        const l = liveRef.current
+        const meNow = analyticsMeOf(l?.db.users.find((u) => u.id === l.sessionId))
+        if (meNow) identify(meNow)
+        track('sign_up', { method: 'google', user_type: type.toLowerCase() })
+      },
       chooseType: async (type) => { await run('회원 구분을 저장하지', () => api('POST', '/api/me/type', { type }), { reload: 'wait' }) },
       saveProfile: async (p) => {
         const me = liveRef.current?.db.users.find((u) => u.id === meId())
@@ -320,6 +365,17 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [editDb, load, run, setRead])
 
+  // 구글에서 돌아와 처음 그려진 직후 login 1번(App의 첫 page_view 뒤에 실행돼요)
+  useEffect(() => {
+    if (!live || !loginPending.current) return
+    loginPending.current = false
+    track('login', { method: 'google' })
+  }, [live])
+
+  // 이용 통계 식별: 내 정보가 생기거나 바뀌면 identify, 로그아웃(또는 가입 동의 전)이면 reset(LIVE-PLAN 5.5절)
+  const self = live && live.sessionId && !live.needsConsent ? live.db.users.find((u) => u.id === live.sessionId) : undefined
+  useAnalyticsIdentity(useMemo(() => analyticsMeOf(self), [self]))
+
   const value = useMemo<Store | null>(() => {
     if (!live) return null
     const me = live.sessionId && !live.needsConsent ? live.db.users.find((u) => u.id === live.sessionId) : undefined
@@ -353,6 +409,7 @@ function LiveLoading() {
 }
 
 function LiveError({ onRetry }: { onRetry: () => void }) {
+  useEffect(() => { track('error_view', { error_type: 'network' }) }, [])
   return (
     <div style={gateStyle} role="alert">
       <LogoMark />

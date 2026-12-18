@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon'
 import { useLogout } from '../components/Layout'
 import { MemberCard } from '../components/MemberCard'
 import { useUi } from '../components/Ui'
+import { track } from '../lib/analytics'
 import { replace } from '../lib/router'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
@@ -39,7 +40,10 @@ export default function MyPage({ path }: { path: string }) {
   const myPosts = db.posts.filter((p) => p.authorId === me.id && !p.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const myComments = db.comments.filter((c) => c.authorId === me.id && !c.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
-  const unscrap = (type: 'post' | 'job' | 'news', id: string) => { void act.setScrap(type, id, false); ui.toast('스크랩을 해제했어요') }
+  const unscrap = (type: 'post' | 'job' | 'news', id: string) => {
+    act.setScrap(type, id, false).then(() => track('scrap_remove', { target_type: type, target_id: id, source: 'my_page' }), () => {})
+    ui.toast('스크랩을 해제했어요')
+  }
   const tabLink = (t: Tab, label: string, extra: ReactNode) => (
     <a href={`#${TAB_PATH[t]}`} aria-current={tab === t ? 'page' : undefined}>{label} {extra}</a>
   )
@@ -89,7 +93,7 @@ export default function MyPage({ path }: { path: string }) {
                     {j ? <a href={`#/jobs/${j.id}`}>{j.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
                     <span>{j ? j.company : `${s.saved?.company ?? ''} · 마감된 공고`}</span>
                   </div>
-                  {!j && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer">원문 보기<Icon name="external" size="sm" /></a>}
+                  {!j && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer" onClick={() => track('job_click', { job_id: s.targetId, click_location: 'my_scraps' })}>원문 보기<Icon name="external" size="sm" /></a>}
                   <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('job', s.targetId)}><Icon name="bookmark" size="sm" />해제</button>
                 </li>
               ))}
@@ -104,7 +108,7 @@ export default function MyPage({ path }: { path: string }) {
                     {n ? <a href={`#/news/${n.id}`}>{n.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
                     <span>{n ? `${n.outlet} · ${listDate(n.publishedAt)}` : `${s.saved?.outlet ?? ''}${s.saved?.publishedAt ? ` · ${listDate(s.saved.publishedAt)}` : ''} · 내려간 소식`}</span>
                   </div>
-                  {!n && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer">원문 보기<Icon name="external" size="sm" /></a>}
+                  {!n && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer" onClick={() => track('news_click', { news_id: s.targetId, news_category: s.saved?.category, click_location: 'my_scraps' })}>원문 보기<Icon name="external" size="sm" /></a>}
                   <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('news', s.targetId)}><Icon name="bookmark" size="sm" />해제</button>
                 </li>
               ))}

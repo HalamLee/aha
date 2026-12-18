@@ -4,7 +4,9 @@ import { MemberCard } from '../components/MemberCard'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gender, type Goal, type Profile, type User } from '../mock'
-import { photoToDataUrl } from '../lib/photo'
+import { prevScreen, takeHint, track } from '../lib/analytics'
+import { MAX_PHOTO_BYTES, photoToDataUrl } from '../lib/photo'
+import { useTrackOnce } from '../lib/useTrackOnce'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { isConvertedToStudent } from '../store/selectors'
@@ -21,6 +23,19 @@ type ErrKey = 'photo' | 'name' | 'gender' | 'region' | 'goal' | 'prevJobs' | 'pr
 const PREV_DOMAINS = [...DOMAINS.filter(([c]) => c !== 'etc'), ...MAJORS, ...DOMAINS.filter(([c]) => c === 'etc')]
 const etcMissing = (codes: string[], etc?: string) => codes.includes('etc') && !etc?.trim()
 const WANT_JOBS = JOBS.filter(([c]) => c !== 'none')
+
+// 프로필 저장 이벤트용: 바뀐 항목의 "이름"만 모아요(값은 보내지 않아요, ANALYTICS 4.2 profile_update)
+const FIELD_NAME: Record<string, string> = {
+  name: 'name', status: 'status_message', photo: 'photo', gender: 'gender', sido: 'region', sigungu: 'region', goal: 'purpose',
+  prevJobs: 'prev_jobs', prevJobEtc: 'prev_jobs', prevDomains: 'prev_domains', prevDomainEtc: 'prev_domains',
+  wantJobs: 'target_jobs', wantJobEtc: 'target_jobs', wantDomains: 'target_domains', wantDomainEtc: 'target_domains',
+}
+function changedFields(before: Draft, after: Draft): string {
+  const keys = Object.keys(FIELD_NAME) as (keyof Draft)[]
+  const names = keys.filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)).map((k) => FIELD_NAME[k])
+  return [...new Set(names)].join(',')
+}
+const GOAL_CODE: Record<Goal, string> = { edu: 'education', job: 'job', both: 'both' }
 
 function blank(me: User): Draft {
   return { name: me.googleName, status: '', goal: null, prevJobs: [], prevDomains: [], wantJobs: [], wantDomains: [], gender: null, photo: '' }
@@ -80,6 +95,10 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     else if (mode === 'create' && me.profile) replace('/me/profile/edit')
     else if (mode === 'edit' && !me.profile) replace('/onboarding/profile')
   }, [me, mode, route.href, saved])
+  // 등록 화면에 들어올 때 1번(수정 화면은 세지 않아요). 어디서 왔는지: 배너·안내 창 > 마이페이지 > 처음 안내(onboarding)
+  useTrackOnce(mode === 'create' && me && !me.profile ? 'start' : null, () => track('profile_start', {
+    entry_point: takeHint(prevScreen() === 'SCR-MY-01' ? 'my_page' : 'onboarding', ['banner', 'gate']),
+  }))
   if (!me || !d || (!saved && mode === 'create' && me.profile) || (mode === 'edit' && !me.profile)) return null
 
   const ptype = me.type ?? 'STUDENT'
@@ -125,7 +144,17 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
       ? { ...d, goal: goal!, gender: gender!, name: d.name.trim(), status: d.status.trim() }
       : { photo: d.photo, name: d.name.trim(), status: d.status.trim() }
     // 성공 토스트는 저장이 끝난 뒤에 띄워요(실패하면 저장소가 실패 토스트 하나만 띄우고, 이 화면에 그대로 있어요)
+    const before = initialDraft(me)
     void act.saveProfile(input).then(() => {
+      // 서버가 저장을 마친 뒤에만 보내요. 수강생 항목은 수강생에게만(매니저·강사는 user_type뿐)
+      if (mode === 'create') {
+        track('profile_complete', student
+          ? {
+            user_type: 'student', purpose: GOAL_CODE[goal!], prev_job_count: d.prevJobs.length, target_job_count: d.wantJobs.length,
+            optional_filled_count: (d.status.trim() ? 1 : 0) + (d.prevDomains.length ? 1 : 0) + (d.wantDomains.length ? 1 : 0),
+          }
+          : { user_type: ptype.toLowerCase() })
+      } else track('profile_update', { changed_fields: changedFields(before, d) })
       if (mode === 'create') {
         navigate(next)
         ui.toast(waiting ? '프로필을 미리 등록했어요. 승인되면 글쓰기와 수강생 보기가 열려요' : '프로필을 등록했어요. 이제 글쓰기와 수강생 보기가 열려요')
@@ -143,6 +172,11 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     e.target.value = '' // 같은 파일을 다시 골라도 반응하게
     if (!file) return
     const r = await photoToDataUrl(file)
+    // 파일 이름·크기·주소는 보내지 않고 결과 종류만 보내요(ANALYTICS 4.2)
+    track('profile_photo_upload', {
+      result: r.ok ? 'success' : !file.type.startsWith('image/') ? 'invalid_type' : file.size > MAX_PHOTO_BYTES ? 'too_large' : 'upload_error',
+      context: mode === 'create' ? 'onboarding' : 'profile_edit',
+    })
     if (r.ok) set('photo', r.dataUrl)
     else ui.toast(r.reason)
   }
@@ -252,7 +286,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
           </>}
         </div>
         <div className="form-actions">
-          {mode === 'create' ? <a className="btn btn-ghost" href={`#${next}`}>나중에 하기</a> : <span />}
+          {mode === 'create' ? <a className="btn btn-ghost" href={`#${next}`} onClick={() => track('profile_skip')}>나중에 하기</a> : <span />}
           <div className="right">
             {mode === 'create'
               ? <button className="btn btn-primary btn-lg" onClick={submit} disabled={!d.photo}>{!d.photo && <Icon name="lock" size="sm" />}등록하기</button>

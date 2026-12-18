@@ -1,4 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { sourceOf, track } from '../lib/analytics'
+import { useTrackOnce } from '../lib/useTrackOnce'
 import { Dday, Empty, Linkify, NewsTag, PendingLock } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
@@ -20,8 +22,9 @@ function ScrapButton({ type, id, hide }: { type: 'job' | 'news'; id: string; hid
   const on = isScrapped(db, me?.id, type, id)
   if (hide && !on) return null
   const click = () => {
-    if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
-    void act.setScrap(type, id, !on)
+    if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.', 'scrap', type)) return
+    const next = !on
+    act.setScrap(type, id, next).then(() => track(next ? 'scrap_add' : 'scrap_remove', { target_type: type, target_id: id, source: type === 'job' ? 'job_detail' : 'news_detail' }), () => {})
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: type === 'job' ? '/me/scraps/jobs' : '/me/scraps/news', label: '보기' })
   }
@@ -29,6 +32,7 @@ function ScrapButton({ type, id, hide }: { type: 'job' | 'news'; id: string; hid
 }
 
 function Missing({ kind }: { kind: 'job' | 'news' }) {
+  useTrackOnce('missing', () => track('error_view', { error_type: 'not_found' }))
   const job = kind === 'job'
   return (
     <div className="container container-narrow page">
@@ -37,6 +41,12 @@ function Missing({ kind }: { kind: 'job' | 'news' }) {
     </div>
   )
 }
+
+/** 채용 이벤트 공통 속성(공고 제목·회사·주소는 보내지 않아요, ANALYTICS 4.4) */
+export const jobProps = (job: Job) => ({
+  job_id: job.id, job_role: job.role, career_level: job.career, job_domain: job.domain,
+  is_closed: deadlineOf(job.deadline, job.recruitClosed).closed, job_platform: job.platform,
+})
 
 const DOC_NOTE = '수집한 날 기준이라 원문과 다를 수 있어요. 지원 전에 원문에서 꼭 다시 확인해 주세요.'
 
@@ -82,7 +92,7 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
           <div className="doc-cta top">
             {closed && <p className="doc-closed"><Icon name="alert" size="sm" />마감된 공고예요.</p>}
             <div className="doc-actions">
-              <a className="btn btn-strong btn-lg" href={job.url} target="_blank" rel="noopener noreferrer">원문에서 지원하기<Icon name="external" /></a>
+              <a className="btn btn-strong btn-lg" href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('job_click', { ...jobProps(job), click_location: 'detail_top' })}>원문에서 지원하기<Icon name="external" /></a>
               <ScrapButton type="job" id={job.id} hide={closed} />
             </div>
             <p className="doc-note"><Icon name="alert" size="sm" />{DOC_NOTE}</p>
@@ -98,11 +108,14 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
 
 export function JobDetail({ id }: { id: string }) {
   const { db, state, act } = useStore()
-  // 실제 모드: 목록에는 원문 본문이 없어서 상세를 열 때 받아요(데모는 아무것도 안 해요)
-  useEffect(() => { if (state !== 'guest' && state !== 'pending') void act.loadJob(id) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (state === 'guest') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><JobsLocked next={`/jobs/${id}`} /></div>
-  if (state === 'pending') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><PendingLock /></div>
+  const [loaded, setLoaded] = useState(false)
+  // 실제 모드: 목록에는 원문 본문이 없어서 상세를 열 때 받아요(데모는 아무것도 안 해요). 본문이 왔는지(has_body)를 알려면 받은 뒤에 job_view를 보내요
+  useEffect(() => { if (state !== 'guest' && state !== 'pending') void act.loadJob(id).then(() => setLoaded(true)) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
   const job = db.jobs.find((j) => j.id === id)
+  const visible = !!job && !job.hidden && !job.deletedAt
+  useTrackOnce(loaded && visible ? `job:${id}` : null, () => track('job_view', { ...jobProps(job!), has_body: !!job!.content.trim(), source: sourceOf() }))
+  if (state === 'guest') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><JobsLocked next={`/jobs/${id}`} trigger="job_detail" /></div>
+  if (state === 'pending') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><PendingLock trigger="job_detail" /></div>
   if (!job || job.hidden || job.deletedAt) return <Missing kind="job" />
   return (
     <div className="container container-narrow page">
@@ -133,7 +146,7 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
         {!preview && (
           <div className="doc-cta top">
             <div className="doc-actions">
-              <a className="btn btn-strong btn-lg" href={n.url} target="_blank" rel="noopener noreferrer">원문 보기<Icon name="external" /></a>
+              <a className="btn btn-strong btn-lg" href={n.url} target="_blank" rel="noopener noreferrer" onClick={() => track('news_click', { news_id: n.id, news_category: n.category, news_platform: n.platform, click_location: 'detail_top' })}>원문 보기<Icon name="external" /></a>
               <ScrapButton type="news" id={n.id} />
             </div>
             <p className="doc-note"><Icon name="alert" size="sm" />수집한 시점의 내용이라 원문과 다를 수 있어요.</p>
@@ -149,8 +162,10 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
 
 export function NewsDetail({ id }: { id: string }) {
   const { db, act } = useStore()
-  useEffect(() => { void act.loadNews(id) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [loaded, setLoaded] = useState(false)
+  useEffect(() => { void act.loadNews(id).then(() => setLoaded(true)) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const n = db.news.find((x) => x.id === id)
+  useTrackOnce(loaded && n && !n.hidden && !n.deletedAt ? `news:${id}` : null, () => track('news_view', { news_id: id, news_category: n!.category, news_platform: n!.platform, has_body: !!n!.content.trim(), source: sourceOf() }))
   if (!n || n.hidden || n.deletedAt) return <Missing kind="news" />
   return (
     <div className="container container-narrow page">

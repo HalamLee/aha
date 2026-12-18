@@ -1,4 +1,5 @@
 import { CatTag, Dday, NewsTag } from '../components/bits'
+import { track } from '../lib/analytics'
 import { GoogleG, Icon } from '../components/Icon'
 import { useGuard } from '../components/useGuard'
 import { navigate } from '../lib/router'
@@ -20,15 +21,18 @@ function Hero() {
       <div className="hero-login">
         <h2>수강생이라면 바로 시작해요</h2>
         <p>구글 계정으로 들어와 1분이면 내 카드를 만들 수 있어요.</p>
-        <a className="google-button" href="#/login"><GoogleG />Google로 계속하기</a>
+        <a className="google-button" href="#/login" onClick={() => track('login_click', { entry_point: 'home_hero' })}><GoogleG />Google로 계속하기</a>
         <p className="hero-login-note">로그인하면 수강생 카드, 게시판 글, 채용 공고를 모두 볼 수 있어요.</p>
       </div>
     </div></section>
   )
 }
 
-function SectionHead({ icon, title, to }: { icon: 'message' | 'briefcase' | 'news'; title: string; to: string }) {
-  return <div className="section-head"><h2><Icon name={icon} />{title}</h2><a href={`#${to}`}>더 보기<Icon name="chevron-right" size="sm" /></a></div>
+// 홈 카드에서 무언가를 누를 때(ANALYTICS 4.4 home_section_click)
+const homeClick = (section: 'board_card' | 'job_card' | 'news_card', action: 'item' | 'more') => () => track('home_section_click', { section, action })
+
+function SectionHead({ icon, title, to, section }: { icon: 'message' | 'briefcase' | 'news'; title: string; to: string; section: 'board_card' | 'job_card' | 'news_card' }) {
+  return <div className="section-head"><h2><Icon name={icon} />{title}</h2><a href={`#${to}`} onClick={homeClick(section, 'more')}>더 보기<Icon name="chevron-right" size="sm" /></a></div>
 }
 
 function BoardCard() {
@@ -37,12 +41,12 @@ function BoardCard() {
   const posts = visiblePosts(db).filter((p) => !p.pinned).slice(0, 5)
   return (
     <section className="card home-card">
-      <SectionHead icon="message" title="게시판 최신 글" to="/board" />
+      <SectionHead icon="message" title="게시판 최신 글" to="/board" section="board_card" />
       {posts.length === 0 ? <p className="help" style={{ padding: '12px 0 16px' }}>첫 글을 남겨 주세요</p> : (
         <ul className="hl">
           {posts.map((p) => (
             <li key={p.id}>
-              <a href={`#/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`)) e.preventDefault() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
+              <a href={`#/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`, undefined, 'post_view')) e.preventDefault(); else homeClick('board_card', 'item')() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
               <span className="hl-m">{p.asAdmin ? ADMIN_NAME : state === 'guest' ? '수강생' : authorLabel(db, p.authorId)} · {listDate(p.createdAt)}</span>
             </li>
           ))}
@@ -57,7 +61,7 @@ function JobCard() {
   const jobs = homeJobs(db)
   return (
     <section className="card home-card">
-      <SectionHead icon="briefcase" title="채용 공고" to="/jobs" />
+      <SectionHead icon="briefcase" title="채용 공고" to="/jobs" section="job_card" />
       <ul className="hl">
         {state === 'guest' || state === 'pending' ? (
           // 비로그인·승인 대기: 공고 자리를 흐린 빈 줄 5개로 채우고, 그 위 가운데에 잠금 안내를 얹어요(실제 공고 내용은 보이지 않아요)
@@ -75,7 +79,7 @@ function JobCard() {
           </li>
         ) : jobs.length === 0 ? <li><span className="help">곧 공고를 모아 올게요</span></li> : jobs.map(({ job }) => (
           <li key={job.id}>
-            <a href={`#/jobs/${job.id}`}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
+            <a href={`#/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
             <Dday deadline={job.deadline} closed={job.recruitClosed} />
           </li>
         ))}
@@ -89,11 +93,11 @@ function NewsCard() {
   const news = homeNews(db)
   return (
     <section className="card home-card">
-      <SectionHead icon="news" title="소식" to="/news" />
+      <SectionHead icon="news" title="소식" to="/news" section="news_card" />
       <ul className="hl">
         {news.length === 0 ? <li><span className="help">곧 소식을 모아 올게요</span></li> : news.map((n) => (
           <li key={n.id}>
-            <a href={`#/news/${n.id}`}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
+            <a href={`#/news/${n.id}`} onClick={homeClick('news_card', 'item')}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
           </li>
         ))}
       </ul>
@@ -113,7 +117,7 @@ export default function Home() {
         {state !== 'guest' && (
           <div className="greet">
             <h1>{given}님, 오늘은 누구랑 이야기해 볼까요?</h1>
-            <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>
+            <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new', undefined, 'post_write')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>
           </div>
         )}
         <div className="home-cards"><BoardCard /><JobCard /><NewsCard /></div>

@@ -3,6 +3,7 @@ import { Avatar, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
+import { track } from '../lib/analytics'
 import { dateOnly, deadlineOf, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
@@ -329,9 +330,16 @@ function ApprovalsAdmin() {
   const after = useAfter()
   const rows = pendingUsers(db)
   const decide = (id: string, name: string, decision: ApprovalDecision) => {
+    const u = rows.find((r) => r.id === id)
+    // 처리가 서버에서 끝난 뒤에만. 누구인지는 보내지 않고 결과와 신청한 구분만 보내요(ANALYTICS 4.1 approval_resolved)
+    const sent = (work: Promise<unknown>, result: string) => work.then(() => track('approval_resolved', { result, requested_type: (u?.requestedType ?? u?.type ?? '').toLowerCase() }), () => {})
     const done = { approve: `${name}님을 승인했어요`, student: `${name}님을 수강생으로 바꿔 승인했어요`, reject: `${name}님의 신청을 거절했어요` }[decision]
-    if (decision !== 'reject') return after(act.decideApproval(id, decision), done)
-    ui.confirm({ title: `${name}님의 신청을 거절할까요?`, desc: '거절하면 본인이 회원 구분을 다시 골라요. 수강생을 고르면 바로 가입돼요.', ok: '거절', onOk: () => after(act.decideApproval(id, 'reject'), done) })
+    if (decision !== 'reject') {
+      const work = act.decideApproval(id, decision)
+      sent(work, decision === 'student' ? 'approve_as_student' : 'approve')
+      return after(work, done)
+    }
+    ui.confirm({ title: `${name}님의 신청을 거절할까요?`, desc: '거절하면 본인이 회원 구분을 다시 골라요. 수강생을 고르면 바로 가입돼요.', ok: '거절', onOk: () => { const work = act.decideApproval(id, 'reject'); sent(work, 'reject'); after(work, done) } })
   }
   return (
     <>

@@ -29,12 +29,12 @@ const EVENT_PROPS: ReadonlySet<string> = new Set([
   // 3절 공통
   'screen_id', 'user_state', 'app_env',
   // 4.1 방문·가입·로그인
-  'page_path', 'page_title', 'entry_point', 'method', 'gate_type', 'trigger', 'scrap_target', 'error_type',
+  'page_path', 'page_title', 'entry_point', 'method', 'user_type', 'requested_type', 'gate_type', 'trigger', 'scrap_target', 'error_type',
   // 4.2 프로필·수강생
   'purpose', 'prev_job_count', 'target_job_count', 'optional_filled_count', 'result', 'context', 'changed_fields',
-  'entry', 'is_focus', 'depth_pct', 'card_count', 'is_own',
+  'entry', 'is_focus', 'depth_pct', 'card_count', 'is_own', 'card_kind',
   // 4.3 게시판
-  'post_category', 'post_id', 'source', 'is_own_content', 'author_is_admin', 'title_length', 'body_length', 'has_link',
+  'post_category', 'post_id', 'source', 'is_own_content', 'author_is_admin', 'title_length', 'body_length', 'has_link', 'as_admin',
   'deleted_by', 'comment_count', 'is_reply', 'is_on_own_post', 'post_author_is_admin', 'has_replies', 'target_type',
   'search_target', 'term_length', 'result_count',
   // 4.4 스크랩·채용·소식·홈
@@ -121,6 +121,8 @@ const SCREENS: ReadonlyArray<readonly [string, string]> = [
   ['/admin/news/new', 'SCR-ADMIN-04'],
   ['/admin/news/:id/edit', 'SCR-ADMIN-04'],
   ['/admin/users', 'SCR-ADMIN-05'],
+  ['/admin/notices', 'SCR-ADMIN-07'],
+  ['/admin/approvals', 'SCR-ADMIN-08'],
   ['/privacy', 'SCR-ETC-01'],
   ['/terms', 'SCR-ETC-02'],
 ]
@@ -129,13 +131,11 @@ const SCREENS: ReadonlyArray<readonly [string, string]> = [
 export function screenIdOf(href: string): string {
   const path = href.split('?')[0] || '/'
   for (const [pattern, id] of SCREENS) if (match(pattern, path)) return id
-  // IA에 화면 ID가 없는 관리자 화면(공지·강사/매니저 관리)
-  if (path === '/admin/notices' || path === '/admin/staff') return 'SCR-ADMIN-NA'
   return 'SCR-ETC-03'
 }
 
 // ── 상태 ─────────────────────────────────────────────────
-type UserState = 'guest' | 'no_profile' | 'member'
+type UserState = 'guest' | 'no_profile' | 'pending' | 'member'
 interface GtagFn { (...args: unknown[]): void }
 type Amp = typeof import('@amplitude/analytics-browser')
 
@@ -144,8 +144,40 @@ let ampReady: Promise<Amp | null> = Promise.resolve(null)
 let userId: string | null = null
 let userState: UserState = 'guest'
 let screenId: string | undefined
+let prevScreenId: string | undefined
 let lastHref: string | undefined
+let hintValue: { v: string; at: number } | undefined
 let ga4UserPropKeys: string[] = []
+
+// 어디서 왔는지(source·entry)는 "바로 앞 화면"으로 정해요. 알림·배너·창처럼 화면이 안 바뀌는 입구는 hintEntry로 한 번만 알려요.
+const FROM_SCREEN: Record<string, string> = {
+  'SCR-HOME-01': 'home_card', 'SCR-BOARD-01': 'board_list', 'SCR-JOB-01': 'jobs_page', 'SCR-NEWS-01': 'news_page', 'SCR-MY-01': 'my_scraps',
+}
+/** 다음 화면 진입 경로를 한 번 알려 줘요(예: 'notification', 'banner', 'gate'). 화면에서 쓰면 사라져요 */
+export function hintEntry(v: string): void { hintValue = { v, at: Date.now() } }
+/** 힌트는 3초 안에 쓰이지 않으면 버려요(화면이 안 바뀌어서 오래 남는 것 방지) */
+function takeHintValue(): string | undefined {
+  const h = hintValue
+  hintValue = undefined
+  return h && Date.now() - h.at < 3000 ? h.v : undefined
+}
+/** 글·채용·소식 상세의 source. 알림 힌트 > 바로 앞 화면 > direct */
+export function sourceOf(): string {
+  const h = takeHintValue()
+  return (h === 'notification' ? h : undefined) ?? (prevScreenId && FROM_SCREEN[prevScreenId]) ?? 'direct'
+}
+/** 프로필 등록 화면 진입 경로(entry_point). 힌트(banner·gate)가 없으면 onboarding */
+export function takeHint(fallback: string, allowed: string[]): string {
+  const h = takeHintValue()
+  return h && allowed.includes(h) ? h : fallback
+}
+/** 바로 앞 화면 ID(없으면 undefined) */
+export const prevScreen = () => prevScreenId
+/** 수강생 목록 entry: home / menu / direct */
+export function memberEntryOf(): string {
+  if (!prevScreenId) return 'direct'
+  return prevScreenId === 'SCR-HOME-01' ? 'home' : 'menu'
+}
 
 /** 지금 설정된 사용자 ID(없으면 null). 테스트용 */
 export const currentUserId = () => userId
@@ -159,6 +191,8 @@ function gtag(...args: unknown[]) {
 }
 
 function start(): boolean {
+  // 빌드 때 글자로 박히는 값이라, 데모 빌드에서는 이 줄 아래(gtag·Amplitude를 불러오는 코드)가 결과물에서 통째로 사라져요
+  if (import.meta.env.VITE_APP_MODE !== 'live') return false
   if (!analyticsEnabled()) return false
   if (started) return true
   started = true
@@ -228,6 +262,7 @@ export function pageView(href: string, title?: string): void {
   if (!analyticsEnabled()) return
   if (href === lastHref) return
   lastHref = href
+  prevScreenId = screenId
   screenId = screenIdOf(href)
   track('page_view', {
     page_path: href,
@@ -237,6 +272,8 @@ export function pageView(href: string, title?: string): void {
 
 /** identify에 필요한 만큼만 받는 내 정보. 계약 타입 Me를 그대로 넘겨도 돼요 */
 export type AnalyticsMe = Pick<Me, 'id' | 'role' | 'type' | 'hasProfile'> & {
+  /** pending이면 user_state가 pending(강사·매니저 승인 대기). 없으면 승인된 것으로 봐요 */
+  approval?: Me['approval']
   profile?: LiveProfile
   consentedAt?: string | null
 }
@@ -281,7 +318,7 @@ export function identify(me: AnalyticsMe): void {
   if (!analyticsEnabled()) return
   if (!start()) return
   userId = me.id
-  userState = me.hasProfile ? 'member' : 'no_profile'
+  userState = me.approval === 'pending' ? 'pending' : me.hasProfile ? 'member' : 'no_profile'
   const props = cleanUserProps(userPropsOf(me))
 
   const ga: Record<string, Scalar> = {}
