@@ -22,3 +22,35 @@ describe('hasHiddenChar', () => {
     for (const text of ['a\u202eb', 'a\u200bb', '\ufeff', 'a\u0000b', 'a\u007fb', 'a\u2066b']) expect(hasHiddenChar(text)).toBe(true)
   })
 })
+
+// SECURITY-REVIEW R-2: Cc·Cf가 아닌 보이지 않는 글자(Default_Ignorable_Code_Point, 점자 빈칸)와 빈 이름
+describe('R-2 보이지 않는 글자 우회', () => {
+  const INVISIBLE = ['\u3164', '\uffa0', '\u115f', '\u1160', '\u034f', '\ufe0f', '\u180b', '\u17b4', '\u2800']
+
+  it('이름: 관리자 뒤에 보이지 않는 글자를 붙이면 막고, 그 글자만 있는 이름도 막아요', () => {
+    for (const ch of INVISIBLE) {
+      expect(nameProblem(`관리자${ch}`), `U+${ch.codePointAt(0)!.toString(16)}`).toBe('hidden_char')
+      expect(nameProblem(ch), `U+${ch.codePointAt(0)!.toString(16)} 하나`).not.toBeNull()
+    }
+    expect(nameProblem('김\u3164하늘')).toBe('hidden_char')
+  })
+  it('이름: 결합 부호를 붙여도 예약어는 같은 말로 봐요', () => {
+    expect(nameProblem('관리자\u0301')).toBe('reserved')
+    expect(nameProblem('관\u0301리\u0308자')).toBe('reserved')
+    expect(nameProblem('운영자\u20e3')).toBe('reserved')
+  })
+  it('이름: 글자나 숫자가 하나는 있어야 해요', () => {
+    expect(nameProblem('...')).toBe('no_letter')
+    expect(nameProblem('😀')).toBe('no_letter')
+    expect(nameProblem('\u0301')).not.toBeNull()
+    expect(nameProblem('1')).toBeNull()
+    expect(nameProblem('Kim 하늘 ✨')).toBeNull()
+  })
+  it('제목·댓글: ZWJ·U+FE0F(이모지)만 되고 나머지 보이지 않는 글자는 막아요', () => {
+    for (const ch of INVISIBLE.filter((c) => c !== '\ufe0f')) expect(hasHiddenChar(`가${ch}나`), `U+${ch.codePointAt(0)!.toString(16)}`).toBe(true)
+    expect(hasHiddenChar('\u3164\u3164')).toBe(true)
+    expect(hasHiddenChar('❤\ufe0f 하트')).toBe(false)
+    expect(hasHiddenChar('👩\u200d💻')).toBe(false)
+    expect(hasHiddenChar('가\ufe0e나')).toBe(true) // 글자 모양 선택자 FE0E는 막아요
+  })
+})

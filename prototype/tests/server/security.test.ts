@@ -168,6 +168,43 @@ describe('L4 이름 사칭과 숨은 글자', () => {
   });
 });
 
+describe('R-2 Cc·Cf가 아닌 보이지 않는 글자', () => {
+  const PHOTO = `data:image/jpeg;base64,${Buffer.from([
+    0xff, 0xd8,
+    0xff, 0xc0, 0, 17, 8, 1, 0, 1, 0, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1,
+    0xff, 0xda, 0, 12, 3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0,
+    0x12, 0x34, 0xff, 0xd9,
+  ]).toString('base64')}`;
+
+  it('이름: "관리자"+한글 채움·결합 자소 잇기, 채움 문자뿐인 이름, 글자 없는 이름은 400(field name)이다', async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('instructor01@example.com', { type: 'INSTRUCTOR', profile: false });
+    const save = (name: string) => app.call('/api/me/profile', { method: 'PUT', cookie, body: { name, status: '', photo: PHOTO } });
+    for (const name of ['관리자\u3164', '관리자\u034f', '\u3164', '\u2800', '관리자\u0301', '...', '😀']) {
+      const response = await save(name);
+      expect(response.status, JSON.stringify(name)).toBe(400);
+      expect(((await response.json()) as { error: { field?: string } }).error.field).toBe('name');
+    }
+    expect((await save('김하늘')).status).toBe(200);
+  });
+
+  it('글 제목·댓글: U+3164·U+2800은 400이고, ZWJ 이모지와 U+FE0F(❤️)는 된다', async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('writer01@example.com');
+    const write = (title: string) =>
+      app.call('/api/posts', { method: 'POST', cookie, body: { category: 'free', title, body: '<p>가상 본문</p>' } });
+    expect((await write('\u3164\u3164')).status).toBe(400);
+    expect((await write('공지\u2800')).status).toBe(400);
+    expect((await write('개발자 👩\u200d💻 모임')).status).toBe(200);
+    const made = await write('하트 ❤\ufe0f 모임');
+    expect(made.status).toBe(200);
+    const { post } = (await made.json()) as { post: { id: string } };
+    const comment = (body: string) => app.call(`/api/posts/${post.id}/comments`, { method: 'POST', cookie, body: { body } });
+    expect((await comment('빈\u3164칸')).status).toBe(400);
+    expect((await comment('❤\ufe0f 반가워요')).status).toBe(200);
+  });
+});
+
 describe('L5 관리자 명단', () => {
   it('ADMIN이 아닌 사람에게 남의 isAdmin은 false이고, 본인과 ADMIN 보기에서는 true다', async () => {
     const app = openApp(pool);
