@@ -1,7 +1,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { hintEntry, track } from '../lib/analytics'
 import { currentHref, navigate } from '../lib/router'
-import { useStore } from '../store/AppStore'
+import { SIGNUP_KEY, useStore } from '../store/AppStore'
 import { USER_TYPE_NAME } from '../mock'
 import { displayName, failedSources, isConvertedToStudent, pendingUsers, typeOf } from '../store/selectors'
 import { Avatar, CountBadge } from './bits'
@@ -22,6 +22,11 @@ function useMenuClick() {
       e.preventDefault()
       ui.gate('login', '/members', '수강생 프로필은 SeSAC 핀테크 기획자 과정 수강생끼리만 봐요.', 'member_list')
     }
+    // 프로필 미등록은 메뉴에서 등록 창(주소로 직접 오면 등록 안내 화면)
+    if (to === '/members' && state === 'noprofile') {
+      e.preventDefault()
+      ui.gate('profile', '/members', undefined, 'member_list')
+    }
     // 승인 대기 중에는 수강생·채용이 막혀 있어요
     if ((to === '/members' || to === '/jobs') && state === 'pending') {
       e.preventDefault()
@@ -29,6 +34,9 @@ function useMenuClick() {
     }
   }
 }
+
+/** 구글 계정은 골랐지만 가입 동의 전이에요. 화면에서는 비로그인처럼 다루되 [로그인]은 보이지 않아요 */
+const signingUp = (path: string) => path === '/signup' || sessionStorage.getItem(SIGNUP_KEY) === '1'
 
 export function useLogout() {
   const { act } = useStore()
@@ -90,7 +98,7 @@ export function Header({ path }: { path: string }) {
             {state !== 'guest' && <NotificationCenter path={path} />}
             {state === 'guest'
               // 화면 안에 로그인 입구가 있는 곳(홈 로그인 카드, 게시판 안내 띠, 채용 잠금 화면, 로그인 화면)에서는 숨기고, 나머지(소식 등)에서만 보여요
-              ? (['/', '/board', '/jobs', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`} onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
+              ? (signingUp(path) || ['/', '/board', '/jobs', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`} onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
               : (
                 <div className="me-wrap">
                   <a className="me-button" href="#/me" onClick={onMe} aria-haspopup="menu" aria-expanded={menu} aria-label={`내 메뉴: 마이페이지${state === 'admin' ? ', 관리자' : ''}, 로그아웃`}>
@@ -136,7 +144,7 @@ function Drawer({ path, onClose }: { path: string; onClose: () => void }) {
         </nav>
         <div className="drawer-foot">
           {state === 'guest'
-            ? <a className="btn btn-primary btn-block" href="#/login" onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>
+            ? (signingUp(path) ? null : <a className="btn btn-primary btn-block" href="#/login" onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
             : <>
               <a className="btn btn-secondary btn-block" href="#/me"><Icon name="user" />{state === 'pending' ? '내 프로필' : '마이페이지'}</a>
               {state === 'admin' && <a className="btn btn-secondary btn-block" href="#/admin"><Icon name="settings" />관리자<CountBadge n={pendingUsers(db).length} label="가입 승인 대기" /></a>}

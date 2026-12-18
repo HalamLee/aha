@@ -108,16 +108,14 @@ function NewsCard() {
 export default function Home() {
   const { me, state } = useStore()
   const guard = useGuard()
-  const name = displayName(me)
-  const given = name.length >= 3 ? name.slice(1) : name
   return (
     <>
       {state === 'guest' && <Hero />}
       <div className="container page">
         {state !== 'guest' && (
           <div className="greet">
-            <h1>{given}님, 오늘은 누구랑 이야기해 볼까요?</h1>
-            <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new', undefined, 'post_write')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>
+            <h1>{displayName(me)}님, 오늘은 누구랑 이야기해 볼까요?</h1>
+            {state !== 'pending' && <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new', undefined, 'post_write')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>}
           </div>
         )}
         <div className="home-cards"><BoardCard /><JobCard /><NewsCard /></div>

@@ -11,13 +11,13 @@ export const BODY_LIMIT = 5000
 export const SAFE_URL = /^(?:https?:|mailto:)/i
 
 const purify = DOMPurify(window)
-// 링크는 항상 새 탭 + noopener. 허용하지 않은 주소(javascript: 등)는 href 자체를 지워요.
+// 링크는 항상 새 탭 + noopener noreferrer nofollow(SPEC BOARD-04). 허용하지 않은 주소(javascript: 등)는 href 자체를 지워요.
 purify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName !== 'A') return
   const href = node.getAttribute('href') ?? ''
   if (!SAFE_URL.test(href)) node.removeAttribute('href')
   node.setAttribute('target', '_blank')
-  node.setAttribute('rel', 'noopener noreferrer')
+  node.setAttribute('rel', 'noopener noreferrer nofollow')
 })
 
 export function sanitizeHtml(html: string): string {

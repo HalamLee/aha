@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { Dday, Empty, NewsTag, PendingLock } from '../components/bits'
@@ -9,7 +8,7 @@ import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
 import { careerName, DOMAINS, jobRoleName, type Job } from '../mock'
 import { newsDate, stampTime, withinHours } from '../lib/time'
-import { type Route } from '../lib/router'
+import { replace, useRoute, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { isScrapped, jobList, newsList } from '../store/selectors'
 
@@ -27,10 +26,11 @@ const lastUpdate = (iso?: string) => {
 function JobCard({ job }: { job: Job }) {
   const { db, me, act } = useStore()
   const ui = useUi()
+  const guard = useGuard()
   const closed = job.recruitClosed || (job.deadline ? new Date(`${job.deadline}T23:59:59+09:00`).getTime() < Date.now() : false)
   const on = isScrapped(db, me?.id, 'job', job.id)
   const scrap = () => {
-    if (!me) return
+    if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.', 'scrap', 'job')) return
     const next = !on
     act.setScrap('job', job.id, next).then(() => track(next ? 'scrap_add' : 'scrap_remove', { target_type: 'job', target_id: job.id, source: 'job_list' }), () => {})
     if (on) ui.toast('스크랩을 해제했어요')
@@ -77,8 +77,9 @@ const PAGE = 10
 
 export function Jobs() {
   const { db, state } = useStore()
-  const [domains, setDomainsRaw] = useState<string[]>([])
-  const [page, setPageRaw] = useState(1)
+  // 고른 도메인과 쪽 번호는 주소에 남겨요(/jobs?domain=fintech,finance&page=2). 뒤로 가기로 보던 쪽에 돌아와요
+  const { query } = useRoute()
+  const domains = (query.get('domain') ?? '').split(',').filter((d) => DOMAIN_CHIPS.some(([c]) => c === d))
   const { open, closed } = jobList(db)
   const pick = (x: { job: Job }) => !domains.length || domains.includes(x.job.domain)
   const counts: Record<string, number> = {}
@@ -88,12 +89,15 @@ export function Jobs() {
   // 진행 중(마감 임박순) 다음에 마감된 공고가 이어지고, 10개씩 쪽으로 나눠요
   const all = [...openF, ...closedF]
   const pages = Math.max(1, Math.ceil(all.length / PAGE))
-  const cur = Math.min(page, pages)
+  const cur = Math.min(Math.max(1, Number(query.get('page')) || 1), pages)
   const start = (cur - 1) * PAGE
   const pageOpen = openF.slice(start, start + PAGE)
   const pageClosed = closedF.slice(Math.max(0, start - openF.length), Math.max(0, start + PAGE - openF.length))
-  const setDomains = (d: string[]) => { setDomainsRaw(d); setPageRaw(1) }
-  const setPage = (p: number) => { setPageRaw(p); window.scrollTo(0, 0) }
+  const to = (p: number, d = domains) => {
+    const q = [d.length ? `domain=${d.join(',')}` : '', p > 1 ? `page=${p}` : ''].filter(Boolean).join('&')
+    return `/jobs${q ? `?${q}` : ''}`
+  }
+  const setDomains = (d: string[]) => replace(to(1, d)) // 필터를 바꾸면 1쪽으로. 뒤로 가기 기록은 늘리지 않아요
 
   return (
     <div className="container page">
@@ -114,9 +118,9 @@ export function Jobs() {
           )}
           {pages > 1 && (
             <nav className="pager" aria-label="페이지">
-              {cur > 1 && <button onClick={() => setPage(cur - 1)} aria-label="이전"><Icon name="chevron-left" size="sm" /></button>}
-              {pageWindow(cur, pages).map((p) => <button key={p} onClick={() => setPage(p)} aria-current={cur === p ? 'page' : undefined}>{p}</button>)}
-              {cur < pages && <button onClick={() => setPage(cur + 1)} aria-label="다음"><Icon name="chevron-right" size="sm" /></button>}
+              {cur > 1 && <a href={`#${to(cur - 1)}`} aria-label="이전"><Icon name="chevron-left" size="sm" /></a>}
+              {pageWindow(cur, pages).map((p) => <a key={p} href={`#${to(p)}`} aria-current={cur === p ? 'page' : undefined}>{p}</a>)}
+              {cur < pages && <a href={`#${to(cur + 1)}`} aria-label="다음"><Icon name="chevron-right" size="sm" /></a>}
             </nav>
           )}
           <div className="list-foot"><span>마감 뒤 30일이 지나면 목록에서 빠져요.</span>{db.lastCollectAt && <span>마지막 갱신 {lastUpdate(db.lastCollectAt)}</span>}</div>

@@ -214,7 +214,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .leave a { color: var(--color-text-sub); text-decoration: underline; }
 .my .empty { margin-top: 16px; }
 @media (max-width: 1023px) { .my { grid-template-columns: minmax(0, 1fr); } .my-side { max-width: 420px; } }
-@media (max-width: 767px) { .my-side { max-width: none; } .scrap-list li { padding: 14px 16px; flex-wrap: wrap; } .scrap-list li .tag { order: -1; } .scrap-list .t { flex-basis: 100%; } .scrap-list li .btn { margin-left: auto; } .tabs { margin: 0 -16px; padding: 0 8px; } }
+@media (max-width: 767px) { .my-side { max-width: none; } .scrap-list li { padding: 14px 16px; flex-wrap: wrap; } .scrap-list li .tag { order: -1; } .scrap-list .t { flex-basis: 100%; } .scrap-list li .btn { margin-left: auto; } .scrap-list li .btn ~ .btn { margin-left: 0; } .tabs { margin: 0 -16px; padding: 0 8px; } }
 .write-card { background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: 32px; }
 .write-card .field + .field { margin-top: 28px; }
 .cat-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }

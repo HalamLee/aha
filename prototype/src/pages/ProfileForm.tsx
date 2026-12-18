@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Avatar, charLen } from '../components/bits'
 import { MemberCard } from '../components/MemberCard'
 import { Icon } from '../components/Icon'
@@ -7,6 +7,7 @@ import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gen
 import { prevScreen, takeHint, track } from '../lib/analytics'
 import { MAX_PHOTO_BYTES, photoToDataUrl } from '../lib/photo'
 import { NAME_NOT_ALLOWED, nameProblem } from '../lib/textRules'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
@@ -96,6 +97,9 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     else if (mode === 'create' && me.profile) replace('/me/profile/edit')
     else if (mode === 'edit' && !me.profile) replace('/onboarding/profile')
   }, [me, mode, route.href, saved])
+  // 입력한 것이 있는데 저장하지 않고 다른 화면으로 가면 확인을 받아요(SPEC 3절)
+  const dirty = !!me && !!d && !saved && JSON.stringify(d) !== JSON.stringify(initialDraft(me))
+  const allowLeave = useLeaveGuard(dirty, (go) => ui.confirm({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: go }))
   // 등록 화면에 들어올 때 1번(수정 화면은 세지 않아요). 어디서 왔는지: 배너·안내 창 > 마이페이지 > 처음 안내(onboarding)
   useTrackOnce(mode === 'create' && me && !me.profile ? 'start' : null, () => track('profile_start', {
     entry_point: takeHint(prevScreen() === 'SCR-MY-01' ? 'my_page' : 'onboarding', ['banner', 'gate']),
@@ -125,8 +129,6 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
   }
   const firstErr = (Object.keys(errs) as ErrKey[])[0]
   const valid = !firstErr
-  const original = me.profile ? JSON.stringify(initialDraft(me)) : ''
-  const dirty = mode === 'edit' && JSON.stringify(d) !== original
 
   const submit = () => {
     setTried(true)
@@ -157,18 +159,14 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
           }
           : { user_type: ptype.toLowerCase() })
       } else track('profile_update', { changed_fields: changedFields(before, d) })
+      allowLeave()
       if (mode === 'create') {
         navigate(next)
         ui.toast(waiting ? '프로필을 미리 등록했어요. 승인되면 글쓰기와 수강생 보기가 열려요' : '프로필을 등록했어요. 이제 글쓰기와 수강생 보기가 열려요')
       } else { navigate('/me'); ui.toast('저장했어요') }
     }, () => setSaved(false))
   }
-  const cancel = (e: MouseEvent) => {
-    e.preventDefault()
-    if (!dirty) return navigate('/me')
-    ui.confirm({ title: '바꾼 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: () => navigate('/me') })
-  }
-  const preview: User = { ...me, type: ptype, profile: { ...d, goal: d.goal ?? 'both', gender: d.gender ?? 'f', name: d.name.trim() || me.googleName, registeredAt: '', updatedAt: '' } }
+  const preview: User = { ...me, type: ptype, profile: { ...d, goal: d.goal ?? undefined, gender: d.gender ?? undefined, name: d.name.trim() || me.googleName, registeredAt: '', updatedAt: '' } }
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // 같은 파일을 다시 골라도 반응하게
@@ -198,7 +196,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
         </div>
       ) : (
         <>
-          <a className="back" href="#/me" onClick={cancel}><Icon name="chevron-left" size="sm" />마이페이지</a>
+          <a className="back" href="#/me"><Icon name="chevron-left" size="sm" />마이페이지</a>
           <div className="page-head"><div><h1>프로필 수정</h1><p>바꾼 내용은 저장하면 바로 카드에 반영돼요.</p></div></div>
         </>
       )}
@@ -288,11 +286,11 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
           </>}
         </div>
         <div className="form-actions">
-          {mode === 'create' ? <a className="btn btn-ghost" href={`#${next}`} onClick={() => track('profile_skip')}>나중에 하기</a> : <span />}
+          {mode === 'create' ? <a className="btn btn-ghost" href={`#${next}`} onClick={() => { track('profile_skip'); allowLeave() }}>나중에 하기</a> : <span />}
           <div className="right">
             {mode === 'create'
               ? <button className="btn btn-primary btn-lg" onClick={submit} disabled={!d.photo}>{!d.photo && <Icon name="lock" size="sm" />}등록하기</button>
-              : <><a className="btn btn-secondary btn-lg" href="#/me" onClick={cancel}>취소</a><button className="btn btn-strong btn-lg" onClick={submit} disabled={!d.photo}>저장</button></>}
+              : <><a className="btn btn-secondary btn-lg" href="#/me">취소</a><button className="btn btn-strong btn-lg" onClick={submit} disabled={!d.photo}>저장</button></>}
           </div>
         </div>
         {!d.photo && <p className="help photo-need" role="status">프로필 사진을 올리면 {mode === 'create' ? '등록' : '저장'}할 수 있어요.</p>}

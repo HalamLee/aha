@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import { createPortal } from 'react-dom'
 import { currentHref } from '../lib/router'
 import { focusComment, inFilter, computeNotifications, type Notif, type NotifFilter } from '../lib/notifications'
-import { relTime } from '../lib/time'
+import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { Dday } from './bits'
 import { Icon, type IconName } from './Icon'
@@ -33,7 +33,7 @@ function Item({ n, unread, onGo }: { n: Notif; unread: boolean; onGo: (e: MouseE
           <span className="notif-snip">{n.snippet}</span>
           <span className="notif-meta">
             <span className="ctx">{n.context}</span>
-            {n.kind === 'deadline' ? <Dday deadline={n.deadline} /> : <time dateTime={n.at}>{relTime(n.at)}</time>}
+            {n.kind === 'deadline' ? <Dday deadline={n.deadline} /> : <time dateTime={n.at}>{listDate(n.at)}</time>}
           </span>
         </span>
         {unread && <><span className="notif-dot" aria-hidden="true" /><span className="sr-only">안 읽음</span></>}

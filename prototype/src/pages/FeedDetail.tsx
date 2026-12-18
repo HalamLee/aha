@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
 import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type News, type NewsBlock } from '../mock'
-import { parseRawText } from '../lib/rawtext'
+import { clipRaw, parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { isScrapped } from '../store/selectors'
@@ -36,11 +36,14 @@ function Missing({ kind }: { kind: 'job' | 'news' }) {
   const job = kind === 'job'
   return (
     <div className="container container-narrow page">
-      <Empty icon={job ? 'briefcase' : 'news'} title={job ? '볼 수 없는 공고예요' : '볼 수 없는 소식이에요'} desc={job ? '내려갔거나 없는 공고예요. 목록에서 다른 공고를 둘러보세요.' : '내려갔거나 없는 소식이에요. 목록에서 다른 소식을 둘러보세요.'}
+      <Empty icon={job ? 'briefcase' : 'news'} title={job ? '찾을 수 없는 공고예요' : '찾을 수 없는 소식이에요'} desc={job ? '내려갔거나 없는 공고예요. 목록에서 다른 공고를 둘러보세요.' : '내려갔거나 없는 소식이에요. 목록에서 다른 소식을 둘러보세요.'}
         action={<a className="btn btn-secondary" href={job ? '#/jobs' : '#/news'}>목록으로</a>} />
     </div>
   )
 }
+
+/** 숨긴 공고·소식은 관리자에게만 열려요(SPEC SRC-06). 위에 띠를 둬요 */
+const HiddenStrip = () => <p className="doc-closed" role="status"><Icon name="alert" size="sm" />숨김 상태 · 수강생에게는 보이지 않아요</p>
 
 /** 채용 이벤트 공통 속성(공고 제목·회사·주소는 보내지 않아요, ANALYTICS 4.4) */
 export const jobProps = (job: Job) => ({
@@ -68,10 +71,18 @@ function JobFacts({ job, platform }: { job: Job; platform: string }) {
   )
 }
 
-/** 원문 본문 영역: 붙여 넣은 글을 소제목·목록·문단으로 보여 줘요 */
-function Body({ content, empty }: { content: string; empty: string }) {
-  const blocks = parseRawText(content)
-  return blocks.length ? <>{blocks.map((b, i) => <Block key={i} b={b} />)}</> : <p className="muted">{empty}</p>
+/** 원문 본문 영역: 붙여 넣은 글을 소제목·목록·문단으로 보여 줘요. limit 글자를 넘으면 거기까지만 보이고 [더 보기]로 펼쳐요 */
+function Body({ content, empty, limit }: { content: string; empty: string; limit: number }) {
+  const [open, setOpen] = useState(false)
+  const head = open ? null : clipRaw(content, limit)
+  const blocks = parseRawText(head ?? content)
+  if (!blocks.length) return <p className="muted">{empty}</p>
+  return (
+    <>
+      {blocks.map((b, i) => <Block key={i} b={b} />)}
+      {head !== null && <button type="button" className="btn btn-secondary btn-block" onClick={() => setOpen(true)}>더 보기</button>}
+    </>
+  )
 }
 
 export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
@@ -93,21 +104,21 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
             {closed && <p className="doc-closed"><Icon name="alert" size="sm" />마감된 공고예요.</p>}
             <div className="doc-actions">
               <a className="btn btn-strong btn-lg" href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('job_click', { ...jobProps(job), click_location: 'detail_top' })}>원문에서 지원하기<Icon name="external" /></a>
-              <ScrapButton type="job" id={job.id} hide={closed} />
+              <ScrapButton type="job" id={job.id} hide={closed || job.hidden} />
             </div>
             <p className="doc-note"><Icon name="alert" size="sm" />{DOC_NOTE}</p>
           </div>
         )}
       </header>
       <div className="doc-body">
-        <Body content={job.content} empty="원문 본문이 아직 없어요. 자세한 내용은 원문에서 확인해 주세요." />
+        <Body content={job.content} limit={3000} empty="이 공고는 본문을 가져오지 못했어요. 원문에서 확인하세요." />
       </div>
     </article>
   )
 }
 
 export function JobDetail({ id }: { id: string }) {
-  const { db, state, act } = useStore()
+  const { db, me, state, act } = useStore()
   const [loaded, setLoaded] = useState(false)
   // 실제 모드: 목록에는 원문 본문이 없어서 상세를 열 때 받아요(데모는 아무것도 안 해요). 본문이 왔는지(has_body)를 알려면 받은 뒤에 job_view를 보내요
   useEffect(() => { if (state !== 'guest' && state !== 'pending') void act.loadJob(id).then(() => setLoaded(true)) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -116,10 +127,11 @@ export function JobDetail({ id }: { id: string }) {
   useTrackOnce(loaded && visible ? `job:${id}` : null, () => track('job_view', { ...jobProps(job!), has_body: !!job!.content.trim(), source: sourceOf() }))
   if (state === 'guest') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><JobsLocked next={`/jobs/${id}`} trigger="job_detail" /></div>
   if (state === 'pending') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><PendingLock trigger="job_detail" /></div>
-  if (!job || job.hidden || job.deletedAt) return <Missing kind="job" />
+  if (!job || job.deletedAt || (job.hidden && !me?.isAdmin)) return <Missing kind="job" />
   return (
     <div className="container container-narrow page">
       <a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a>
+      {job.hidden && <HiddenStrip />}
       <JobArticle job={job} />
     </div>
   )
@@ -137,39 +149,41 @@ function Block({ b }: { b: NewsBlock }) {
 }
 
 export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
+  const feed = n.platform === 'geeknews' // 긱뉴스는 요약·본문 없이 제목·매체·발행일·원문 링크만(SPEC NEWS-03)
   return (
     <article className={`doc${preview ? ' doc-preview' : ''}`}>
       <header className="doc-head">
         <p className="doc-kicker">{n.category && <NewsTag c={n.category} />}<span>{n.outlet || '뉴스레터 이름'}</span><span className="dot">·</span><time dateTime={n.publishedAt}>{n.publishedAt ? dateOnly(n.publishedAt) : '-'}</time></p>
         <h1>{n.title || '제목'}</h1>
-        {n.summary && <p className="doc-lead">{n.summary}</p>}
+        {!feed && n.summary && <p className="doc-lead">{n.summary}</p>}
         {!preview && (
           <div className="doc-cta top">
             <div className="doc-actions">
               <a className="btn btn-strong btn-lg" href={n.url} target="_blank" rel="noopener noreferrer" onClick={() => track('news_click', { news_id: n.id, news_category: n.category, news_platform: n.platform, click_location: 'detail_top' })}>원문 보기<Icon name="external" /></a>
-              <ScrapButton type="news" id={n.id} />
+              <ScrapButton type="news" id={n.id} hide={n.hidden} />
             </div>
             <p className="doc-note"><Icon name="alert" size="sm" />수집한 시점의 내용이라 원문과 다를 수 있어요.</p>
           </div>
         )}
       </header>
-      <div className="doc-body">
-        <Body content={n.content} empty="원문 본문이 아직 없어요. ‘원문 보기’로 확인해 주세요." />
-      </div>
+      {!feed && <div className="doc-body">
+        <Body content={n.content} limit={4000} empty="전체 내용은 원문에서 확인하세요." />
+      </div>}
     </article>
   )
 }
 
 export function NewsDetail({ id }: { id: string }) {
-  const { db, act } = useStore()
+  const { db, me, act } = useStore()
   const [loaded, setLoaded] = useState(false)
   useEffect(() => { void act.loadNews(id).then(() => setLoaded(true)) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const n = db.news.find((x) => x.id === id)
   useTrackOnce(loaded && n && !n.hidden && !n.deletedAt ? `news:${id}` : null, () => track('news_view', { news_id: id, news_category: n!.category, news_platform: n!.platform, has_body: !!n!.content.trim(), source: sourceOf() }))
-  if (!n || n.hidden || n.deletedAt) return <Missing kind="news" />
+  if (!n || n.deletedAt || (n.hidden && !me?.isAdmin)) return <Missing kind="news" />
   return (
     <div className="container container-narrow page">
       <a className="back" href="#/news"><Icon name="chevron-left" size="sm" />소식 목록</a>
+      {n.hidden && <HiddenStrip />}
       <NewsArticle n={n} />
     </div>
   )

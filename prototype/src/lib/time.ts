@@ -15,26 +15,22 @@ export const nowIso = () => new Date().toISOString()
 const pad = (n: number) => String(n).padStart(2, '0')
 const yymmdd = (a: { y: number; m: number; d: number }) => `${pad(a.y % 100)}.${pad(a.m)}.${pad(a.d)}`
 
-/** "방금" · "n분 전" · "오후 3:20" · "26.12.21" (오늘이 아니면 연도 두 자리까지) */
-export function relTime(iso: string): string {
-  const t = new Date(iso)
-  const diff = Date.now() - t.getTime()
-  if (diff < 60_000) return '방금'
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}분 전`
-  const a = parts(t)
-  const n = parts(new Date())
-  if (a.ymd === n.ymd) return `${a.h < 12 ? '오전' : '오후'} ${a.h % 12 || 12}:${String(a.min).padStart(2, '0')}`
-  return yymmdd(a)
-}
+const clock = (a: { h: number; min: number }) => `${a.h < 12 ? '오전' : '오후'} ${a.h % 12 || 12}:${pad(a.min)}`
 
-/** 목록용 날짜: 오늘은 시각, 그 밖에는 "26.12.21" */
-export const listDate = relTime
+/** 목록·카드(SPEC 3절): 오늘 쓴 것은 "오후 3:20", 그 밖에는 "26.12.21". "방금"·"n분 전" 같은 상대 표현은 쓰지 않아요 */
+export function listDate(iso: string): string {
+  const a = parts(new Date(iso))
+  return a.ymd === todayYmd() ? clock(a) : yymmdd(a)
+}
 
 /** "26.12.18 오전 9:42" */
 export function fullTime(iso: string): string {
   const a = parts(new Date(iso))
-  return `${yymmdd(a)} ${a.h < 12 ? '오전' : '오후'} ${a.h % 12 || 12}:${pad(a.min)}`
+  return `${yymmdd(a)} ${clock(a)}`
 }
+
+/** Comments.tsx가 쓰는 이름이에요. 댓글은 상세 화면이라 날짜와 시각을 모두 보여요(SPEC 3절) */
+export const relTime = fullTime
 
 /** "26.12.18" */
 export const dateOnly = (iso: string) => yymmdd(parts(new Date(iso)))
@@ -48,8 +44,7 @@ export function stampTime(iso: string): string {
 /** 소식 발행일: 오늘이면 "오늘", 아니면 "26.12.18" */
 export function newsDate(iso: string): string {
   const a = parts(new Date(iso))
-  if (a.ymd === todayYmd()) return '오늘'
-  return relTime(iso)
+  return a.ymd === todayYmd() ? '오늘' : yymmdd(a)
 }
 
 const dayNum = (ymd: string) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) / 86_400_000

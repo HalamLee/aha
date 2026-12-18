@@ -45,7 +45,7 @@ export function Empty({ icon, title, desc, action }: { icon: IconName; title: st
 /** 사용자가 쓴 글: HTML로 해석하지 않고, http(s) 주소만 새 탭 링크로 (SPEC 3절) */
 export function Linkify({ text }: { text: string }) {
   const parts = text.split(/(https?:\/\/[^\s]+)/g)
-  return <>{parts.map((s, i) => (/^https?:\/\//.test(s) ? <a key={i} href={s} target="_blank" rel="noopener noreferrer">{s}</a> : s))}</>
+  return <>{parts.map((s, i) => (/^https?:\/\//.test(s) ? <a key={i} href={s} target="_blank" rel="noopener noreferrer nofollow">{s}</a> : s))}</>
 }
 
 /** 글자 수: 앞뒤 공백을 뺀 뒤, 이모지도 1자 */

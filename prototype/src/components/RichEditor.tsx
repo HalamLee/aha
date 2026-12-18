@@ -146,7 +146,7 @@ export default function RichEditor({ id, initialHtml, invalid, notify, onChange,
         link: {
           openOnClick: false, autolink: true, linkOnPaste: true, defaultProtocol: 'https',
           isAllowedUri: (url) => SAFE_URL.test(url),
-          HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
+          HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer nofollow' },
         },
       }),
       Placeholder.configure({ placeholder: '본문을 입력해주세요.' }),

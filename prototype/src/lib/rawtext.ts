@@ -8,6 +8,14 @@ const NUMBER = /^\s*\d+[.)]\s+(.*)$/
 const HEADING = /^\s*\[([^\]]{1,60})\]\s*$/
 const QUOTE = /^\s*>\s?(.*)$/
 
+/** 접어 보여 줄 앞부분(SPEC 3절: 채용 3,000자, 소식 4,000자). 넘지 않으면 null. 중간에서 잘린 링크는 주소가 달라지니 통째로 빼요 */
+export function clipRaw(text: string, limit: number): string | null {
+  const chars = [...text.trim()]
+  if (chars.length <= limit) return null
+  const head = chars.slice(0, limit).join('')
+  return /\s/.test(chars[limit]) ? head : head.replace(/https?:\/\/\S*$/, '')
+}
+
 export function parseRawText(text: string): NewsBlock[] {
   const out: NewsBlock[] = []
   let para: string[] = []

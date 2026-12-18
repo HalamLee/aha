@@ -86,17 +86,20 @@ export default function MyPage({ path }: { path: string }) {
           ) : <Empty icon="bookmark" title="아직 스크랩한 글이 없어요" desc="게시판에서 책갈피를 눌러 보세요. 나중에 다시 볼 글이 여기 모여요." action={<a className="btn btn-primary" href="#/board">게시판 가기</a>} />)}
           {tab === 'jobs' && (jobScraps.length ? (
             <ul className="scrap-list">
-              {jobScraps.map(({ s, job: j }) => (
+              {jobScraps.map(({ s, job: j }) => {
+                const url = j?.url ?? s.saved?.url
+                return (
                 <li key={s.targetId}>
                   {j ? <Dday deadline={j.deadline} closed={j.recruitClosed} /> : <Dday deadline={s.saved?.deadline} closed />}
                   <div className="t">
                     {j ? <a href={`#/jobs/${j.id}`}>{j.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
                     <span>{j ? j.company : `${s.saved?.company ?? ''} · 마감된 공고`}</span>
                   </div>
-                  {!j && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer" onClick={() => track('job_click', { job_id: s.targetId, click_location: 'my_scraps' })}>원문 보기<Icon name="external" size="sm" /></a>}
+                  {url && <a className="btn btn-secondary btn-sm" href={url} target="_blank" rel="noopener noreferrer" onClick={() => track('job_click', { job_id: s.targetId, click_location: 'my_scraps' })}>원문 보기<Icon name="external" size="sm" /></a>}
                   <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('job', s.targetId)}><Icon name="bookmark" size="sm" />해제</button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="#/jobs">채용 보기</a>} />)}
           {tab === 'news' && (newsScraps.length ? (
