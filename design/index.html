@@ -43,6 +43,15 @@ body { background: var(--color-bg); }
 .pngs a { flex: 1; display: grid; place-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: 600; color: var(--color-accent-text); }
 .pngs a + a { border-left: 1px solid var(--color-border); }
 .pngs a:hover { background: var(--gray-50); text-decoration: none; }
+.map { margin-top: 40px; }
+.map h2 { font-size: var(--text-h3); margin-bottom: 8px; }
+.map p { color: var(--color-text-sub); font-size: var(--text-sm); margin-bottom: 12px; }
+.map table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--color-border); border-radius: 8px; font-size: var(--text-sm); }
+.map th, .map td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--color-border); }
+.map th { background: var(--gray-50); white-space: nowrap; }
+.map td a { display: inline-block; margin: 0 8px 2px 0; }
+.map .tbl-scroll { overflow-x: auto; }
+.map .gone td { color: var(--color-text-muted); }
 .foot { margin: 40px 0 48px; font-size: var(--text-sm); color: var(--color-text-muted); }
 @media (max-width: 760px) {
   .list { grid-template-columns: 1fr; }
@@ -91,316 +100,565 @@ body { background: var(--color-bg); }
 <symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></symbol>
 </defs>
 </svg>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></symbol>
+<symbol id="i-message" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a2.12 2.12 0 1 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+<symbol id="i-briefcase" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+<symbol id="i-news" viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8Z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></symbol>
+<symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+<symbol id="i-idcard" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2M15 12h2M7 16h10"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+<symbol id="i-bold" viewBox="0 0 24 24"><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+<symbol id="i-quote" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></symbol>
+</defs>
+</svg>
 <header class="ix-head"><div class="wrap">
-  <a class="logo" href="index.html"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#212529"/><circle cx="16" cy="20.6" r="1.9" fill="#212529"/></svg><span>아하</span></a>
+  <a class="logo" href="index.html"><span>아하</span><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C8.8 3 3 8.1 3 14.4c0 3.6 1.9 6.8 4.9 8.9L6.6 28.2c-.2.7.5 1.2 1.1.8l5.3-3.4c1 .2 2 .3 3 .3 7.2 0 13-5.1 13-11.5S23.2 3 16 3Z" fill="#00c471"/><rect x="14.4" y="8.6" width="3.2" height="8.6" rx="1.6" fill="#fff"/><circle cx="16" cy="20.6" r="1.9" fill="#fff"/></svg></a>
   <h1>화면 시안 모음</h1>
-  <p>IA 화면 23개와 상태별 변형, 공통 요소까지 시안 43장이에요. 누르면 시안이 열려요. 1280(데스크톱)과 375(모바일) 스크린샷도 함께 있어요.</p>
+  <p>IA 화면 26개와 상태별 변형, 공통 요소까지 시안 73장이에요. 2026-12-19에 실제 프로토타입 화면과 맞춰 다시 만들었어요(승인 대기·가입 승인 등 아직 앱에 없는 화면은 IA·DESIGN 문서 기준). 누르면 시안이 열려요. 1280(데스크톱)과 375(모바일) 스크린샷도 함께 있어요.</p>
   <div class="quick"><a class="q" href="style-tile.html"><svg class="icon " aria-hidden="true"><use href="#i-settings"/></svg><span><b>스타일 타일</b><small>색 · 글자 · 컴포넌트 견본</small></span></a>
   <a class="q" href="../DESIGN.md"><svg class="icon " aria-hidden="true"><use href="#i-list"/></svg><span><b>DESIGN.md</b><small>디자인 규칙과 대비 수치</small></span></a></div>
 </div></header>
-<nav class="jump" aria-label="묶음 바로가기"><div class="wrap"><a href="#g0">홈·로그인</a><a href="#g1">프로필</a><a href="#g2">게시판</a><a href="#g3">수강생</a><a href="#g4">채용·소식</a><a href="#g5">마이페이지</a><a href="#g6">관리자</a><a href="#g7">기타</a><a href="#g8">공통 요소</a></div></nav>
-<main class="wrap"><section class="grp" id="g0"><h2>홈·로그인<span>6</span></h2><ul class="list"><li class="item">
+<nav class="jump" aria-label="묶음 바로가기"><div class="wrap"><a href="#g0">홈·로그인</a><a href="#g1">프로필</a><a href="#g2">게시판</a><a href="#g3">수강생</a><a href="#g4">채용·소식</a><a href="#g5">마이페이지</a><a href="#g6">관리자</a><a href="#g7">기타</a><a href="#g8">공통 요소</a><a href="#map">IA 대응표</a></div></nav>
+<main class="wrap"><section class="grp" id="g0"><h2>홈·로그인<span>9</span></h2><ul class="list"><li class="item">
   <a class="main" href="pages/SCR-HOME-01-home.html">
-    <span class="thumb"><img src="screens/SCR-HOME-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-HOME-01</span><span class="nm">홈<span class="state">프로필 등록 완료</span></span><span class="ds">인사말, 게시판·채용·소식 카드 3개, 최신 글 표 10개</span></span>
+    <span class="thumb"><img src="screens/SCR-HOME-01-home-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-HOME-01</span><span class="nm">홈<span class="state">프로필 등록 완료</span></span><span class="ds">&quot;○○님, 오늘은 누구랑 이야기해 볼까요?&quot; · 카드 3개: 게시판 최신 글 · 채용 공고 · 소식</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-HOME-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-HOME-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-HOME-01-home-desktop.png">데스크톱 PNG</a><a href="screens/SCR-HOME-01-home-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-HOME-01-home-guest.html">
-    <span class="thumb"><img src="screens/SCR-HOME-01-guest-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-HOME-01</span><span class="nm">홈<span class="state">비로그인</span></span><span class="ds">서비스 한 줄 소개와 구글 버튼, 작성자는 &#x27;수강생&#x27;으로 가림</span></span>
+    <span class="thumb"><img src="screens/SCR-HOME-01-home-guest-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-HOME-01</span><span class="nm">홈<span class="state">비로그인</span></span><span class="ds">왼쪽 서비스 소개 + 오른쪽 구글 로그인 카드. 채용 카드는 흐린 줄 위 자물쇠 안내, 로그인 버튼 없음. 헤더 [로그인] 없음</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-HOME-01-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-HOME-01-guest-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-HOME-01-home-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-HOME-01-home-guest-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-HOME-01-home-noprofile.html">
-    <span class="thumb"><img src="screens/SCR-HOME-01-noprofile-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-HOME-01</span><span class="nm">홈<span class="state">프로필 미등록</span></span><span class="ds">헤더 아래 프로필 등록 안내 띠, 글쓰기는 등록 필요 창으로</span></span>
+    <span class="thumb"><img src="screens/SCR-HOME-01-home-noprofile-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-HOME-01</span><span class="nm">홈<span class="state">프로필 미등록</span></span><span class="ds">헤더 아래 프로필 등록 안내 띠(CMP-BANNER-PROFILE)</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-HOME-01-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-HOME-01-noprofile-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-HOME-01-home-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-HOME-01-home-noprofile-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-HOME-01-home-pending.html">
+    <span class="thumb"><img src="screens/SCR-HOME-01-home-pending-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-HOME-01</span><span class="nm">홈<span class="state">승인 대기</span></span><span class="ds">헤더 아래 승인 대기 띠(CMP-BANNER-PENDING), 알림 종 없음</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-HOME-01-home-pending-desktop.png">데스크톱 PNG</a><a href="screens/SCR-HOME-01-home-pending-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-AUTH-01-login.html">
-    <span class="thumb"><img src="screens/SCR-AUTH-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-AUTH-01</span><span class="nm">로그인</span><span class="ds">왼쪽 서비스 소개, 오른쪽 구글 버튼 하나</span></span>
+    <span class="thumb"><img src="screens/SCR-AUTH-01-login-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-AUTH-01</span><span class="nm">로그인</span><span class="ds">서비스 소개 + &quot;Google로 계속하기&quot; · 처리방침·약관 링크. 헤더 [로그인] 없음</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-AUTH-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-AUTH-01-login-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-01-login-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-AUTH-01-login-error.html">
-    <span class="thumb"><img src="screens/SCR-AUTH-01-error-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-AUTH-01</span><span class="nm">로그인<span class="state">로그인 실패</span></span><span class="ds">버튼 위 빨간 안내 상자로 실패 이유</span></span>
+    <span class="thumb"><img src="screens/SCR-AUTH-01-login-error-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-AUTH-01</span><span class="nm">로그인<span class="state">실패 안내</span></span><span class="ds">빨간 안내 상자 + 다시 시도</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-AUTH-01-error-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-01-error-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-AUTH-01-login-error-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-01-login-error-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-AUTH-02-signup.html">
-    <span class="thumb"><img src="screens/SCR-AUTH-02-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-AUTH-02</span><span class="nm">가입 동의</span><span class="ds">전체 동의 + 필수 2개, 개인정보 요약, 분석 도구 고지</span></span>
+    <span class="thumb"><img src="screens/SCR-AUTH-02-signup-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-AUTH-02</span><span class="nm">가입 동의 + 회원 구분<span class="state">선택 전</span></span><span class="ds">&quot;어떤 분으로 함께하시나요?&quot; 회원 구분 [수강생][강사][매니저](기본 선택 없음) · 필수 동의 2개 · 분석 도구 고지</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-AUTH-02-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-02-mobile.png">모바일 PNG</a></div>
-</li></ul></section><section class="grp" id="g1"><h2>프로필<span>1</span></h2><ul class="list"><li class="item">
+  <div class="pngs"><a href="screens/SCR-AUTH-02-signup-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-02-signup-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-AUTH-02-signup-staff.html">
+    <span class="thumb"><img src="screens/SCR-AUTH-02-signup-staff-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-AUTH-02</span><span class="nm">가입 동의 + 회원 구분<span class="state">강사 고름</span></span><span class="ds">강사·매니저는 승인 뒤 글쓰기·댓글·수강생·채용이 열린다는 도움말</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-AUTH-02-signup-staff-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-02-signup-staff-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-AUTH-02-signup-rejected.html">
+    <span class="thumb"><img src="screens/SCR-AUTH-02-signup-rejected-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-AUTH-02</span><span class="nm">가입 동의 + 회원 구분<span class="state">거절 뒤 다시 고르기</span></span><span class="ds">위쪽 안내 &quot;강사·매니저 신청이 승인되지 않았어요. 구분을 다시 골라 주세요.&quot;</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-AUTH-02-signup-rejected-desktop.png">데스크톱 PNG</a><a href="screens/SCR-AUTH-02-signup-rejected-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="grp" id="g1"><h2>프로필<span>2</span></h2><ul class="list"><li class="item">
   <a class="main" href="pages/SCR-PROF-01-onboarding.html">
-    <span class="thumb"><img src="screens/SCR-PROF-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-PROF-01</span><span class="nm">프로필 등록</span><span class="ds">필수 위·선택 아래 묶음, 태그 칩 고르기, 오른쪽 카드 미리보기</span></span>
+    <span class="thumb"><img src="screens/SCR-PROF-01-onboarding-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-PROF-01</span><span class="nm">프로필 등록<span class="state">수강생</span></span><span class="ds">사진·이름·성별·거주 지역·상태 메시지 → 참여 목적 → 이전 경험 → 희망 분야, 오른쪽 미리보기 카드</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-PROF-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-PROF-01-mobile.png">모바일 PNG</a></div>
-</li></ul></section><section class="grp" id="g2"><h2>게시판<span>10</span></h2><ul class="list"><li class="item">
+  <div class="pngs"><a href="screens/SCR-PROF-01-onboarding-desktop.png">데스크톱 PNG</a><a href="screens/SCR-PROF-01-onboarding-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-PROF-01-onboarding-staff.html">
+    <span class="thumb"><img src="screens/SCR-PROF-01-onboarding-staff-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-PROF-01</span><span class="nm">프로필 등록<span class="state">강사·매니저(승인 대기 중 미리 등록)</span></span><span class="ds">사진·이름·상태 메시지만, 회원 구분 표시(고른 구분), 미리보기는 간단 카드</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-PROF-01-onboarding-staff-desktop.png">데스크톱 PNG</a><a href="screens/SCR-PROF-01-onboarding-staff-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="grp" id="g2"><h2>게시판<span>14</span></h2><ul class="list"><li class="item">
   <a class="main" href="pages/SCR-BOARD-01-board.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">프로필 등록 완료</span></span><span class="ds">카테고리 탭, 표형 목록(모바일 한 줄 카드), 20개씩 페이지, 모바일 + 버튼</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-01-board-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">프로필 등록 완료</span></span><span class="ds">탭 전체·공지·자유·모임·정보·문의/건의 · 고정 공지(핀) 맨 위 · 표(No.·분류·제목·작성자·날짜·조회·좋아요) · 쪽 번호 20개씩</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-01-board-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-board-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-01-board-guest.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-01-guest-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">비로그인</span></span><span class="ds">제목·분류·날짜만, 작성자 &#x27;수강생&#x27;, 로그인 유도 배너</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-01-board-guest-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">비로그인</span></span><span class="ds">로그인 안내 띠(CMP-BANNER-LOGIN), 작성자는 &quot;수강생&quot;, 글쓰기 버튼 없음</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-01-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-guest-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-01-board-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-board-guest-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-01-board-noprofile.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-01-noprofile-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">프로필 미등록</span></span><span class="ds">안내 띠, 글쓰기 옆 자물쇠 안내(누르면 등록 필요 창)</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-01-board-noprofile-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">프로필 미등록</span></span><span class="ds">프로필 등록 안내 띠, 글쓰기는 등록 필요 창으로</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-01-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-noprofile-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-01-board-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-board-noprofile-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-BOARD-01-board-pending.html">
+    <span class="thumb"><img src="screens/SCR-BOARD-01-board-pending-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">승인 대기</span></span><span class="ds">승인 대기 띠, 글쓰기를 누르면 승인 대기 안내 창</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-BOARD-01-board-pending-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-board-pending-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-01-board-empty.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-01-empty-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">빈 상태</span></span><span class="ds">&#x27;모임&#x27; 탭에 글이 없을 때 첫 글 제안</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-01-board-empty-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-01</span><span class="nm">게시판 목록<span class="state">검색 결과 없음</span></span><span class="ds">빈 상태 + [검색 지우기]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-01-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-empty-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-01-board-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-01-board-empty-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-02-post.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-02-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">프로필 등록 완료</span></span><span class="ds">본문, 하트·스크랩, 댓글 입력, 대댓글 한 단계 들여쓰기, 삭제된 댓글 자리</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-02-post-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세</span><span class="ds">카테고리 · 제목 · 작성자(누르면 카드 창) · 본문 · 좋아요·스크랩 · 댓글·대댓글</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-02-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-02-post-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-post-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-02-post-mine.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-02-mine-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">내 글 · 스크랩 직후</span></span><span class="ds">작성자용 수정·삭제, (수정됨), 하트·스크랩 눌림, 스크랩 토스트</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-02-post-mine-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">내 글</span></span><span class="ds">수정·삭제 메뉴</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-02-mine-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-mine-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-02-post-mine-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-post-mine-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-02-post-noprofile.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-02-noprofile-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">프로필 미등록</span></span><span class="ds">읽기는 가능, 댓글 입력 자리에 등록 유도 배너, 하트·스크랩은 등록 필요 창</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-02-post-noprofile-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">프로필 미등록</span></span><span class="ds">댓글 입력 자리에 프로필 등록 안내</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-02-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-noprofile-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-02-post-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-post-noprofile-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
-  <a class="main" href="pages/SCR-BOARD-02-post-guest.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-02-guest-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">비로그인 → 로그인 필요 창</span></span><span class="ds">비로그인이 글을 누르면 목록 위에 CMP-GATE-LOGIN (모바일은 아래 시트)</span></span>
+  <a class="main" href="pages/SCR-BOARD-02-post-pending.html">
+    <span class="thumb"><img src="screens/SCR-BOARD-02-post-pending-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">승인 대기(읽기만)</span></span><span class="ds">댓글 입력 자리에 승인 대기 안내</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-02-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-guest-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-02-post-pending-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-post-pending-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-BOARD-02-post-notice.html">
+    <span class="thumb"><img src="screens/SCR-BOARD-02-post-notice-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">공지(관리자 글)</span></span><span class="ds">공지 태그 · 작성자 &quot;관리자&quot;(굵게, 관리자 아바타, 눌러도 반응 없음) · 관리자 댓글</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-BOARD-02-post-notice-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-post-notice-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-BOARD-02-post-notice-admin.html">
+    <span class="thumb"><img src="screens/SCR-BOARD-02-post-notice-admin-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-02</span><span class="nm">게시글 상세<span class="state">관리자가 봄</span></span><span class="ds">댓글 입력칸 옆 [내 이름 ▾ / 관리자] 선택(CMP-AS-SELECT)</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-BOARD-02-post-notice-admin-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-02-post-notice-admin-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-03-write.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-03-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-03</span><span class="nm">글쓰기</span><span class="ds">카테고리 3개를 설명과 함께 고르기, 제목·본문 글자 수, 다 채우기 전 등록 막힘</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-03-write-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-03</span><span class="nm">글쓰기</span><span class="ds">카테고리(자유·모임·정보·문의/건의) · 제목 · 위지윅 에디터 · 0 / 5,000 · [등록][취소]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-03-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-03-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-BOARD-03-write-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-03-write-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-BOARD-03-write-notice.html">
+    <span class="thumb"><img src="screens/SCR-BOARD-03-write-notice-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-03</span><span class="nm">글쓰기<span class="state">관리자 모드(공지 등록)</span></span><span class="ds">공지 태그 고정 · 작성자 &quot;관리자&quot; 안내 · [게시판 맨 위에 고정] 체크</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-BOARD-03-write-notice-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-03-write-notice-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-BOARD-04-edit.html">
-    <span class="thumb"><img src="screens/SCR-BOARD-04-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-BOARD-04</span><span class="nm">글 수정</span><span class="ds">글쓰기와 같은 폼에 기존 내용, 저장</span></span>
+    <span class="thumb"><img src="screens/SCR-BOARD-04-edit-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-BOARD-04</span><span class="nm">글 수정</span><span class="ds">글쓰기와 같은 화면, 기존 글이 채워짐 · [저장]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-BOARD-04-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-04-mobile.png">모바일 PNG</a></div>
-</li></ul></section><section class="grp" id="g3"><h2>수강생<span>5</span></h2><ul class="list"><li class="item">
+  <div class="pngs"><a href="screens/SCR-BOARD-04-edit-desktop.png">데스크톱 PNG</a><a href="screens/SCR-BOARD-04-edit-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="grp" id="g3"><h2>수강생<span>4</span></h2><ul class="list"><li class="item">
   <a class="main" href="pages/SCR-MEM-01-members.html">
-    <span class="thumb"><img src="screens/SCR-MEM-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MEM-01</span><span class="nm">수강생 목록<span class="state">프로필 등록 완료</span></span><span class="ds">프로필 카드 격자(설명 문장·필터·검색 없음, 무한 스크롤, 사진·성별·직무·도메인 전부 표시)</span></span>
+    <span class="thumb"><img src="screens/SCR-MEM-01-members-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MEM-01</span><span class="nm">수강생 목록</span><span class="ds">수강생 카드 격자(공개 항목 전부 · [이전 경험] · [희망 분야] 묶음) · 내 카드는 &quot;나&quot; 표시</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-MEM-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-MEM-01-members-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-01-members-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-MEM-01-members-noprofile.html">
-    <span class="thumb"><img src="screens/SCR-MEM-01-noprofile-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MEM-01</span><span class="nm">수강생 목록<span class="state">프로필 미등록</span></span><span class="ds">카드 자리를 흐린 뼈대로 가리고 가운데 등록 안내</span></span>
+    <span class="thumb"><img src="screens/SCR-MEM-01-members-noprofile-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MEM-01</span><span class="nm">수강생 목록<span class="state">프로필 미등록</span></span><span class="ds">프로필 등록 필요 안내</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-MEM-01-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-01-noprofile-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-MEM-01-members-noprofile-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-01-members-noprofile-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-MEM-01-members-pending.html">
+    <span class="thumb"><img src="screens/SCR-MEM-01-members-pending-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MEM-01</span><span class="nm">수강생 목록<span class="state">승인 대기(잠금)</span></span><span class="ds">흐린 카드 위 &quot;관리자 승인을 기다리고 있어요&quot; + [내 프로필 보기]</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-MEM-01-members-pending-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-01-members-pending-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-MEM-01-members-empty.html">
-    <span class="thumb"><img src="screens/SCR-MEM-01-empty-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MEM-01</span><span class="nm">수강생 목록<span class="state">등록한 수강생 없음</span></span><span class="ds">나 말고 등록한 사람이 없을 때 안내</span></span>
+    <span class="thumb"><img src="screens/SCR-MEM-01-members-empty-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MEM-01</span><span class="nm">수강생 목록<span class="state">빈 상태</span></span><span class="ds">아직 등록한 수강생이 없을 때</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-MEM-01-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-01-empty-mobile.png">모바일 PNG</a></div>
-</li><li class="item">
-  <a class="main" href="pages/SCR-MEM-02-member.html">
-    <span class="thumb"><img src="screens/SCR-MEM-02-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MEM-02</span><span class="nm">수강생 프로필<span class="state">다른 수강생</span></span><span class="ds">큰 프로필 카드, 경험·희망 분야, 거주지·성별(입력한 경우만), 쓴 글(P1)</span></span>
-    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
-  </a>
-  <div class="pngs"><a href="screens/SCR-MEM-02-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-02-mobile.png">모바일 PNG</a></div>
-</li><li class="item">
-  <a class="main" href="pages/SCR-MEM-02-member-me.html">
-    <span class="thumb"><img src="screens/SCR-MEM-02-me-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MEM-02</span><span class="nm">수강생 프로필<span class="state">본인</span></span><span class="ds">본인일 때 공개 범위 안내와 프로필 수정 버튼</span></span>
-    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
-  </a>
-  <div class="pngs"><a href="screens/SCR-MEM-02-me-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-02-me-mobile.png">모바일 PNG</a></div>
-</li></ul></section><section class="grp" id="g4"><h2>채용·소식<span>5</span></h2><ul class="list"><li class="item">
+  <div class="pngs"><a href="screens/SCR-MEM-01-members-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MEM-01-members-empty-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="grp" id="g4"><h2>채용·소식<span>15</span></h2><ul class="list"><li class="item">
   <a class="main" href="pages/SCR-JOB-01-jobs.html">
-    <span class="thumb"><img src="screens/SCR-JOB-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">로그인</span></span><span class="ds">회사·공고명·직무·경력·근무지·마감 표시·원문 보기만, 본문 없음. 핀테크 먼저, 마감은 흐리게 아래로</span></span>
+    <span class="thumb"><img src="screens/SCR-JOB-01-jobs-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고</span><span class="ds">[도메인 ▾] · 공고 카드(회사·제목·직무·경력·근무지·마감 표시·스크랩) · 쪽 번호 10개씩</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-JOB-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-JOB-01-jobs-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-jobs-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-JOB-01-jobs-guest.html">
-    <span class="thumb"><img src="screens/SCR-JOB-01-guest-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">비로그인</span></span><span class="ds">추천안: 비로그인은 공고 자리를 가리고 로그인 안내</span></span>
+    <span class="thumb"><img src="screens/SCR-JOB-01-jobs-guest-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">비로그인 잠금</span></span><span class="ds">흐린 카드 위 &quot;로그인이 필요해요&quot; + [Google로 계속하기]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-JOB-01-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-guest-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-JOB-01-jobs-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-jobs-guest-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-JOB-01-jobs-pending.html">
+    <span class="thumb"><img src="screens/SCR-JOB-01-jobs-pending-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">승인 대기(잠금)</span></span><span class="ds">&quot;관리자 승인을 기다리고 있어요&quot; 잠금</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-JOB-01-jobs-pending-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-jobs-pending-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-JOB-01-jobs-domain.html">
+    <span class="thumb"><img src="screens/SCR-JOB-01-jobs-domain-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">도메인 드롭다운 열림</span></span><span class="ds">도메인별 공고 수 · 여러 개 선택</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-JOB-01-jobs-domain-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-jobs-domain-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-JOB-01-jobs-domain-picked.html">
+    <span class="thumb"><img src="screens/SCR-JOB-01-jobs-domain-picked-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">도메인 두 개 고름</span></span><span class="ds">체크 두 개, 버튼에 개수</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-JOB-01-jobs-domain-picked-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-jobs-domain-picked-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-JOB-01-jobs-filtered.html">
+    <span class="thumb"><img src="screens/SCR-JOB-01-jobs-filtered-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">필터 적용</span></span><span class="ds">버튼 옆 칩 + × · [모두 지우기]</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-JOB-01-jobs-filtered-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-jobs-filtered-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-JOB-01-jobs-empty.html">
-    <span class="thumb"><img src="screens/SCR-JOB-01-empty-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">빈 상태</span></span><span class="ds">공고가 없을 때</span></span>
+    <span class="thumb"><img src="screens/SCR-JOB-01-jobs-empty-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-01</span><span class="nm">채용 공고<span class="state">필터 결과 없음</span></span><span class="ds">&quot;고른 조건에 맞는 공고가 없어요&quot; + [필터 지우기]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-JOB-01-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-empty-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-JOB-01-jobs-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-01-jobs-empty-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-JOB-02-job-detail.html">
+    <span class="thumb"><img src="screens/SCR-JOB-02-job-detail-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-02</span><span class="nm">채용 공고 상세</span><span class="ds">정보 칸(회사·직무·경력·근무지·마감·플랫폼) · 정보 칸 아래 오른쪽 [원문에서 지원하기 ↗][스크랩] + 안내 한 줄 · 원문 본문</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-JOB-02-job-detail-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-02-job-detail-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-JOB-02-job-detail-closed.html">
+    <span class="thumb"><img src="screens/SCR-JOB-02-job-detail-closed-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-JOB-02</span><span class="nm">채용 공고 상세<span class="state">마감</span></span><span class="ds">버튼 위에 &quot;마감된 공고예요.&quot; 띠</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-JOB-02-job-detail-closed-desktop.png">데스크톱 PNG</a><a href="screens/SCR-JOB-02-job-detail-closed-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-NEWS-01-news.html">
-    <span class="thumb"><img src="screens/SCR-NEWS-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-NEWS-01</span><span class="nm">소식</span><span class="ds">분류 칩·매체·발행일(오늘)·제목 2줄·한 줄 요약(개발은 없음)·원문 보기, 더 보기</span></span>
+    <span class="thumb"><img src="screens/SCR-NEWS-01-news-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-NEWS-01</span><span class="nm">소식</span><span class="ds">머리말은 제목만 · 분류 탭 · 소식 카드(분류·매체·발행일·제목·요약·스크랩) · 쪽 번호</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-NEWS-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-NEWS-01-news-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-01-news-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-NEWS-01-news-guest.html">
+    <span class="thumb"><img src="screens/SCR-NEWS-01-news-guest-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-NEWS-01</span><span class="nm">소식<span class="state">비로그인</span></span><span class="ds">헤더에 [로그인](이 화면에는 로그인 입구가 없어요)</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-NEWS-01-news-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-01-news-guest-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-NEWS-01-news-empty.html">
-    <span class="thumb"><img src="screens/SCR-NEWS-01-empty-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-NEWS-01</span><span class="nm">소식<span class="state">빈 상태</span></span><span class="ds">소식이 없을 때</span></span>
+    <span class="thumb"><img src="screens/SCR-NEWS-01-news-empty-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-NEWS-01</span><span class="nm">소식<span class="state">빈 상태</span></span><span class="ds">&quot;곧 소식을 모아 올게요&quot;</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-NEWS-01-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-01-empty-mobile.png">모바일 PNG</a></div>
-</li></ul></section><section class="grp" id="g5"><h2>마이페이지<span>3</span></h2><ul class="list"><li class="item">
-  <a class="main" href="pages/SCR-MY-02-profile-edit.html">
-    <span class="thumb"><img src="screens/SCR-MY-02-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MY-02</span><span class="nm">프로필 수정</span><span class="ds">등록과 같은 폼에 기존 값을 채움, 저장·취소</span></span>
-    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
-  </a>
-  <div class="pngs"><a href="screens/SCR-MY-02-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MY-02-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-NEWS-01-news-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-01-news-empty-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
-  <a class="main" href="pages/SCR-MY-01-mypage.html">
-    <span class="thumb"><img src="screens/SCR-MY-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MY-01</span><span class="nm">마이페이지</span><span class="ds">내 카드+프로필 수정·로그아웃, 탭(스크랩한 글 / 채용 P1 / 쓴 글 P1), 탈퇴 안내</span></span>
+  <a class="main" href="pages/SCR-NEWS-02-news-detail.html">
+    <span class="thumb"><img src="screens/SCR-NEWS-02-news-detail-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-NEWS-02</span><span class="nm">소식 상세</span><span class="ds">분류 · 매체 · 발행일 · 제목 · 요약 · 오른쪽 [원문 보기 ↗][스크랩] + 안내 한 줄 · 원문 본문</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-MY-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MY-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-NEWS-02-news-detail-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-02-news-detail-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-NEWS-02-news-detail-guest.html">
+    <span class="thumb"><img src="screens/SCR-NEWS-02-news-detail-guest-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-NEWS-02</span><span class="nm">소식 상세<span class="state">비로그인</span></span><span class="ds">열람 가능, 스크랩만 로그인 안내, 헤더 [로그인]</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-NEWS-02-news-detail-guest-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-02-news-detail-guest-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-NEWS-02-news-detail-dev.html">
+    <span class="thumb"><img src="screens/SCR-NEWS-02-news-detail-dev-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-NEWS-02</span><span class="nm">소식 상세<span class="state">개발 소식(긱뉴스)</span></span><span class="ds">본문 없이 원문 링크만</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-NEWS-02-news-detail-dev-desktop.png">데스크톱 PNG</a><a href="screens/SCR-NEWS-02-news-detail-dev-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="grp" id="g5"><h2>마이페이지<span>4</span></h2><ul class="list"><li class="item">
+  <a class="main" href="pages/SCR-MY-01-mypage.html">
+    <span class="thumb"><img src="screens/SCR-MY-01-mypage-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MY-01</span><span class="nm">마이페이지</span><span class="ds">내 프로필 카드 + [프로필 수정] · 탭: 스크랩한 글 / 채용 공고 / 소식 / 내가 쓴 글·댓글</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-MY-01-mypage-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MY-01-mypage-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-MY-01-mypage-empty.html">
-    <span class="thumb"><img src="screens/SCR-MY-01-empty-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-MY-01</span><span class="nm">마이페이지<span class="state">스크랩 없음</span></span><span class="ds">스크랩이 비었을 때 게시판으로 안내</span></span>
+    <span class="thumb"><img src="screens/SCR-MY-01-mypage-empty-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MY-01</span><span class="nm">마이페이지<span class="state">스크랩 없음</span></span><span class="ds">빈 상태 + [게시판 가기]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-MY-01-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MY-01-empty-mobile.png">모바일 PNG</a></div>
-</li></ul></section><section class="grp" id="g6"><h2>관리자<span>6</span></h2><ul class="list"><li class="item">
+  <div class="pngs"><a href="screens/SCR-MY-01-mypage-empty-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MY-01-mypage-empty-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-MY-01-mypage-pending.html">
+    <span class="thumb"><img src="screens/SCR-MY-01-mypage-pending-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MY-01</span><span class="nm">내 프로필<span class="state">승인 대기</span></span><span class="ds">&quot;관리자 승인을 기다리고 있어요&quot; 안내 · 프로필은 미리 고칠 수 있어요</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-MY-01-mypage-pending-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MY-01-mypage-pending-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-MY-02-profile-edit.html">
+    <span class="thumb"><img src="screens/SCR-MY-02-profile-edit-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-MY-02</span><span class="nm">프로필 수정</span><span class="ds">프로필 등록과 같은 폼, 기존 값이 채워짐(사진 변경 포함)</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-MY-02-profile-edit-desktop.png">데스크톱 PNG</a><a href="screens/SCR-MY-02-profile-edit-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="grp" id="g6"><h2>관리자<span>8</span></h2><ul class="list"><li class="item">
   <a class="main" href="pages/SCR-ADMIN-06-collect.html">
-    <span class="thumb"><img src="screens/SCR-ADMIN-06-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ADMIN-06</span><span class="nm">수집 현황<span class="state">출처 하나 실패</span></span><span class="ds">관리자 첫 화면. 실패 출처 빨간 줄, 출처별 상태 표, 지금 모으기, 채용·소식 관리 바로가기</span></span>
+    <span class="thumb"><img src="screens/SCR-ADMIN-06-collect-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-06</span><span class="nm">수집 현황</span><span class="ds">플랫폼별 표 · 가입 승인 대기 안내 상자 · 왼쪽 메뉴 &quot;가입 승인&quot;에 대기 수 배지</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ADMIN-06-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-06-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ADMIN-06-collect-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-06-collect-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-ADMIN-01-jobs.html">
-    <span class="thumb"><img src="screens/SCR-ADMIN-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ADMIN-01</span><span class="nm">채용 공고 관리<span class="state">숨김 직후</span></span><span class="ds">회사·공고 제목·마감·출처(노션/직접 등록)·상태·들어온 시각, 숨김/다시 보이기, 직접 등록만 수정·삭제</span></span>
+    <span class="thumb"><img src="screens/SCR-ADMIN-01-jobs-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-01</span><span class="nm">채용 공고 관리</span><span class="ds">공고 표(회사·제목·마감·플랫폼·상태·등록 시각) · [새 공고] · 수정·숨김·삭제</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ADMIN-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ADMIN-01-jobs-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-01-jobs-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-ADMIN-02-job-form.html">
-    <span class="thumb"><img src="screens/SCR-ADMIN-02-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ADMIN-02</span><span class="nm">채용 공고 수동 등록·수정<span class="state">P1 대안</span></span><span class="ds">회사·공고 제목·원문 링크·직무·경력·근무지·마감일·도메인(본문 칸 없음), 링크 오류 예시</span></span>
+    <span class="thumb"><img src="screens/SCR-ADMIN-02-job-form-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-02</span><span class="nm">채용 공고 등록·수정</span><span class="ds">기본 정보 / 조건 / 원문 본문(0 / 20,000) / 게시 상태</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ADMIN-02-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-02-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ADMIN-02-job-form-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-02-job-form-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-ADMIN-03-news.html">
-    <span class="thumb"><img src="screens/SCR-ADMIN-03-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ADMIN-03</span><span class="nm">소식 관리</span><span class="ds">제목·매체·분류·발행일·출처(노션 핀테크/노션 PM/긱뉴스/직접 등록)·상태, 숨김/다시 보이기</span></span>
+    <span class="thumb"><img src="screens/SCR-ADMIN-03-news-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-03</span><span class="nm">소식 관리</span><span class="ds">소식 표 · [새 소식] · 수정·삭제·숨김</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ADMIN-03-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-03-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ADMIN-03-news-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-03-news-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-ADMIN-04-news-form.html">
-    <span class="thumb"><img src="screens/SCR-ADMIN-04-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ADMIN-04</span><span class="nm">소식 수동 등록·수정<span class="state">P1 대안</span></span><span class="ds">매체·제목·원문 링크·분류·발행일·한 줄 요약(새 소식, 빈 상태)</span></span>
+    <span class="thumb"><img src="screens/SCR-ADMIN-04-news-form-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-04</span><span class="nm">소식 등록·수정</span><span class="ds">기본 정보 / 원문 본문 / 게시 상태</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ADMIN-04-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-04-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ADMIN-04-news-form-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-04-news-form-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-ADMIN-07-notices.html">
+    <span class="thumb"><img src="screens/SCR-ADMIN-07-notices-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-07</span><span class="nm">공지 등록·관리</span><span class="ds">[공지 등록] · 공지 표(제목·작성일·고정·[고정 켜기/끄기]·수정·삭제)</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-ADMIN-07-notices-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-07-notices-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/SCR-ADMIN-08-approvals.html">
+    <span class="thumb"><img src="screens/SCR-ADMIN-08-approvals-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-08</span><span class="nm">가입 승인</span><span class="ds">대기 수 배지 · 줄마다 [승인] [수강생으로 바꿔 승인] [거절]</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/SCR-ADMIN-08-approvals-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-08-approvals-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-ADMIN-05-users.html">
-    <span class="thumb"><img src="screens/SCR-ADMIN-05-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ADMIN-05</span><span class="nm">회원 관리<span class="state">P1</span></span><span class="ds">회원 표(이름·역할·가입일·프로필 등록 여부·상태), 정지·해제, 역할 바꾸기</span></span>
+    <span class="thumb"><img src="screens/SCR-ADMIN-05-users-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ADMIN-05</span><span class="nm">회원 관리</span><span class="ds">회원 구분·역할 · 구분 바꾸기 · 관리자 지정/해제 · 이용 정지</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ADMIN-05-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-05-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ADMIN-05-users-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ADMIN-05-users-mobile.png">모바일 PNG</a></div>
 </li></ul></section><section class="grp" id="g7"><h2>기타<span>3</span></h2><ul class="list"><li class="item">
   <a class="main" href="pages/SCR-ETC-01-privacy.html">
-    <span class="thumb"><img src="screens/SCR-ETC-01-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ETC-01</span><span class="nm">개인정보 처리방침</span><span class="ds">읽기 폭 760px 정적 글, 표는 모바일에서 가로 스크롤</span></span>
+    <span class="thumb"><img src="screens/SCR-ETC-01-privacy-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ETC-01</span><span class="nm">개인정보 처리방침</span><span class="ds">정적 글(헤더 [로그인] 보임)</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ETC-01-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ETC-01-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ETC-01-privacy-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ETC-01-privacy-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-ETC-02-terms.html">
-    <span class="thumb"><img src="screens/SCR-ETC-02-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ETC-02</span><span class="nm">이용약관</span><span class="ds">처리방침과 같은 정적 글 틀</span></span>
+    <span class="thumb"><img src="screens/SCR-ETC-02-terms-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ETC-02</span><span class="nm">이용약관</span><span class="ds">정적 글</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ETC-02-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ETC-02-mobile.png">모바일 PNG</a></div>
+  <div class="pngs"><a href="screens/SCR-ETC-02-terms-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ETC-02-terms-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
   <a class="main" href="pages/SCR-ETC-03-404.html">
-    <span class="thumb"><img src="screens/SCR-ETC-03-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">SCR-ETC-03</span><span class="nm">찾을 수 없음</span><span class="ds">말풍선 404, 한 줄 안내, 홈으로</span></span>
+    <span class="thumb"><img src="screens/SCR-ETC-03-404-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">SCR-ETC-03</span><span class="nm">찾을 수 없음</span><span class="ds">안내 + 홈으로</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/SCR-ETC-03-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ETC-03-mobile.png">모바일 PNG</a></div>
-</li></ul></section><section class="grp" id="g8"><h2>공통 요소<span>4</span></h2><ul class="list"><li class="item">
+  <div class="pngs"><a href="screens/SCR-ETC-03-404-desktop.png">데스크톱 PNG</a><a href="screens/SCR-ETC-03-404-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="grp" id="g8"><h2>공통 요소<span>14</span></h2><ul class="list"><li class="item">
+  <a class="main" href="pages/CMP-00-components.html">
+    <span class="thumb"><img src="screens/CMP-00-components-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP</span><span class="nm">공통 요소 모음</span><span class="ds">CMP-HEADER·BANNER-PROFILE·BANNER-PENDING·BANNER-LOGIN·TAG·TAG-NOTICE·AS-SELECT·BADGE-APPROVAL·NOTI-BELL·AVATAR·LIKE·SCRAP·DEADLINE·NEW·PAGINATION·EMPTY·PROFILE-CARD·STAFF-CARD·FOOTER</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-00-components-desktop.png">데스크톱 PNG</a><a href="screens/CMP-00-components-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/CMP-GATE-LOGIN.html">
+    <span class="thumb"><img src="screens/CMP-GATE-LOGIN-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-GATE-LOGIN</span><span class="nm">로그인 필요 창</span><span class="ds">사람 아이콘 + &quot;로그인이 필요해요&quot; + [Google로 계속하기] · 닫기 X</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-GATE-LOGIN-desktop.png">데스크톱 PNG</a><a href="screens/CMP-GATE-LOGIN-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
   <a class="main" href="pages/CMP-GATE-PROFILE.html">
     <span class="thumb"><img src="screens/CMP-GATE-PROFILE-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">CMP-GATE-PROFILE</span><span class="nm">프로필 등록 필요 창</span><span class="ds">미등록 사용자가 쓰기·댓글·하트·스크랩·수강생을 누를 때</span></span>
+    <span class="txt"><span class="sid">CMP-GATE-PROFILE</span><span class="nm">프로필 등록 필요 창</span><span class="ds">&quot;프로필을 등록하면 함께할 수 있어요&quot; + 이유 한 줄 + [프로필 등록하기]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
   <div class="pngs"><a href="screens/CMP-GATE-PROFILE-desktop.png">데스크톱 PNG</a><a href="screens/CMP-GATE-PROFILE-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
+  <a class="main" href="pages/CMP-GATE-PENDING.html">
+    <span class="thumb"><img src="screens/CMP-GATE-PENDING-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-GATE-PENDING</span><span class="nm">승인 대기 안내 창</span><span class="ds">&quot;관리자 승인을 기다리고 있어요&quot; + [확인] (뒤에 승인 대기 띠 CMP-BANNER-PENDING)</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-GATE-PENDING-desktop.png">데스크톱 PNG</a><a href="screens/CMP-GATE-PENDING-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/CMP-MEMBER-MODAL.html">
+    <span class="thumb"><img src="screens/CMP-MEMBER-MODAL-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-MEMBER-MODAL</span><span class="nm">카드 창<span class="state">수강생 카드</span></span><span class="ds">글쓴이 이름을 누르면 수강생 목록 카드와 같은 카드 한 장이 가운데 창으로(페이지 이동 없음)</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-MEMBER-MODAL-desktop.png">데스크톱 PNG</a><a href="screens/CMP-MEMBER-MODAL-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/CMP-STAFF-CARD.html">
+    <span class="thumb"><img src="screens/CMP-STAFF-CARD-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-STAFF-CARD</span><span class="nm">강사·매니저 간단 카드<span class="state">강사</span></span><span class="ds">사진 · 이름 + 파랑 배지 · 상태 메시지만</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-STAFF-CARD-desktop.png">데스크톱 PNG</a><a href="screens/CMP-STAFF-CARD-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/CMP-STAFF-CARD-manager.html">
+    <span class="thumb"><img src="screens/CMP-STAFF-CARD-manager-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-STAFF-CARD</span><span class="nm">강사·매니저 간단 카드<span class="state">매니저</span></span><span class="ds">청록 배지</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-STAFF-CARD-manager-desktop.png">데스크톱 PNG</a><a href="screens/CMP-STAFF-CARD-manager-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
   <a class="main" href="pages/CMP-CONFIRM.html">
     <span class="thumb"><img src="screens/CMP-CONFIRM-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">CMP-CONFIRM</span><span class="nm">확인 창</span><span class="ds">글 삭제 확인. 취소 회색, 삭제만 빨간 채움</span></span>
+    <span class="txt"><span class="sid">CMP-CONFIRM</span><span class="nm">확인 창</span><span class="ds">질문 한 줄 + [취소][삭제]</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
   <div class="pngs"><a href="screens/CMP-CONFIRM-desktop.png">데스크톱 PNG</a><a href="screens/CMP-CONFIRM-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
+  <a class="main" href="pages/CMP-TOAST.html">
+    <span class="thumb"><img src="screens/CMP-TOAST-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-TOAST</span><span class="nm">알림 토스트</span><span class="ds">아래 가운데 어두운 알약, 3초</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-TOAST-desktop.png">데스크톱 PNG</a><a href="screens/CMP-TOAST-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/CMP-NOTI-POPOVER.html">
+    <span class="thumb"><img src="screens/CMP-NOTI-POPOVER-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-NOTI-BELL·CMP-NOTI-POPOVER</span><span class="nm">알림 종과 팝오버</span><span class="ds">폭 420px · [모두 읽음] · 탭 [전체][댓글][마감] · 안 읽음 점</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-NOTI-POPOVER-desktop.png">데스크톱 PNG</a><a href="screens/CMP-NOTI-POPOVER-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/CMP-HEADER-MENU.html">
+    <span class="thumb"><img src="screens/CMP-HEADER-MENU-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-HEADER</span><span class="nm">내 메뉴 펼침<span class="state">관리자</span></span><span class="ds">마이페이지·관리자(가입 승인 대기 수 배지)·로그아웃</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-HEADER-MENU-desktop.png">데스크톱 PNG</a><a href="screens/CMP-HEADER-MENU-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
+  <a class="main" href="pages/CMP-HEADER-MENU-pending.html">
+    <span class="thumb"><img src="screens/CMP-HEADER-MENU-pending-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-HEADER</span><span class="nm">내 메뉴 펼침<span class="state">승인 대기</span></span><span class="ds">내 프로필·로그아웃, 머리에 &quot;강사 · 승인 대기&quot;</span></span>
+    <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
+  </a>
+  <div class="pngs"><a href="screens/CMP-HEADER-MENU-pending-desktop.png">데스크톱 PNG</a><a href="screens/CMP-HEADER-MENU-pending-mobile.png">모바일 PNG</a></div>
+</li><li class="item">
   <a class="main" href="pages/CMP-DRAWER.html">
     <span class="thumb"><img src="screens/CMP-DRAWER-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">CMP-HEADER</span><span class="nm">모바일 메뉴 서랍</span><span class="ds">모바일 ☰을 누르면 오른쪽에서 열리는 메뉴(데스크톱은 쓰지 않음)</span></span>
+    <span class="txt"><span class="sid">CMP-HEADER (모바일)</span><span class="nm">메뉴 서랍</span><span class="ds">☰을 누르면 오른쪽에서 열려요(메뉴 4개 · 마이페이지 · 로그아웃)</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
   <div class="pngs"><a href="screens/CMP-DRAWER-desktop.png">데스크톱 PNG</a><a href="screens/CMP-DRAWER-mobile.png">모바일 PNG</a></div>
 </li><li class="item">
-  <a class="main" href="pages/CMP-00-components.html">
-    <span class="thumb"><img src="screens/CMP-00-components-mobile.png" alt="" loading="lazy"></span>
-    <span class="txt"><span class="sid">CMP</span><span class="nm">공통 요소 모음</span><span class="ds">IA 3.1절 공통 요소 18개: 헤더·안내 띠·게이트·확인·토스트·카드·하트·스크랩·마감·NEW·운영진 배지·알림 점 등</span></span>
+  <a class="main" href="pages/CMP-DRAWER-admin.html">
+    <span class="thumb"><img src="screens/CMP-DRAWER-admin-mobile.png" alt="" loading="lazy"></span>
+    <span class="txt"><span class="sid">CMP-HEADER (모바일)</span><span class="nm">메뉴 서랍<span class="state">관리자</span></span><span class="ds">관리자 메뉴 + 가입 승인 대기 수</span></span>
     <svg class="icon " aria-hidden="true"><use href="#i-chevron-right"/></svg>
   </a>
-  <div class="pngs"><a href="screens/CMP-00-components-desktop.png">데스크톱 PNG</a><a href="screens/CMP-00-components-mobile.png">모바일 PNG</a></div>
-</li></ul></section>
-<p class="foot">가짜 데이터의 사람·회사·뉴스레터 이름은 모두 지어낸 것이에요. 기준 문서: docs/IA.md (2026-12-18 초안)</p></main>
+  <div class="pngs"><a href="screens/CMP-DRAWER-admin-desktop.png">데스크톱 PNG</a><a href="screens/CMP-DRAWER-admin-mobile.png">모바일 PNG</a></div>
+</li></ul></section><section class="map" id="map"><h2>IA 화면 목록 ↔ 시안 대응표</h2><p>docs/IA.md 3절의 화면 26개(SCR-MEM-02는 삭제)와 3.1절 공통 요소 28개가 모두 시안에 있어요.</p><div class="tbl-scroll"><table><thead><tr><th>화면 ID</th><th>이름</th><th>시안</th></tr></thead><tbody><tr><td><b>SCR-HOME-01</b></td><td>홈</td><td><a href="pages/SCR-HOME-01-home.html">SCR-HOME-01-home</a><a href="pages/SCR-HOME-01-home-guest.html">SCR-HOME-01-home-guest</a><a href="pages/SCR-HOME-01-home-noprofile.html">SCR-HOME-01-home-noprofile</a><a href="pages/SCR-HOME-01-home-pending.html">SCR-HOME-01-home-pending</a></td></tr><tr><td><b>SCR-AUTH-01</b></td><td>로그인</td><td><a href="pages/SCR-AUTH-01-login.html">SCR-AUTH-01-login</a><a href="pages/SCR-AUTH-01-login-error.html">SCR-AUTH-01-login-error</a></td></tr><tr><td><b>SCR-AUTH-02</b></td><td>가입 동의 + 회원 구분</td><td><a href="pages/SCR-AUTH-02-signup.html">SCR-AUTH-02-signup</a><a href="pages/SCR-AUTH-02-signup-staff.html">SCR-AUTH-02-signup-staff</a><a href="pages/SCR-AUTH-02-signup-rejected.html">SCR-AUTH-02-signup-rejected</a></td></tr><tr><td><b>SCR-PROF-01</b></td><td>프로필 등록</td><td><a href="pages/SCR-PROF-01-onboarding.html">SCR-PROF-01-onboarding</a><a href="pages/SCR-PROF-01-onboarding-staff.html">SCR-PROF-01-onboarding-staff</a></td></tr><tr><td><b>SCR-BOARD-01</b></td><td>게시판 목록</td><td><a href="pages/SCR-BOARD-01-board.html">SCR-BOARD-01-board</a><a href="pages/SCR-BOARD-01-board-guest.html">SCR-BOARD-01-board-guest</a><a href="pages/SCR-BOARD-01-board-noprofile.html">SCR-BOARD-01-board-noprofile</a><a href="pages/SCR-BOARD-01-board-pending.html">SCR-BOARD-01-board-pending</a><a href="pages/SCR-BOARD-01-board-empty.html">SCR-BOARD-01-board-empty</a></td></tr><tr><td><b>SCR-BOARD-02</b></td><td>게시글 상세</td><td><a href="pages/SCR-BOARD-02-post.html">SCR-BOARD-02-post</a><a href="pages/SCR-BOARD-02-post-mine.html">SCR-BOARD-02-post-mine</a><a href="pages/SCR-BOARD-02-post-noprofile.html">SCR-BOARD-02-post-noprofile</a><a href="pages/SCR-BOARD-02-post-pending.html">SCR-BOARD-02-post-pending</a><a href="pages/SCR-BOARD-02-post-notice.html">SCR-BOARD-02-post-notice</a><a href="pages/SCR-BOARD-02-post-notice-admin.html">SCR-BOARD-02-post-notice-admin</a></td></tr><tr><td><b>SCR-BOARD-03</b></td><td>글쓰기</td><td><a href="pages/SCR-BOARD-03-write.html">SCR-BOARD-03-write</a><a href="pages/SCR-BOARD-03-write-notice.html">SCR-BOARD-03-write-notice</a></td></tr><tr><td><b>SCR-BOARD-04</b></td><td>글 수정</td><td><a href="pages/SCR-BOARD-04-edit.html">SCR-BOARD-04-edit</a></td></tr><tr><td><b>SCR-MEM-01</b></td><td>수강생 목록</td><td><a href="pages/SCR-MEM-01-members.html">SCR-MEM-01-members</a><a href="pages/SCR-MEM-01-members-noprofile.html">SCR-MEM-01-members-noprofile</a><a href="pages/SCR-MEM-01-members-pending.html">SCR-MEM-01-members-pending</a><a href="pages/SCR-MEM-01-members-empty.html">SCR-MEM-01-members-empty</a></td></tr><tr><td><b>SCR-JOB-01</b></td><td>채용 공고</td><td><a href="pages/SCR-JOB-01-jobs.html">SCR-JOB-01-jobs</a><a href="pages/SCR-JOB-01-jobs-guest.html">SCR-JOB-01-jobs-guest</a><a href="pages/SCR-JOB-01-jobs-pending.html">SCR-JOB-01-jobs-pending</a><a href="pages/SCR-JOB-01-jobs-domain.html">SCR-JOB-01-jobs-domain</a><a href="pages/SCR-JOB-01-jobs-domain-picked.html">SCR-JOB-01-jobs-domain-picked</a><a href="pages/SCR-JOB-01-jobs-filtered.html">SCR-JOB-01-jobs-filtered</a><a href="pages/SCR-JOB-01-jobs-empty.html">SCR-JOB-01-jobs-empty</a></td></tr><tr><td><b>SCR-JOB-02</b></td><td>채용 공고 상세</td><td><a href="pages/SCR-JOB-02-job-detail.html">SCR-JOB-02-job-detail</a><a href="pages/SCR-JOB-02-job-detail-closed.html">SCR-JOB-02-job-detail-closed</a></td></tr><tr><td><b>SCR-NEWS-01</b></td><td>소식</td><td><a href="pages/SCR-NEWS-01-news.html">SCR-NEWS-01-news</a><a href="pages/SCR-NEWS-01-news-guest.html">SCR-NEWS-01-news-guest</a><a href="pages/SCR-NEWS-01-news-empty.html">SCR-NEWS-01-news-empty</a></td></tr><tr><td><b>SCR-NEWS-02</b></td><td>소식 상세</td><td><a href="pages/SCR-NEWS-02-news-detail.html">SCR-NEWS-02-news-detail</a><a href="pages/SCR-NEWS-02-news-detail-guest.html">SCR-NEWS-02-news-detail-guest</a><a href="pages/SCR-NEWS-02-news-detail-dev.html">SCR-NEWS-02-news-detail-dev</a></td></tr><tr><td><b>SCR-MY-01</b></td><td>마이페이지</td><td><a href="pages/SCR-MY-01-mypage.html">SCR-MY-01-mypage</a><a href="pages/SCR-MY-01-mypage-empty.html">SCR-MY-01-mypage-empty</a><a href="pages/SCR-MY-01-mypage-pending.html">SCR-MY-01-mypage-pending</a></td></tr><tr><td><b>SCR-MY-02</b></td><td>프로필 수정</td><td><a href="pages/SCR-MY-02-profile-edit.html">SCR-MY-02-profile-edit</a></td></tr><tr><td><b>SCR-ADMIN-01</b></td><td>채용 공고 관리</td><td><a href="pages/SCR-ADMIN-01-jobs.html">SCR-ADMIN-01-jobs</a></td></tr><tr><td><b>SCR-ADMIN-02</b></td><td>채용 공고 등록·수정</td><td><a href="pages/SCR-ADMIN-02-job-form.html">SCR-ADMIN-02-job-form</a></td></tr><tr><td><b>SCR-ADMIN-03</b></td><td>소식 관리</td><td><a href="pages/SCR-ADMIN-03-news.html">SCR-ADMIN-03-news</a></td></tr><tr><td><b>SCR-ADMIN-04</b></td><td>소식 등록·수정</td><td><a href="pages/SCR-ADMIN-04-news-form.html">SCR-ADMIN-04-news-form</a></td></tr><tr><td><b>SCR-ADMIN-05</b></td><td>회원 관리</td><td><a href="pages/SCR-ADMIN-05-users.html">SCR-ADMIN-05-users</a></td></tr><tr><td><b>SCR-ADMIN-06</b></td><td>수집 현황</td><td><a href="pages/SCR-ADMIN-06-collect.html">SCR-ADMIN-06-collect</a></td></tr><tr><td><b>SCR-ADMIN-07</b></td><td>공지 등록·관리</td><td><a href="pages/SCR-ADMIN-07-notices.html">SCR-ADMIN-07-notices</a></td></tr><tr><td><b>SCR-ADMIN-08</b></td><td>가입 승인</td><td><a href="pages/SCR-ADMIN-08-approvals.html">SCR-ADMIN-08-approvals</a></td></tr><tr><td><b>SCR-ETC-01</b></td><td>개인정보 처리방침</td><td><a href="pages/SCR-ETC-01-privacy.html">SCR-ETC-01-privacy</a></td></tr><tr><td><b>SCR-ETC-02</b></td><td>이용약관</td><td><a href="pages/SCR-ETC-02-terms.html">SCR-ETC-02-terms</a></td></tr><tr><td><b>SCR-ETC-03</b></td><td>찾을 수 없음</td><td><a href="pages/SCR-ETC-03-404.html">SCR-ETC-03-404</a></td></tr><tr class="gone"><td><b>SCR-MEM-02</b></td><td>수강생 프로필</td><td>삭제된 화면(2026-12-18) — 시안 폐기, 카드 창(CMP-MEMBER-MODAL)이 대신해요</td></tr><tr class="gone"><td><b>(없어진 화면)</b></td><td>강사·매니저 이메일 관리</td><td>회원 구분 선택 + 관리자 승인으로 대체 — 시안 없음(만든 적 없음). 프로토타입의 <code>/admin/staff</code>는 아직 남아 있어요</td></tr></tbody></table></div><h2 style="margin-top:24px">IA 3.1절 공통 요소 ↔ 시안</h2><div class="tbl-scroll"><table><thead><tr><th>ID</th><th>이름</th><th>시안</th></tr></thead><tbody><tr><td><b>CMP-HEADER</b></td><td>헤더</td><td><a href="pages/CMP-HEADER-MENU.html">CMP-HEADER-MENU</a><a href="pages/CMP-HEADER-MENU-pending.html">CMP-HEADER-MENU-pending</a><a href="pages/CMP-DRAWER.html">CMP-DRAWER</a><a href="pages/CMP-DRAWER-admin.html">CMP-DRAWER-admin</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-BANNER-PROFILE</b></td><td>프로필 등록 안내 띠</td><td><a href="pages/SCR-HOME-01-home-noprofile.html">SCR-HOME-01-home-noprofile</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-BANNER-LOGIN</b></td><td>로그인 안내 띠</td><td><a href="pages/SCR-BOARD-01-board-guest.html">SCR-BOARD-01-board-guest</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-GATE-LOGIN</b></td><td>로그인 필요 창</td><td><a href="pages/CMP-GATE-LOGIN.html">CMP-GATE-LOGIN</a></td></tr><tr><td><b>CMP-GATE-PROFILE</b></td><td>프로필 등록 필요 창</td><td><a href="pages/CMP-GATE-PROFILE.html">CMP-GATE-PROFILE</a></td></tr><tr><td><b>CMP-BANNER-PENDING</b></td><td>승인 대기 띠</td><td><a href="pages/SCR-HOME-01-home-pending.html">SCR-HOME-01-home-pending</a><a href="pages/CMP-GATE-PENDING.html">CMP-GATE-PENDING</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-GATE-PENDING</b></td><td>승인 대기 안내 창</td><td><a href="pages/CMP-GATE-PENDING.html">CMP-GATE-PENDING</a></td></tr><tr><td><b>CMP-STAFF-CARD</b></td><td>강사·매니저 간단 카드</td><td><a href="pages/CMP-STAFF-CARD.html">CMP-STAFF-CARD</a><a href="pages/CMP-STAFF-CARD-manager.html">CMP-STAFF-CARD-manager</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-TAG-NOTICE</b></td><td>공지 태그·핀</td><td><a href="pages/SCR-BOARD-01-board.html">SCR-BOARD-01-board</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-AS-SELECT</b></td><td>댓글 작성 이름 선택</td><td><a href="pages/SCR-BOARD-02-post-notice-admin.html">SCR-BOARD-02-post-notice-admin</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-BADGE-APPROVAL</b></td><td>가입 승인 대기 수 배지</td><td><a href="pages/SCR-ADMIN-06-collect.html">SCR-ADMIN-06-collect</a><a href="pages/CMP-HEADER-MENU.html">CMP-HEADER-MENU</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-CONFIRM</b></td><td>확인 창</td><td><a href="pages/CMP-CONFIRM.html">CMP-CONFIRM</a></td></tr><tr><td><b>CMP-TOAST</b></td><td>알림 토스트</td><td><a href="pages/CMP-TOAST.html">CMP-TOAST</a></td></tr><tr><td><b>CMP-PROFILE-CARD</b></td><td>프로필 카드</td><td><a href="pages/SCR-MEM-01-members.html">SCR-MEM-01-members</a><a href="pages/SCR-PROF-01-onboarding.html">SCR-PROF-01-onboarding</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-MEMBER-MODAL</b></td><td>카드 창(모달)</td><td><a href="pages/CMP-MEMBER-MODAL.html">CMP-MEMBER-MODAL</a><a href="pages/CMP-STAFF-CARD.html">CMP-STAFF-CARD</a></td></tr><tr><td><b>CMP-AVATAR</b></td><td>아바타</td><td><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-TAG</b></td><td>태그 칩</td><td><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-LIKE</b></td><td>좋아요 버튼</td><td><a href="pages/SCR-BOARD-02-post.html">SCR-BOARD-02-post</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-SOURCE-BODY</b></td><td>본문 영역(채용·소식 원문 본문)</td><td><a href="pages/SCR-JOB-02-job-detail.html">SCR-JOB-02-job-detail</a><a href="pages/SCR-NEWS-02-news-detail.html">SCR-NEWS-02-news-detail</a></td></tr><tr><td><b>CMP-SCRAP</b></td><td>스크랩 버튼</td><td><a href="pages/SCR-JOB-01-jobs.html">SCR-JOB-01-jobs</a><a href="pages/SCR-NEWS-01-news.html">SCR-NEWS-01-news</a><a href="pages/SCR-JOB-02-job-detail.html">SCR-JOB-02-job-detail</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-EMPTY</b></td><td>빈 상태</td><td><a href="pages/SCR-BOARD-01-board-empty.html">SCR-BOARD-01-board-empty</a><a href="pages/SCR-MEM-01-members-empty.html">SCR-MEM-01-members-empty</a><a href="pages/SCR-NEWS-01-news-empty.html">SCR-NEWS-01-news-empty</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-PAGINATION</b></td><td>쪽 번호</td><td><a href="pages/SCR-BOARD-01-board.html">SCR-BOARD-01-board</a><a href="pages/SCR-JOB-01-jobs.html">SCR-JOB-01-jobs</a><a href="pages/SCR-NEWS-01-news.html">SCR-NEWS-01-news</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-FOOTER</b></td><td>푸터</td><td><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-ADMIN-DOT</b></td><td>관리자 알림 점</td><td><a href="pages/SCR-ADMIN-06-collect.html">SCR-ADMIN-06-collect</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-NOTI-BELL</b></td><td>알림 종 버튼</td><td><a href="pages/CMP-NOTI-POPOVER.html">CMP-NOTI-POPOVER</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-NOTI-POPOVER</b></td><td>알림 팝오버</td><td><a href="pages/CMP-NOTI-POPOVER.html">CMP-NOTI-POPOVER</a></td></tr><tr><td><b>CMP-DEADLINE</b></td><td>마감 표시</td><td><a href="pages/SCR-JOB-01-jobs.html">SCR-JOB-01-jobs</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr><tr><td><b>CMP-NEW</b></td><td>새 글 표시(P1)</td><td><a href="pages/SCR-NEWS-01-news.html">SCR-NEWS-01-news</a><a href="pages/CMP-00-components.html">CMP-00-components</a></td></tr></tbody></table></div></section>
+<p class="foot">가짜 데이터의 사람·회사·뉴스레터 이름은 모두 지어낸 것이에요. 기준 문서: docs/IA.md (2026-12-19), 화면 값: 프로토타입 + DESIGN.md</p></main>
 </body>
 </html>
