@@ -1,13 +1,34 @@
 /**
- * 채용·소식 상세: GET /jobs/:id(로그인), GET /news/:id(공개)(LIVE-PLAN 4.4절).
- * 담당: W3. 지금은 S0가 만든 빈 모양이다. app.ts가 이미 '/api'에 붙여 두었으니 app.ts는 고치지 않아도 된다.
- * 각 주소에는 guards.ts의 검사 하나(needLogin·needConsent·needProfile)를 붙인다. 입력은 zod로 검사한다.
+ * 채용·소식 상세: GET /jobs/:id(로그인), GET /news/:id(공개)(LIVE-PLAN 4.4절). 담당: W3.
+ * 숨김은 ADMIN만 받고 나머지는 404. 지운 것·없는 번호도 404(SPEC NEWS-03 "찾을 수 없는 소식이에요").
  */
 import { Hono } from 'hono';
-import type { AppEnv } from '../http.js';
+import type { JobResponse, NewsResponse } from '../../src/live/contract.js';
+import { needLogin } from '../guards.js';
+import { fail, type AppEnv } from '../http.js';
+import { loadJob, loadNews } from '../load/feeds.js';
 import type { RouteDeps } from './deps.js';
 
-export function feedRoutes(_deps: RouteDeps): Hono<AppEnv> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function feedRoutes({ pool }: RouteDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+
+  app.get('/jobs/:id', needLogin, async (c) => {
+    const id = c.req.param('id');
+    const job = UUID.test(id) ? await loadJob(pool, c.get('viewer'), id) : null;
+    if (!job) return fail(c, 404, 'not_found', 'job not found');
+    const body: JobResponse = { job };
+    return c.json(body);
+  });
+
+  app.get('/news/:id', async (c) => {
+    const id = c.req.param('id');
+    const news = UUID.test(id) ? await loadNews(pool, c.get('viewer'), id) : null;
+    if (!news) return fail(c, 404, 'not_found', 'news not found');
+    const body: NewsResponse = { news };
+    return c.json(body);
+  });
+
   return app;
 }
