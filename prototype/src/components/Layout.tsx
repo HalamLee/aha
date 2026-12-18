@@ -1,7 +1,8 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { currentHref, navigate } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { displayName, failedSources } from '../store/selectors'
+import { USER_TYPE_NAME } from '../mock'
+import { displayName, failedSources, typeOf } from '../store/selectors'
 import { Avatar } from './bits'
 import { Icon, LogoMark, type IconName } from './Icon'
 import { NotificationCenter } from './NotificationCenter'
@@ -44,7 +45,7 @@ function MeMenu({ onClose }: { onClose: () => void }) {
   }, [onClose])
   return (
     <div className="me-menu" role="menu" onClick={(e) => e.stopPropagation()}>
-      <div className="me-menu-head"><b>{displayName(me)}</b><span>{state === 'noprofile' ? '프로필 미등록' : state === 'admin' ? '관리자' : '수강생'}</span></div>
+      <div className="me-menu-head"><b>{displayName(me)}</b><span>{state === 'noprofile' ? '프로필 미등록' : `${state === 'admin' ? '관리자 · ' : ''}${USER_TYPE_NAME[typeOf(me)]}`}</span></div>
       <a role="menuitem" href="#/me" onClick={onClose}><Icon name="user" size="sm" />마이페이지</a>
       {state === 'admin' && <a role="menuitem" href="#/admin" onClick={onClose}><Icon name="settings" size="sm" />관리자{dot && <span className="alert-dot static" aria-label="수집 실패 알림" />}</a>}
       <button role="menuitem" onClick={() => { onClose(); logout() }}><Icon name="logout" size="sm" />로그아웃</button>

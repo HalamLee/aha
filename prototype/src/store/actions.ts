@@ -1,5 +1,6 @@
-import type { Category, Comment, Db, Job, News, Post, Profile, Scrap } from '../mock'
+import type { Category, Comment, Db, Job, News, Post, Profile, Role, Scrap, StaffType, UserType } from '../mock'
 import { nowIso } from '../lib/time'
+import { staffTypeOf } from './selectors'
 
 // 데이터를 바꾸는 순수 함수들이에요. 항상 새 객체를 돌려줘요(원본은 그대로).
 // 실제 서비스에서는 이 자리가 서버 API 호출로 바뀌어요.
@@ -7,15 +8,24 @@ import { nowIso } from '../lib/time'
 export const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const mapById = <T extends { id: string }>(list: T[], id: string, fn: (x: T) => T) => list.map((x) => (x.id === id ? fn(x) : x))
 
+/** 프로필 저장. 처음 등록할 때 유형이 정해져요: 관리자가 미리 등록한 이메일이면 그 유형, 아니면 수강생.
+ *  매니저·강사는 사진·이름·상태 메시지만 넘겨요(이전에 있던 수강생 항목은 지우지 않고 화면에서만 안 써요). */
 export function saveProfile(db: Db, userId: string, profile: Omit<Profile, 'registeredAt' | 'updatedAt'>): Db {
   const now = nowIso()
-  return { ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: { ...profile, registeredAt: u.profile?.registeredAt ?? now, updatedAt: now } })) }
+  return {
+    ...db,
+    users: mapById(db.users, userId, (u) => ({
+      ...u,
+      type: u.type ?? staffTypeOf(db, u.email) ?? 'STUDENT',
+      profile: { ...u.profile, ...profile, registeredAt: u.profile?.registeredAt ?? now, updatedAt: now },
+    })),
+  }
 }
 
 export const consent = (db: Db, userId: string): Db => ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, consentedAt: nowIso() })) })
 
 export const resetNewbie = (db: Db, userId: string): Db =>
-  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: undefined, consentedAt: u.consentedAt ?? nowIso() })) })
+  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: undefined, type: undefined, consentedAt: u.consentedAt ?? nowIso() })) })
 
 type PostInput = { category: Category; title: string; body: string; pinned?: boolean }
 /** 고정은 공지(관리자 모드 글)만 할 수 있어요 */
@@ -103,3 +113,37 @@ export function collectNow(db: Db): Db {
 }
 
 export const setUserStatus = (db: Db, id: string, status: 'active' | 'suspended'): Db => ({ ...db, users: mapById(db.users, id, (u) => ({ ...u, status })) })
+
+// ── 회원 관리: 유형·역할 (관리자만) ──
+
+/** 수강생 항목(참여 목적 등)이 있는 프로필인지 */
+export const hasStudentFields = (p?: Profile) => !!p?.goal && !!p.gender
+
+/** 유형 바꾸기. 수강생 → 매니저·강사는 수강생 항목을 지우지 않고 화면에서만 안 써요.
+ *  매니저·강사 → 수강생인데 수강생 항목이 없으면 "프로필 미등록"이 돼서 본인이 다시 채워요. */
+export const setUserType = (db: Db, id: string, type: UserType): Db =>
+  ({ ...db, users: mapById(db.users, id, (u) => ({ ...u, type, profile: type === 'STUDENT' && u.profile && !hasStudentFields(u.profile) ? undefined : u.profile })) })
+
+/** 역할 바꾸기. 관리자가 0명이 되는 변경은 막아요. */
+export function setUserRole(db: Db, id: string, role: Role): Db {
+  if (role === 'MEMBER' && db.users.filter((u) => u.isAdmin).length <= 1 && db.users.find((u) => u.id === id)?.isAdmin) return db
+  return { ...db, users: mapById(db.users, id, (u) => ({ ...u, role, isAdmin: role === 'ADMIN' })) }
+}
+
+// ── 강사·매니저 이메일 (관리자 화면에서만 보여요) ──
+const sameEmail = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+
+/** 등록하면 그 이메일로 이미 가입한 회원의 유형도 바로 바뀌어요 */
+export function setStaffEmail(db: Db, email: string, type: StaffType): Db {
+  const e = email.trim()
+  const has = db.staffEmails.some((s) => sameEmail(s.email, e))
+  const staffEmails = has
+    ? db.staffEmails.map((s) => (sameEmail(s.email, e) ? { ...s, type } : s))
+    : [{ email: e, type, createdAt: nowIso() }, ...db.staffEmails]
+  const member = db.users.find((u) => u.type && sameEmail(u.email, e))
+  return member ? setUserType({ ...db, staffEmails }, member.id, type) : { ...db, staffEmails }
+}
+
+/** 지워도 이미 가입한 사람의 유형은 그대로예요(바꾸려면 회원 관리에서) */
+export const removeStaffEmail = (db: Db, email: string): Db =>
+  ({ ...db, staffEmails: db.staffEmails.filter((s) => !sameEmail(s.email, email)) })

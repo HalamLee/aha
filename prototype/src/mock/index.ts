@@ -1,5 +1,5 @@
 import type { Db } from './types'
-import { ME_ID, seedUsers } from './users'
+import { ME_ID, seedStaffEmails, seedUsers } from './users'
 import { seedComments, seedHearts, seedPosts } from './posts'
 import { seedJobs, seedNews, seedSources } from './feeds'
 
@@ -14,6 +14,7 @@ export function createSeed(): Db {
   const memberIds = users.filter((u) => u.profile && !u.isAdmin).map((u) => u.id)
   return {
     users,
+    staffEmails: seedStaffEmails(),
     posts: seedPosts(),
     comments: seedComments(),
     hearts: seedHearts(memberIds, ME_ID),

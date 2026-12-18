@@ -4,9 +4,21 @@ export type Goal = 'edu' | 'job' | 'both'
 export type Gender = 'f' | 'm'
 export type Tone = 1 | 2 | 3 | 4 | 5 // 아바타 바탕: 1 연두 · 2 하늘 · 3 호박 · 4 산호 · 5 회색
 
-export interface Profile {
+/** 회원 유형(LIVE-PLAN 2.6절). 역할(role)과 따로예요. 매니저·강사는 관리자가 미리 등록한 이메일로 정해져요 */
+export type UserType = 'MANAGER' | 'INSTRUCTOR' | 'STUDENT'
+export type StaffType = Exclude<UserType, 'STUDENT'>
+
+/** 모든 유형이 가진 프로필 항목: 사진 · 이름 · 상태 메시지 */
+export interface BaseProfile {
   name: string
   status: string
+  photo: string // 프로필 사진(dataURL, 256px 정사각형). 가입·저장할 때 꼭 있어야 해요
+  registeredAt: string
+  updatedAt: string
+}
+
+/** 수강생만 쓰는 프로필 항목. 매니저·강사에게는 없어요(유형이 수강생일 때만 읽어요) */
+export interface StudentFields {
   goal: Goal
   prevJobs: string[] // SPEC 4.4 직무 코드
   prevJobEtc?: string
@@ -19,10 +31,9 @@ export interface Profile {
   sido?: string
   sigungu?: string
   gender: Gender
-  photo: string // 프로필 사진(dataURL, 256px 정사각형). 가입·저장할 때 꼭 있어야 해요
-  registeredAt: string
-  updatedAt: string
 }
+
+export type Profile = BaseProfile & Partial<StudentFields>
 
 /** 역할: 관리자 판정의 유일한 근거(LIVE-PLAN 2.5절). isAdmin은 role === 'ADMIN'과 항상 같아요 */
 export type Role = 'MEMBER' | 'ADMIN'
@@ -33,6 +44,7 @@ export interface User {
   email: string // 화면에 보이지 않아요(관리자 회원 관리만)
   role: Role
   isAdmin: boolean
+  type?: UserType // 프로필을 등록할 때 정해져요(등록 전에는 없음). 바꾸는 건 관리자만
   status: 'active' | 'suspended'
   joinedAt: string
   consentedAt?: string // 가입 동의(AUTH-02)를 마친 시각
@@ -133,8 +145,16 @@ export interface Source {
   p1?: boolean
 }
 
+/** 관리자가 미리 등록한 강사·매니저 이메일. 관리자 화면에서만 보여요 */
+export interface StaffEmail {
+  email: string
+  type: StaffType
+  createdAt: string
+}
+
 export interface Db {
   users: User[]
+  staffEmails: StaffEmail[]
   posts: Post[]
   comments: Comment[]
   hearts: Record<string, string[]> // "post:p1" → 누른 회원 ID 목록

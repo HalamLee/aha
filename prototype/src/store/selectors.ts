@@ -1,4 +1,4 @@
-import type { Comment, Db, Job, News, Post, User } from '../mock'
+import type { Comment, Db, Job, News, Post, StaffType, User, UserType } from '../mock'
 import { deadlineOf } from '../lib/time'
 
 // 화면이 데이터를 읽는 방법을 한곳에 모았어요.
@@ -13,6 +13,12 @@ export function stateOf(user: User | undefined): DemoState {
 
 export const userById = (db: Db, id: string) => db.users.find((u) => u.id === id)
 export const displayName = (u?: User) => u?.profile?.name ?? u?.googleName ?? '탈퇴한 수강생'
+/** 회원 유형(프로필 등록 전이거나 옛 데이터면 수강생으로 봐요) */
+export const typeOf = (u?: User): UserType => u?.type ?? 'STUDENT'
+/** 이메일이 관리자가 미리 등록한 강사·매니저 이메일이면 그 유형 */
+export const staffTypeOf = (db: Db, email: string): StaffType | undefined =>
+  db.staffEmails.find((s) => s.email.toLowerCase() === email.trim().toLowerCase())?.type
+
 /** 관리자 모드로 쓴 글·댓글에 보이는 이름 */
 export const ADMIN_NAME = '관리자'
 /** 글·댓글 작성자 이름: 관리자 모드로 썼으면 "관리자", 아니면 쓴 사람 이름 */
@@ -60,9 +66,9 @@ export function threadsOf(db: Db, postId: string): Thread[] {
 export const isScrapped = (db: Db, userId: string | undefined, type: 'post' | 'job' | 'news', id: string) =>
   !!userId && db.scraps.some((s) => s.userId === userId && s.type === type && s.targetId === id)
 
-/** 등록한 수강생 목록(관리자 계정 제외): 프로필 등록 최신순, 나는 맨 앞, 정지된 사람 제외 */
+/** 수강생 목록: 유형이 수강생이고 프로필을 등록한 활성 회원(관리자 역할이어도 수강생이면 나와요). 매니저·강사는 안 나와요. 프로필 등록 최신순, 나는 맨 앞 */
 export function memberList(db: Db, meId?: string): User[] {
-  const list = db.users.filter((u) => u.profile && !u.isAdmin && u.status === 'active')
+  const list = db.users.filter((u) => u.profile && typeOf(u) === 'STUDENT' && u.status === 'active')
     .sort((a, b) => b.profile!.registeredAt.localeCompare(a.profile!.registeredAt))
   const me = list.find((u) => u.id === meId)
   return me ? [me, ...list.filter((u) => u !== me)] : list

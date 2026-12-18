@@ -30,6 +30,9 @@ export const domainName = (code: string, etc?: string) => (code === 'etc' && etc
 export const GOAL_NAME = { edu: '교육', job: '취업', both: '교육 + 취업 둘 다' } as const
 export const GENDER_NAME = { f: '여성', m: '남성' } as const
 
+export const USER_TYPE_NAME = { MANAGER: '매니저', INSTRUCTOR: '강사', STUDENT: '수강생' } as const
+export const USER_TYPE_TAG = { MANAGER: 'tag-meet', INSTRUCTOR: 'tag-info', STUDENT: 'tag-free' } as const
+
 export const CATEGORY_NAME = { free: '자유', meetup: '모임', info: '정보', ask: '문의/건의', notice: '공지' } as const
 export const CATEGORY_TAG = { free: 'tag-free', meetup: 'tag-meet', info: 'tag-info', ask: 'tag-ask', notice: 'tag-notice' } as const
 export const CATEGORY_HELP = {

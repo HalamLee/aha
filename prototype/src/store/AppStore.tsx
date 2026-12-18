@@ -40,8 +40,10 @@ function upgradeDemoData(saved: Saved): Saved {
   const upgrades = saved.upgrades ?? []
   // 'admin-mode': 관리자 모드(asAdmin·공지)와 관리자 계정이 가상 이름의 수강생으로 바뀐 것. 한 번만 해요.
   const adminDone = upgrades.includes('admin-mode')
+  // 'user-type': 회원 유형(수강생·매니저·강사)과 강사·매니저 이메일, 더미 매니저·강사. 한 번만 해요.
+  const typeDone = upgrades.includes('user-type')
   const toAdmin = (id: string) => (OLD_STAFF.includes(id) ? 's01' : id)
-  const users = saved.db.users.filter((u) => !OLD_STAFF.includes(u.id)).map((u) => {
+  const users: User[] = saved.db.users.filter((u) => !OLD_STAFF.includes(u.id)).map((u) => {
     const rest = u
     // 역할은 처음에는 예전 isAdmin에서 만들고, 그 뒤에는 저장된 값을 써요. isAdmin은 항상 role과 같아요.
     const role: Role = adminDone && (u.role === 'ADMIN' || u.role === 'MEMBER') ? u.role : u.isAdmin ? 'ADMIN' : 'MEMBER'
@@ -49,14 +51,20 @@ function upgradeDemoData(saved: Saved): Saved {
     let profile = rest.profile
     const sp = su?.profile
     if (sp && profile && profile.updatedAt === sp.updatedAt) profile = sp // 직접 고치지 않은 데모 수강생은 새 더미로 바꿔요
-    if (profile) {
+    const staff = !!u.type && u.type !== 'STUDENT' // 매니저·강사 프로필은 수강생 항목이 없어서 그대로 둬요
+    if (profile && !staff) {
       const { useGooglePhoto: _g, ...p } = profile as typeof profile & { useGooglePhoto?: boolean }
       const gender = (p.gender as string) === 'none' || !p.gender ? sp?.gender ?? 'f' : p.gender
-      profile = { ...p, gender, photo: p.photo || sp?.photo || makeAvatar(u.id.length + u.joinedAt.length, gender), prevDomains: mapDomains(p.prevDomains), wantDomains: mapDomains(p.wantDomains) }
+      profile = { ...p, gender, photo: p.photo || sp?.photo || makeAvatar(u.id.length + u.joinedAt.length, gender), prevDomains: mapDomains(p.prevDomains ?? []), wantDomains: mapDomains(p.wantDomains ?? []) }
     }
     if (!adminDone && u.id === 's01' && su?.profile && profile) profile = { ...profile, name: su.profile.name, status: su.profile.status }
-    return { ...rest, role, isAdmin: role === 'ADMIN', ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), profile }
+    // 유형이 없던 프로필 등록 회원은 수강생이에요(프로필 미등록 회원은 등록할 때 정해져요)
+    const type = !typeDone && !u.type && profile ? 'STUDENT' as const : u.type
+    return { ...rest, role, isAdmin: role === 'ADMIN', type, ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), profile }
   })
+  // 더미 매니저·강사가 없으면 넣어요(이미 있으면 건드리지 않아요)
+  if (!typeDone) for (const su of seed.users) if (su.type && su.type !== 'STUDENT' && !users.some((x) => x.id === su.id)) users.push(su)
+  const savedPostIds = new Set(saved.db.posts.map((p) => p.id))
   const posts = saved.db.posts.map((p) => {
     const s = seed.posts.find((x) => x.id === p.id)
     const stale = !isHtmlBody(p.body) && s && isHtmlBody(s.body)
@@ -73,6 +81,9 @@ function upgradeDemoData(saved: Saved): Saved {
     ...c, authorId: toAdmin(c.authorId), body: c.id === 'c52' ? c.body.replace(/^@송유진 /, '') : c.body,
     ...(!adminDone && !c.updatedAt && seed.comments.find((x) => x.id === c.id)?.asAdmin ? { asAdmin: true } : {}),
   }))
+  // 더미 매니저·강사가 쓴 댓글도 한 번만 넣어요
+  const newComments: string[] = []
+  if (!typeDone) for (const c of seed.comments) if (!comments.some((x) => x.id === c.id)) { comments.push(c); newComments.push(c.id) }
   // 알림 데모용 댓글·스크랩은 한 번만 넣어요(나중에 스크랩을 해제해도 다시 생기지 않게)
   let scraps = saved.db.scraps
   if (!upgrades.includes('notif-seed')) {
@@ -81,7 +92,12 @@ function upgradeDemoData(saved: Saved): Saved {
     scraps = [...scraps, ...add]
     upgrades.push('notif-seed')
   }
-  const hearts = Object.fromEntries(Object.entries(saved.db.hearts).map(([k, v]) => [k, [...new Set(v.map(toAdmin))]]))
+  const hearts: Record<string, string[]> = Object.fromEntries(Object.entries(saved.db.hearts).map(([k, v]) => [k, [...new Set(v.map(toAdmin))]]))
+  // 새로 들어온 더미 글·댓글의 좋아요도 같이 넣어요
+  if (!typeDone) {
+    const fresh = [...seed.posts.filter((p) => !savedPostIds.has(p.id)).map((p) => `post:${p.id}`), ...newComments.map((id) => `comment:${id}`)]
+    for (const k of fresh) if (!(k in hearts) && seed.hearts[k]) hearts[k] = seed.hearts[k]
+  }
   // 은행·증권·보험·카드 더미 공고는 '금융'으로 옮겼어요(이미 열어 본 브라우저도 맞춰요)
   const jobs = saved.db.jobs.map((j) => {
     const domain = DOMAIN_MAP[j.domain] ?? j.domain
@@ -92,7 +108,8 @@ function upgradeDemoData(saved: Saved): Saved {
   // 자동으로 들어오는 출처는 GeekNews 피드뿐이에요(옛 노션 출처는 지워요)
   const sources = saved.db.sources.filter((s) => s.key === 'geeknews')
   if (!adminDone) upgrades.push('admin-mode')
-  return { ...saved, upgrades, db: { ...saved.db, users, posts, comments, hearts, jobs, news, scraps, sources: sources.length ? sources : seed.sources } }
+  if (!typeDone) upgrades.push('user-type')
+  return { ...saved, upgrades, db: { ...saved.db, users, staffEmails: saved.db.staffEmails ?? seed.staffEmails, posts, comments, hearts, jobs, news, scraps, sources: sources.length ? sources : seed.sources } }
 }
 
 function load(): Saved {
@@ -142,7 +159,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const resetAll = useCallback(() => {
     sessionStorage.clear()
-    setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed', 'admin-mode'] })
+    setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed', 'admin-mode', 'user-type'] })
   }, [])
 
   const value = useMemo<Store>(() => {

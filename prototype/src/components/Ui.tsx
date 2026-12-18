@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { currentHref, navigate } from '../lib/router'
 import { GoogleG, Icon } from './Icon'
 import { MemberCard } from './MemberCard'
-import type { User } from '../mock'
+import { USER_TYPE_NAME, type User } from '../mock'
 
 // 공통 창과 토스트: CMP-GATE-LOGIN · CMP-GATE-PROFILE · CMP-CONFIRM · CMP-TOAST · 수강생 카드 창
 
@@ -14,7 +14,7 @@ interface Ui {
   toast: (msg: string, link?: ToastOpt['link']) => void
   gate: (kind: Gate['kind'], next?: string, text?: string) => void
   confirm: (opt: ConfirmOpt) => void
-  /** 글쓴이 이름을 누르면 수강생 목록과 같은 카드를 창으로 띄워요 */
+  /** 글쓴이 이름을 누르면 카드를 창으로 띄워요(수강생은 전체 카드, 매니저·강사는 간단한 카드) */
   member: (user: User) => void
 }
 
@@ -52,7 +52,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {children}
       {member && (
         <Dialog onClose={() => setMember(null)} labelId="mc-dlg" wide>
-          <span id="mc-dlg" className="sr-only">{member.profile?.name} 수강생 카드</span>
+          <span id="mc-dlg" className="sr-only">{member.profile?.name} {USER_TYPE_NAME[member.type ?? 'STUDENT']} 카드</span>
           <MemberCard user={member} />
         </Dialog>
       )}

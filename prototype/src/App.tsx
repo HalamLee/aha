@@ -45,7 +45,7 @@ function resolve(route: Route, isAdmin: boolean): Screen {
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
   if (path === '/admin' || path.startsWith('/admin/')) {
     // 관리자가 아니면 관리자 화면이 있다는 것도 드러내지 않아요 → 404
-    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/notices', '/admin/users'].includes(path)
+    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/notices', '/admin/staff', '/admin/users'].includes(path)
     const edit = m('/admin/jobs/:id/edit') ?? m('/admin/news/:id/edit')
     if (isAdmin && (known || edit)) return { title: '관리자', el: <Admin path={path} id={edit?.id} /> }
   }

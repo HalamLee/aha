@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { Avatar, Dday, NewsTag, P1 } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
-import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS } from '../mock'
+import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type StaffType, type UserType } from '../mock'
 import { dateOnly, deadlineOf, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { collectNow, deleteJob, deleteNews, deletePost, setJobHidden, setNewsHidden, setPinned, setUserStatus } from '../store/actions'
-import { displayName, failedSources, visiblePosts } from '../store/selectors'
+import { collectNow, deleteJob, deleteNews, deletePost, hasStudentFields, removeStaffEmail, setJobHidden, setNewsHidden, setPinned, setStaffEmail, setUserRole, setUserStatus, setUserType } from '../store/actions'
+import { displayName, failedSources, typeOf, visiblePosts } from '../store/selectors'
 import { Head, JobForm, NewsForm } from './AdminForms'
 
 // SCR-ADMIN-01~06 관리자 (ADMIN-01·02·04·06, SRC-05·06). 관리자가 아니면 App에서 404를 보여 줘요.
@@ -19,7 +20,7 @@ const COOLDOWN_MS = 10 * 60_000
 function AdminShell({ path, children }: { path: string; children: ReactNode }) {
   const { db } = useStore()
   const failed = failedSources(db).length > 0
-  const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users' | 'pen', label: string, extra?: ReactNode) => (
+  const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users' | 'pen' | 'idcard', label: string, extra?: ReactNode) => (
     <a href={`#${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
   )
   return (
@@ -31,6 +32,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
           {link('/admin/jobs', 'briefcase', '채용 공고')}
           {link('/admin/news', 'news', '소식')}
           {link('/admin/notices', 'pen', '공지 등록')}
+          {link('/admin/staff', 'idcard', '강사·매니저 이메일')}
           {link('/admin/users', 'users', '회원 관리', <P1 />)}
         </nav>
         <section>
@@ -245,6 +247,9 @@ function NoticesAdmin() {
   )
 }
 
+const TYPES: UserType[] = ['STUDENT', 'INSTRUCTOR', 'MANAGER']
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 function UsersAdmin() {
   const { db, me, update } = useStore()
   const ui = useUi()
@@ -253,26 +258,106 @@ function UsersAdmin() {
     if (!active) { update((d) => setUserStatus(d, id, 'active')); ui.toast(`${name}님의 정지를 풀었어요`); return }
     ui.confirm({ title: `${name}님을 정지할까요?`, desc: '정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요.', ok: '정지', onOk: () => { update((d) => setUserStatus(d, id, 'suspended')); ui.toast('정지했어요') } })
   }
+  const changeType = (id: string, name: string, type: UserType, profile: (typeof rows)[number]['profile']) => {
+    const apply = () => { update((d) => setUserType(d, id, type)); ui.toast(`${name}님의 유형을 ${USER_TYPE_NAME[type]}(으)로 바꿨어요`) }
+    if (type === 'STUDENT' && profile && !hasStudentFields(profile)) {
+      ui.confirm({ title: `${name}님을 수강생으로 바꿀까요?`, desc: '수강생 항목(참여 목적 등)이 없어서 프로필 미등록 상태가 돼요. 다음 접속 때 본인이 채우면 다시 등록돼요.', ok: '바꾸기', danger: false, onOk: apply })
+    } else apply()
+  }
+  const changeRole = (id: string, name: string, admin: boolean) => ui.confirm({
+    title: admin ? `${name}님의 관리자 역할을 해제할까요?` : `${name}님을 관리자로 지정할까요?`,
+    desc: admin ? '관리자 화면과 공지 등록·모든 글 삭제 권한이 없어져요.' : '관리자 화면, 공지 등록, 모든 글·댓글 삭제 권한이 생겨요. 유형은 그대로예요.',
+    ok: admin ? '해제' : '지정', danger: admin,
+    onOk: () => { update((d) => setUserRole(d, id, admin ? 'MEMBER' : 'ADMIN')); ui.toast(admin ? '관리자 역할을 해제했어요' : '관리자로 지정했어요') },
+  })
   return (
     <>
-      <Head title="회원 관리" desc="정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요." />
+      <Head title="회원 관리" desc="유형과 관리자 역할을 바꾸고, 정지할 수 있어요. 정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요." />
       <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>이름</th><th>관리자</th><th>가입일</th><th>프로필</th><th>상태</th><th /></tr></thead>
+        <thead><tr><th>이름</th><th>유형</th><th>역할</th><th>가입일</th><th>프로필</th><th>상태</th><th /></tr></thead>
         <tbody>{rows.map((u) => {
           const active = u.status === 'active'
           const self = u.id === me?.id
+          const name = displayName(u)
           return (
             <tr key={u.id} className={active ? '' : 'hidden-row'}>
-              <td className="t"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar user={u} size="xs" />{displayName(u)}</span></td>
-              <td>{u.isAdmin ? <span className="tag tag-outline">관리자</span> : <span className="muted">-</span>}</td>
+              <td className="t"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar user={u} size="xs" />{name}</span></td>
+              <td>{u.type
+                ? <select className="select sel-sm" aria-label={`${name} 유형`} value={u.type} onChange={(e) => changeType(u.id, name, e.target.value as UserType, u.profile)}>
+                    {TYPES.map((t) => <option key={t} value={t}>{USER_TYPE_NAME[t]}</option>)}
+                  </select>
+                : <span className="muted">-</span>}</td>
+              <td>{u.isAdmin ? <span className="tag tag-outline">관리자</span> : <span className="muted">일반</span>}</td>
               <td className="muted">{dateOnly(u.joinedAt)}</td>
               <td>{u.profile ? '등록' : <span className="muted">미등록</span>}</td>
               <td><span className={`status${active ? '' : ' stop'}`}>{active ? '이용 중' : '정지'}</span></td>
-              <td>{!self && !u.isAdmin && <button className={`btn ${active ? 'btn-danger' : 'btn-secondary'} btn-sm`} onClick={() => toggle(u.id, displayName(u), active)}>{active ? '정지' : '정지 풀기'}</button>}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                {!self && <button className="btn btn-ghost btn-sm" onClick={() => changeRole(u.id, name, u.isAdmin)}>{u.isAdmin ? '관리자 해제' : '관리자 지정'}</button>}
+                {!self && !u.isAdmin && <button className={`btn ${active ? 'btn-danger' : 'btn-secondary'} btn-sm`} onClick={() => toggle(u.id, name, active)}>{active ? '정지' : '정지 풀기'}</button>}
+              </td>
             </tr>
           )
         })}</tbody>
       </table></div>
+      <p className="help" style={{ marginTop: 12 }}>관리자는 정지할 수 없어요. 먼저 관리자 역할을 해제해 주세요. 유형은 프로필을 등록한 회원만 바꿀 수 있어요.</p>
+    </>
+  )
+}
+
+/** 강사·매니저 이메일: 관리자가 미리 등록해 두면, 그 이메일로 구글 로그인해 프로필을 만들 때 유형이 자동으로 정해져요. 등록하지 않은 이메일은 모두 수강생이에요. */
+function StaffAdmin() {
+  const { db, update } = useStore()
+  const ui = useUi()
+  const [email, setEmail] = useState('')
+  const [type, setType] = useState<StaffType>('INSTRUCTOR')
+  const [err, setErr] = useState('')
+  const memberOf = (e: string) => db.users.find((u) => u.email.toLowerCase() === e.toLowerCase())
+  const add = () => {
+    const e = email.trim()
+    if (!EMAIL_RE.test(e) || e.length > 100) return setErr('이메일 모양으로 적어 주세요 (예: name@example.com)')
+    if (db.staffEmails.some((s) => s.email.toLowerCase() === e.toLowerCase())) return setErr('이미 등록된 이메일이에요. 아래 목록에서 유형을 바꿀 수 있어요')
+    const joined = memberOf(e)
+    update((d) => setStaffEmail(d, e, type))
+    setEmail(''); setErr('')
+    ui.toast(joined?.type ? `등록했어요. 이미 가입한 ${displayName(joined)}님의 유형도 ${USER_TYPE_NAME[type]}(으)로 바꿨어요` : '등록했어요')
+  }
+  const remove = (e: string) => ui.confirm({
+    title: '이 이메일을 목록에서 뺄까요?', desc: '이미 가입한 사람의 유형은 그대로예요. 바꾸려면 회원 관리에서 바꿔 주세요.', ok: '빼기',
+    onOk: () => { update((d) => removeStaffEmail(d, e)); ui.toast('뺐어요') },
+  })
+  return (
+    <>
+      <Head title="강사·매니저 이메일" desc="여기에 미리 등록한 이메일로 구글 로그인해 프로필을 만들면 유형이 자동으로 정해져요. 등록하지 않은 이메일은 모두 수강생이에요." />
+      <form className="staff-add" noValidate onSubmit={(ev) => { ev.preventDefault(); add() }}>
+        <input className="input" type="email" aria-label="강사·매니저 이메일" placeholder="name@example.com" value={email} aria-invalid={!!err}
+          onChange={(ev) => { setEmail(ev.target.value); setErr('') }} />
+        <select className="select" aria-label="유형" value={type} onChange={(ev) => setType(ev.target.value as StaffType)}>
+          <option value="INSTRUCTOR">{USER_TYPE_NAME.INSTRUCTOR}</option>
+          <option value="MANAGER">{USER_TYPE_NAME.MANAGER}</option>
+        </select>
+        <button className="btn btn-strong" type="submit"><Icon name="plus" size="sm" />추가</button>
+      </form>
+      {err && <p className="field-error" role="alert"><Icon name="alert" size="sm" />{err}</p>}
+      {db.staffEmails.length === 0 ? <p className="help" style={{ marginTop: 16 }}>등록한 이메일이 없어요. 모든 가입자가 수강생이 돼요.</p> : (
+        <div className="table-scroll" style={{ marginTop: 16 }}><table className="data-table">
+          <thead><tr><th>이메일</th><th>유형</th><th>가입</th><th>등록일</th><th /></tr></thead>
+          <tbody>{db.staffEmails.map((s) => {
+            const m = memberOf(s.email)
+            return (
+              <tr key={s.email}>
+                <td className="t">{s.email}</td>
+                <td><select className="select sel-sm" aria-label={`${s.email} 유형`} value={s.type} onChange={(ev) => { update((d) => setStaffEmail(d, s.email, ev.target.value as StaffType)); ui.toast('유형을 바꿨어요') }}>
+                  <option value="INSTRUCTOR">{USER_TYPE_NAME.INSTRUCTOR}</option><option value="MANAGER">{USER_TYPE_NAME.MANAGER}</option>
+                </select></td>
+                <td>{m ? <span className="staff-joined">{m.type ? <span className={`tag ${USER_TYPE_TAG[typeOf(m)]}`}>{USER_TYPE_NAME[typeOf(m)]}</span> : <span className="muted">프로필 등록 전</span>}{displayName(m)}</span> : <span className="muted">가입 전</span>}</td>
+                <td className="muted">{dateOnly(s.createdAt)}</td>
+                <td><button className="btn btn-danger btn-sm" onClick={() => remove(s.email)}>삭제</button></td>
+              </tr>
+            )
+          })}</tbody>
+        </table></div>
+      )}
+      <p className="help" style={{ marginTop: 12 }}>이메일은 이 화면에서만 보이고 다른 회원에게는 보이지 않아요. 이미 가입한 사람의 이메일을 등록하면 그 사람의 유형이 바로 바뀌어요.</p>
     </>
   )
 }
@@ -283,6 +368,7 @@ export default function Admin({ path, id }: { path: string; id?: string }) {
   else if (path === '/admin/jobs') body = <JobsAdmin />
   else if (path === '/admin/jobs/new' || (id && path.startsWith('/admin/jobs/'))) body = <JobForm key={path} id={id} />
   else if (path === '/admin/notices') body = <NoticesAdmin />
+  else if (path === '/admin/staff') body = <StaffAdmin />
   else if (path === '/admin/news') body = <NewsAdmin />
   else if (path === '/admin/news/new' || (id && path.startsWith('/admin/news/'))) body = <NewsForm key={path} id={id} />
   else body = <UsersAdmin />

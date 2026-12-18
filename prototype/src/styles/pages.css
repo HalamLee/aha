@@ -563,6 +563,17 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .check-row em { display: block; font-style: normal; font-size: var(--text-xs); color: var(--color-text-muted); margin-top: 2px; }
 /* 댓글 입력칸의 작성자 선택(관리자만) */
 .c-input .bar-left { display: flex; align-items: center; gap: 10px; }
-.c-input .as-select, .c-edit .as-select { width: auto; min-width: 104px; height: 32px; padding: 0 28px 0 10px; font-size: var(--text-sm); }
+.c-input .select.as-select, .c-edit .select.as-select { width: auto; min-width: 104px; height: 32px; min-height: 0; padding: 0 30px 0 10px; font-size: var(--text-sm); background-position: right 8px center; }
 /* 게시판 목록의 고정 공지 핀 표시 */
 .pin-mark { display: inline-grid; place-items: center; color: var(--lime-700); }
+
+/* ── 매니저·강사 간단 카드, 프로필의 유형 안내 ── */
+.member-card.simple { gap: 14px; }
+.type-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* ── 관리자: 강사·매니저 이메일, 회원 관리 선택칸 ── */
+.staff-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.staff-add .input { flex: 1 1 260px; max-width: 360px; }
+.staff-add .select { width: auto; min-width: 100px; }
+.select.sel-sm { width: auto; min-width: 88px; height: 32px; min-height: 0; padding: 0 30px 0 10px; font-size: var(--text-sm); background-position: right 8px center; }
+.staff-joined { display: inline-flex; align-items: center; gap: 8px; }

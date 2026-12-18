@@ -3,17 +3,20 @@ import { Avatar, charLen } from '../components/bits'
 import { MemberCard } from '../components/MemberCard'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
-import { DOMAINS, JOBS, MAJORS, REGIONS, type Gender, type Goal, type Profile, type User } from '../mock'
+import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gender, type Goal, type Profile, type User } from '../mock'
 import { photoToDataUrl } from '../lib/photo'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { saveProfile } from '../store/actions'
+import { staffTypeOf } from '../store/selectors'
 
 // SCR-PROF-01 프로필 등록 (PROF-01·02) · SCR-MY-02 프로필 수정 (MY-02)
+// 유형은 본인이 고르지 않아요. 관리자가 미리 등록한 이메일이면 매니저·강사(사진·이름·상태 메시지만), 아니면 수강생이에요.
 
 // 참여 목적은 기본 선택 없이 시작해요(고르기 전에는 null)
 // 성별도 기본 선택 없이 시작해요(꼭 골라야 해요)
-type Draft = Omit<Profile, 'registeredAt' | 'updatedAt' | 'goal' | 'gender'> & { goal: Goal | null; gender: Gender | null }
+type Draft = Omit<Profile, 'registeredAt' | 'updatedAt' | 'goal' | 'gender' | 'prevJobs' | 'prevDomains' | 'wantJobs' | 'wantDomains'>
+  & { prevJobs: string[]; prevDomains: string[]; wantJobs: string[]; wantDomains: string[]; goal: Goal | null; gender: Gender | null }
 type ErrKey = 'photo' | 'name' | 'gender' | 'region' | 'goal' | 'prevJobs' | 'prevDomains' | 'wantJobs' | 'wantDomains'
 // 이전 도메인(전공) = 도메인 14개 + 전공 계열 5개 + 기타(맨 끝). 여러 개 골라도 돼요(개수 제한 없음)
 const PREV_DOMAINS = [...DOMAINS.filter(([c]) => c !== 'etc'), ...MAJORS, ...DOMAINS.filter(([c]) => c === 'etc')]
@@ -23,6 +26,7 @@ const WANT_JOBS = JOBS.filter(([c]) => c !== 'none')
 function blank(me: User): Draft {
   return { name: me.googleName, status: '', goal: null, prevJobs: [], prevDomains: [], wantJobs: [], wantDomains: [], gender: null, photo: '' }
 }
+const initialDraft = (me: User): Draft => ({ ...blank(me), ...me.profile })
 
 function Picker({ label, required, options, value, onChange, etc, onEtc, exclusive, etcInvalid }: {
   label: string; required?: boolean; options: [string, string][]; value: string[]; onChange: (v: string[]) => void
@@ -62,10 +66,10 @@ function Seg<T extends string>({ options, value, onChange, name, label }: { opti
 }
 
 export default function ProfileForm({ route, mode }: { route: Route; mode: 'create' | 'edit' }) {
-  const { me, update } = useStore()
+  const { db, me, update } = useStore()
   const ui = useUi()
   const next = safeNext(route.query.get('next'))
-  const [d, setD] = useState<Draft | null>(() => (me ? (me.profile ? { ...me.profile } : blank(me)) : null))
+  const [d, setD] = useState<Draft | null>(() => (me ? initialDraft(me) : null))
   const [tried, setTried] = useState(false)
   const [saved, setSaved] = useState(false) // 저장 직후에는 아래 되돌려 보내기를 하지 않아요
   const fileRef = useRef<HTMLInputElement>(null)
@@ -78,28 +82,32 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
   }, [me, mode, route.href, saved])
   if (!me || !d || (!saved && mode === 'create' && me.profile) || (mode === 'edit' && !me.profile)) return null
 
+  const ptype = me.type ?? staffTypeOf(db, me.email) ?? 'STUDENT'
+  const student = ptype === 'STUDENT'
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v })
   // 위에서부터 차례로 담아 두면, 첫 오류가 곧 화면의 맨 위 오류예요
   const errs: Partial<Record<ErrKey, string>> = {}
   if (!d.photo) errs.photo = '프로필 사진을 올려 주세요'
   if (charLen(d.name) < 1) errs.name = '이름을 적어 주세요'
-  if (!d.gender) errs.gender = '성별을 골라 주세요'
-  if (!d.sido || !d.sigungu) errs.region = '거주 지역을 시/도와 구·시·군까지 골라 주세요'
-  if (!d.goal) errs.goal = '참여 목적을 하나 골라 주세요'
-  if (d.prevJobs.length === 0) errs.prevJobs = '이전 직무를 하나 이상 골라 주세요'
-  else if (etcMissing(d.prevJobs, d.prevJobEtc)) errs.prevJobs = '‘기타’를 골랐어요. 직접 입력해 주세요'
-  if (etcMissing(d.prevDomains, d.prevDomainEtc)) errs.prevDomains = '‘기타’를 골랐어요. 직접 입력해 주세요'
-  if (d.wantJobs.length === 0) errs.wantJobs = '희망 직무를 하나 이상 골라 주세요'
-  else if (etcMissing(d.wantJobs, d.wantJobEtc)) errs.wantJobs = '‘기타’를 골랐어요. 직접 입력해 주세요'
-  if (etcMissing(d.wantDomains, d.wantDomainEtc)) errs.wantDomains = '‘기타’를 골랐어요. 직접 입력해 주세요'
+  if (student && !d.gender) errs.gender = '성별을 골라 주세요'
+  if (student) {
+    if (!d.sido || !d.sigungu) errs.region = '거주 지역을 시/도와 구·시·군까지 골라 주세요'
+    if (!d.goal) errs.goal = '참여 목적을 하나 골라 주세요'
+    if (d.prevJobs.length === 0) errs.prevJobs = '이전 직무를 하나 이상 골라 주세요'
+    else if (etcMissing(d.prevJobs, d.prevJobEtc)) errs.prevJobs = '‘기타’를 골랐어요. 직접 입력해 주세요'
+    if (etcMissing(d.prevDomains, d.prevDomainEtc)) errs.prevDomains = '‘기타’를 골랐어요. 직접 입력해 주세요'
+    if (d.wantJobs.length === 0) errs.wantJobs = '희망 직무를 하나 이상 골라 주세요'
+    else if (etcMissing(d.wantJobs, d.wantJobEtc)) errs.wantJobs = '‘기타’를 골랐어요. 직접 입력해 주세요'
+    if (etcMissing(d.wantDomains, d.wantDomainEtc)) errs.wantDomains = '‘기타’를 골랐어요. 직접 입력해 주세요'
+  }
   const firstErr = (Object.keys(errs) as ErrKey[])[0]
   const valid = !firstErr
-  const original = me.profile ? JSON.stringify({ ...me.profile }) : ''
+  const original = me.profile ? JSON.stringify(initialDraft(me)) : ''
   const dirty = mode === 'edit' && JSON.stringify(d) !== original
 
   const submit = () => {
     setTried(true)
-    if (!valid || !d.goal || !d.gender) {
+    if (!valid || (student && (!d.goal || !d.gender))) {
       ui.toast('빠진 항목이 있어요. 표시된 곳을 확인해 주세요')
       // 첫 오류 칸으로 스크롤하고 초점을 옮겨요(‘기타’ 입력이 비었으면 그 입력 칸으로)
       const box = document.getElementById(`ff-${firstErr}`)
@@ -110,7 +118,11 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     }
     const { goal, gender } = d
     setSaved(true)
-    update((db) => saveProfile(db, me.id, { ...d, goal, gender, name: d.name.trim(), status: d.status.trim() }))
+    // 매니저·강사는 사진·이름·상태 메시지만 저장해요
+    const input = student
+      ? { ...d, goal: goal!, gender: gender!, name: d.name.trim(), status: d.status.trim() }
+      : { photo: d.photo, name: d.name.trim(), status: d.status.trim() }
+    update((db) => saveProfile(db, me.id, input))
     if (mode === 'create') { navigate(next); ui.toast('프로필을 등록했어요. 이제 글쓰기와 수강생 보기가 열려요') }
     else { navigate('/me'); ui.toast('저장했어요') }
   }
@@ -119,7 +131,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     if (!dirty) return navigate('/me')
     ui.confirm({ title: '바꾼 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: () => navigate('/me') })
   }
-  const preview: User = { ...me, profile: { ...d, goal: d.goal ?? 'both', gender: d.gender ?? 'f', name: d.name.trim() || me.googleName, registeredAt: '', updatedAt: '' } }
+  const preview: User = { ...me, type: ptype, profile: { ...d, goal: d.goal ?? 'both', gender: d.gender ?? 'f', name: d.name.trim() || me.googleName, registeredAt: '', updatedAt: '' } }
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // 같은 파일을 다시 골라도 반응하게
@@ -165,6 +177,16 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               {err('name')}
               <p className="help">구글 계정 이름을 미리 넣었어요. 바꿔도 돼요.</p>
             </div>
+            {!student && (
+              <div className="field">
+                <span className="label">유형</span>
+                <div className="type-row">
+                  <span className={`tag ${USER_TYPE_TAG[ptype]}`}>{USER_TYPE_NAME[ptype]}</span>
+                  <span className="help">{mode === 'create' ? '관리자가 미리 등록한 이메일이라 이 유형으로 등록돼요.' : '유형은 관리자만 바꿀 수 있어요.'}</span>
+                </div>
+              </div>
+            )}
+            {student && <>
             <div className="field" id="ff-gender">
               <span className="label" id="gd-l">성별<span className="req">*</span></span>
               <Seg<Gender> name="gender" label="성별" value={d.gender} onChange={(v) => set('gender', v)} options={[['f', '여성'], ['m', '남성']]} />
@@ -186,12 +208,14 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               {err('region')}
               <p className="help">수강생 카드에 보여요.</p>
             </div>
+            </>}
             <div className="field">
               <label className="label" htmlFor="st">상태 메시지<span className="opt">선택</span></label>
               <input className="input" id="st" value={d.status} placeholder="예: 포트폴리오 같이 봐요" onChange={(e) => { if ([...e.target.value].length <= 50) set('status', e.target.value) }} />
               <p className="count">{charLen(d.status)} / 50</p>
             </div>
           </section>
+          {student && <>
           <section className="fsec" id="ff-goal"><h2>참여 목적<span className="req" style={{ color: 'var(--color-danger)' }}>*</span></h2><p className="fdesc">이 과정에서 기대하는 것을 하나 골라 주세요.</p>
             <Seg<Goal> name="goal" value={d.goal} onChange={(v) => set('goal', v)} options={[['edu', '교육'], ['job', '취업'], ['both', '둘 다']]} />
             {err('goal')}
@@ -216,6 +240,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               {err('wantDomains')}
             </div>
           </section>
+          </>}
         </div>
         <div className="form-actions">
           {mode === 'create' ? <a className="btn btn-ghost" href={`#${next}`}>나중에 하기</a> : <span />}
@@ -229,9 +254,9 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
         {mode === 'edit' && <p className="leave">탈퇴를 원하시면 관리자에게 알려 주세요. <a href="#/board/new?category=ask">관리자 문의</a></p>}
       </div>
       <aside className="preview">
-        <p className="cap"><Icon name="eye" size="sm" />다른 수강생에게 이렇게 보여요</p>
+        <p className="cap"><Icon name="eye" size="sm" />다른 회원에게 이렇게 보여요</p>
         <MemberCard user={preview} />
-        <p className="note">수강생 목록에 이 카드 그대로 보여요.</p>
+        <p className="note">{student ? '수강생 목록에 이 카드 그대로 보여요.' : '내 이름을 누르면 이 카드가 창으로 보여요.'}</p>
       </aside>
       </div>
     </div>
