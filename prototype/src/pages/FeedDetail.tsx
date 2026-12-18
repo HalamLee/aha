@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Dday, Empty, Linkify, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
@@ -97,7 +97,9 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
 }
 
 export function JobDetail({ id }: { id: string }) {
-  const { db, state } = useStore()
+  const { db, state, act } = useStore()
+  // 실제 모드: 목록에는 원문 본문이 없어서 상세를 열 때 받아요(데모는 아무것도 안 해요)
+  useEffect(() => { if (state !== 'guest') void act.loadJob(id) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
   if (state === 'guest') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><JobsLocked next={`/jobs/${id}`} /></div>
   const job = db.jobs.find((j) => j.id === id)
   if (!job || job.hidden || job.deletedAt) return <Missing kind="job" />
@@ -145,7 +147,8 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
 }
 
 export function NewsDetail({ id }: { id: string }) {
-  const { db } = useStore()
+  const { db, act } = useStore()
+  useEffect(() => { void act.loadNews(id) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const n = db.news.find((x) => x.id === id)
   if (!n || n.hidden || n.deletedAt) return <Missing kind="news" />
   return (

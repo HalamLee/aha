@@ -1,21 +1,41 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GoogleG, Icon, LogoMark } from '../components/Icon'
 import { ME_ID } from '../mock'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
+import { takeNext } from '../live/next'
 import { SIGNUP_KEY, useStore } from '../store/AppStore'
 
 // SCR-AUTH-01 로그인 · SCR-AUTH-02 가입 동의 (AUTH-01·02·04)
-// 프로토타입이라 진짜 구글 로그인 대신 바로 로그인돼요.
+// 데모: 진짜 구글 로그인 대신 바로 로그인돼요. 실제 모드: 구글로 다녀온 뒤(/#/login) 기억해 둔 주소로 보내요.
+
+/** 실제 모드 로그인 실패 코드(서버가 '/?error=코드'로 보내요, LIVE-PLAN 2.3절)별 안내. 그 밖은 기본 문구 */
+const SIGN_IN_ERRORS: Record<string, string> = {
+  access_denied: '로그인을 취소했어요. 다시 하려면 아래 버튼을 눌러 주세요.',
+  suspended: '이용이 정지된 계정이에요. 관리자에게 문의해 주세요.',
+  email_not_verified: '구글에서 확인되지 않은 이메일이라 들어갈 수 없어요. 다른 구글 계정으로 해 주세요.',
+}
 
 export function Login({ route }: { route: Route }) {
-  const { me, demo } = useStore()
+  const { me, demo, act } = useStore()
   const next = safeNext(route.query.get('next'))
-  const failed = route.query.get('error') === '1'
+  const error = route.query.get('error')
+  const failed = demo ? error === '1' : error !== null
   const [entered, setEntered] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const back = useRef<string | null>(null) // 기억해 둔 주소는 한 번만 꺼내요(효과가 다시 돌아도 같은 곳으로)
 
-  useEffect(() => { if (me && !entered) replace('/') }, [me, entered]) // 이미 로그인했으면 홈으로
+  useEffect(() => {
+    if (!me || entered) return
+    if (demo) return replace('/') // 이미 로그인했으면 홈으로
+    // 실제 모드: 구글에서 돌아왔어요 → 기억해 둔 주소로(프로필 등록 전이면 프로필 등록 먼저)
+    const to = (back.current ??= takeNext(next))
+    replace(me.profile ? to : `/onboarding/profile?next=${encodeURIComponent(to)}`)
+  }, [me, entered]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const google = () => { setEntered(true); demo?.loginAsNewcomer(); navigate(`/signup?next=${encodeURIComponent(next)}`) }
+  const google = () => {
+    if (!demo) { setBusy(true); act.signIn(next).catch(() => setBusy(false)); return }
+    setEntered(true); demo.loginAsNewcomer(); navigate(`/signup?next=${encodeURIComponent(next)}`)
+  }
   const asMember = () => { setEntered(true); demo?.loginAs(ME_ID); navigate(next) }
 
   return (
@@ -32,22 +52,22 @@ export function Login({ route }: { route: Route }) {
       </div>
       <div className="auth-action">
         <h2>구글 계정으로 시작해요</h2>
-        {failed && <div className="notice notice-danger" role="alert"><Icon name="alert" size="sm" /><span>로그인하지 못했어요. 잠시 후 다시 시도해 주세요. 계속 안 되면 관리자에게 알려 주세요.</span></div>}
-        <button className="google-button" onClick={google}><GoogleG />Google로 계속하기</button>
+        {failed && <div className="notice notice-danger" role="alert"><Icon name="alert" size="sm" /><span>{(!demo && error && SIGN_IN_ERRORS[error]) || '로그인하지 못했어요. 잠시 후 다시 시도해 주세요. 계속 안 되면 관리자에게 알려 주세요.'}</span></div>}
+        <button className="google-button" onClick={google} disabled={busy} aria-busy={busy}><GoogleG />Google로 계속하기</button>
         <p className="fine">계속하면 <a href="#/terms">이용약관</a>과 <a href="#/privacy">개인정보 처리방침</a>을 확인한 것으로 봐요.</p>
-        <div className="proto-note">
+        {demo && <div className="proto-note">
           <b>프로토타입 안내</b>
           <span>위 버튼은 처음 온 사람으로 들어가 가입 동의 → 프로필 등록까지 이어져요.</span>
           <button className="btn btn-secondary btn-sm" onClick={asMember}>이미 가입한 수강생으로 들어가기</button>
           {!failed && <a href={`#/login?error=1&next=${encodeURIComponent(next)}`}>로그인 실패 화면 보기</a>}
-        </div>
+        </div>}
       </div>
     </div></div>
   )
 }
 
 export function Signup({ route }: { route: Route }) {
-  const { me, act } = useStore()
+  const { me, act, demo } = useStore()
   const next = safeNext(route.query.get('next'))
   const [terms, setTerms] = useState(false)
   const [privacy, setPrivacy] = useState(false)
@@ -61,7 +81,7 @@ export function Signup({ route }: { route: Route }) {
   if (me?.consentedAt || (!me && !pending)) return null
 
   const agree = async () => {
-    await act.consent()
+    try { await act.consent() } catch { return } // 실패하면 저장소가 토스트로 알려요. 이 화면에 그대로 있어요
     sessionStorage.removeItem(SIGNUP_KEY)
     navigate(`/onboarding/profile?next=${encodeURIComponent(next)}`)
   }
@@ -83,7 +103,7 @@ export function Signup({ route }: { route: Route }) {
           <dl className="summary"><dt>모으는 것</dt><dd>구글 계정 이름·이메일, 프로필에 직접 적은 정보</dd><dt>쓰는 곳</dt><dd>로그인, 수강생 프로필과 게시판 운영</dd><dt>보관 기간</dt><dd>탈퇴할 때까지 (탈퇴하면 바로 지워요)</dd></dl>
         </div>
       </div>
-      <p className="analytics"><Icon name="alert" size="sm" /><span>서비스 개선을 위해 GA4·Amplitude로 이용 기록을 모아요. 이름·이메일은 보내지 않아요. (프로토타입에는 분석 도구가 없어요)</span></p>
+      <p className="analytics"><Icon name="alert" size="sm" /><span>서비스 개선을 위해 GA4·Amplitude로 이용 기록을 모아요. 이름·이메일은 보내지 않아요.{demo && ' (프로토타입에는 분석 도구가 없어요)'}</span></p>
       <button className="btn btn-primary btn-lg btn-block" disabled={!(terms && privacy)}>동의하고 시작하기</button>
     </form></div>
   )

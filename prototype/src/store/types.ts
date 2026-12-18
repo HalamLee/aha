@@ -13,6 +13,8 @@ export type DeletedBy = 'author' | 'admin'
 export type ScrapType = Scrap['type']
 
 export interface Actions {
+  /** 구글 로그인 시작. 돌아온 뒤 next로 보내요(데모에서는 쓰지 않아요: 데모 로그인은 Store.demo) */
+  signIn(next: string): Promise<void>
   signOut(): Promise<void>
   /** 가입 동의. 데모에서는 동의와 함께 로그인돼요 */
   consent(): Promise<void>
@@ -28,6 +30,9 @@ export interface Actions {
   deleteComment(id: string, by: DeletedBy): Promise<void>
   setHeart(key: string, on: boolean): Promise<void>
   setScrap(type: ScrapType, id: string, on: boolean): Promise<void>
+  /** 채용·소식 상세의 원문 본문(content)을 받아 db에 끼워 넣어요(데모에서는 아무것도 안 해요) */
+  loadJob(id: string): Promise<void>
+  loadNews(id: string): Promise<void>
   saveJob(i: JobInput, id?: string): Promise<void>
   deleteJob(id: string): Promise<void>
   setJobHidden(id: string, hidden: boolean): Promise<void>

@@ -135,6 +135,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const done = Promise.resolve()
 
   const act = useMemo<Actions>(() => ({
+    signIn: () => done, // 데모 로그인은 demo.loginAsNewcomer·loginAs가 해요
     signOut: () => { setSaved((s) => ({ ...s, userId: null })); return done },
     // 동의 전에는 로그인되지 않은 상태라서, 가입 동의 화면에서는 NEWBIE_ID로 동의하고 로그인해요.
     consent: () => { setSaved((s) => { const id = s.userId ?? NEWBIE_ID; return { ...s, db: A.consent(s.db, id), userId: id } }); return done },
@@ -154,6 +155,8 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     deleteComment: (id, by) => { editDb((d) => A.deleteComment(d, id, by)); return done },
     setHeart: (key, on) => { edit((d, me) => ((d.hearts[key] ?? []).includes(me) === on ? d : A.toggleHeart(d, key, me))); return done },
     setScrap: (type, id, on) => { edit((d, me) => (d.scraps.some((x) => x.userId === me && x.type === type && x.targetId === id) === on ? d : A.toggleScrap(d, me, type, id)[0])); return done },
+    loadJob: () => done, // 데모 더미에는 본문이 이미 있어요
+    loadNews: () => done,
     saveJob: (i, id) => { editDb((d) => A.saveJob(d, i, id)); return done },
     deleteJob: (id) => { editDb((d) => A.deleteJob(d, id)); return done },
     setJobHidden: (id, h) => { editDb((d) => A.setJobHidden(d, id, h)); return done },

@@ -54,14 +54,15 @@ function resolve(route: Route, isAdmin: boolean): Screen {
 
 export default function App() {
   const route = useRoute()
-  const { me } = useStore()
+  const { me, mode } = useStore()
   const screen = resolve(route, !!me?.isAdmin)
-  useEffect(() => { document.title = screen.title === '아하' ? '아하 · 프로토타입' : `${screen.title} | 아하` }, [screen.title])
+  const home = mode === 'live' ? '아하' : '아하 · 프로토타입' // 실제 모드는 "프로토타입"을 붙이지 않아요(LIVE-PLAN 5.2절)
+  useEffect(() => { document.title = screen.title === '아하' ? home : `${screen.title} | 아하` }, [screen.title, home])
 
   return (
     <>
       <a className="sr-only" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>본문으로 건너뛰기</a>
-      <ProtoBand />
+      {mode === 'demo' && <ProtoBand />}
       <Header path={route.path} />
       <main id="main" tabIndex={-1} style={{ outline: 'none' }}>{screen.el}</main>
       <Footer />
