@@ -1,13 +1,185 @@
 /**
- * 게시글: POST /posts, PUT·DELETE /posts/:id, POST /posts/:id/view(LIVE-PLAN 4.2절).
- * 담당: W2. 지금은 S0가 만든 빈 모양이다. app.ts가 이미 '/api'에 붙여 두었으니 app.ts는 고치지 않아도 된다.
- * 각 주소에는 guards.ts의 검사 하나(needLogin·needConsent·needProfile)를 붙인다. 입력은 zod로 검사한다.
+ * 게시글: POST /posts, PUT·DELETE /posts/:id, POST /posts/:id/view(LIVE-PLAN 4.2절). 담당: W2.
+ * 규칙: 공지(notice)는 관리자 모드(asAdmin)의 ADMIN만, 고정(pinned)은 공지만, 수정은 본인(관리자 모드 글은 ADMIN),
+ * 삭제는 본인 + ADMIN. 본문은 sanitize.ts로 정리한 뒤 태그를 뺀 글자 수를 센다.
  */
-import { Hono } from 'hono';
-import type { AppEnv } from '../http.js';
+import { Hono, type Context } from 'hono';
+import { z } from 'zod';
+import { needConsent, needProfile, viewerOf } from '../guards.js';
+import { badBody, fail, readBody, type AppEnv } from '../http.js';
+import { loadPost } from '../load/board.js';
+import { cleanBody } from '../sanitize.js';
+import { inTransaction } from '../transaction.js';
 import type { RouteDeps } from './deps.js';
 
-export function postRoutes(_deps: RouteDeps): Hono<AppEnv> {
+export const BODY_MAX_CHARS = 5000;
+const HTML_MAX_CHARS = 30000;
+const WRITE_LIMIT_PER_HOUR = 20;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 주소의 :id가 uuid 모양인지. 아니면 DB가 오류를 내므로 미리 없는 글로 다룬다. */
+export const isId = (id: string): boolean => UUID.test(id);
+
+export type Parsed<T> = { ok: true; data: T } | { ok: false; response: Response };
+
+/** 본문을 JSON으로 읽어 zod로 검사한다. 틀리면 400 bad_request(field에 첫 번째 틀린 칸). */
+export async function parseBody<S extends z.ZodType>(c: Context<AppEnv>, schema: S): Promise<Parsed<z.infer<S>>> {
+  const raw = await readBody(c);
+  if (raw === null) return { ok: false, response: badBody(c) };
+  const result = schema.safeParse(raw);
+  if (result.success) return { ok: true, data: result.data };
+  const field = result.error.issues[0]?.path[0];
+  return {
+    ok: false,
+    response: fail(c, 400, 'bad_request', 'invalid input', typeof field === 'string' ? { field } : {}),
+  };
+}
+
+const title = z
+  .string()
+  .trim()
+  .min(2)
+  .max(100)
+  .refine((text) => !/[\r\n]/.test(text));
+
+const postInput = z.object({
+  category: z.enum(['free', 'meetup', 'info', 'ask', 'notice']),
+  title,
+  body: z.string().max(HTML_MAX_CHARS),
+  asAdmin: z.boolean().optional(),
+  pinned: z.boolean().optional(),
+});
+
+/** 수정에서는 asAdmin을 받지 않는다(만들 때만 정해진다). 보내도 zod가 버린다. */
+const postEdit = postInput.omit({ asAdmin: true });
+
+type BodyCheck = { ok: true; html: string; length: number } | { ok: false; response: Response };
+
+/** 본문을 정리하고 태그를 뺀 글자 수가 1~5,000자인지 본다. */
+function checkBody(c: Context<AppEnv>, raw: string): BodyCheck {
+  const { html, length } = cleanBody(raw);
+  if (length < 1 || length > BODY_MAX_CHARS || html.length > HTML_MAX_CHARS) {
+    return { ok: false, response: fail(c, 400, 'bad_request', `body must be 1-${BODY_MAX_CHARS} characters`, { field: 'body' }) };
+  }
+  return { ok: true, html, length };
+}
+
+export function postRoutes({ pool }: RouteDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
+
+  app.post('/posts', needProfile, async (c) => {
+    const viewer = viewerOf(c);
+    const input = await parseBody(c, postInput);
+    if (!input.ok) return input.response;
+    const { category, title, asAdmin = false, pinned = false } = input.data;
+
+    if (asAdmin && viewer.role !== 'ADMIN') return fail(c, 403, 'forbidden', 'admin mode is for admins only');
+    if (category === 'notice' && !asAdmin) return fail(c, 403, 'forbidden', 'notices are written in admin mode');
+    if (pinned && category !== 'notice') return fail(c, 400, 'bad_request', 'only notices can be pinned', { field: 'pinned' });
+    const body = checkBody(c, input.data.body);
+    if (!body.ok) return body.response;
+
+    const result = await inTransaction(pool, async (db) => {
+      // 같은 사람이 동시에 보낸 요청(두 번 누름)을 차례로 처리한다.
+      await db.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`post:${viewer.id}`]);
+      // 10초 안에 같은 제목·본문을 다시 보내면 새로 만들지 않고 앞의 것을 돌려준다.
+      const same = await db.query<{ id: string }>(
+        `select id from post
+         where author_id = $1 and title = $2 and body = $3 and deleted_at is null and created_at > now() - interval '10 seconds'
+         order by created_at desc limit 1`,
+        [viewer.id, title, body.html],
+      );
+      if (same.rows[0]) return { id: same.rows[0].id };
+      const recent = await db.query<{ count: number }>(
+        `select count(*)::int as count from post where author_id = $1 and created_at > now() - interval '1 hour'`,
+        [viewer.id],
+      );
+      if ((recent.rows[0]?.count ?? 0) >= WRITE_LIMIT_PER_HOUR) return null;
+      const made = await db.query<{ id: string }>(
+        `insert into post (author_id, as_admin, category, title, body, body_len, pinned)
+         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+        [viewer.id, asAdmin, category, title, body.html, body.length, pinned],
+      );
+      return { id: made.rows[0]!.id };
+    });
+    if (result === null) return fail(c, 429, 'too_many', 'too many posts, try again later');
+    return c.json({ post: await loadPost(pool, viewer, result.id) });
+  });
+
+  app.put('/posts/:id', needProfile, async (c) => {
+    const viewer = viewerOf(c);
+    const id = c.req.param('id');
+    if (!isId(id)) return fail(c, 404, 'not_found', 'post not found');
+    const input = await parseBody(c, postEdit);
+    if (!input.ok) return input.response;
+    const { category, title, pinned } = input.data;
+    const body = checkBody(c, input.data.body);
+    if (!body.ok) return body.response;
+    if (pinned && category !== 'notice') return fail(c, 400, 'bad_request', 'only notices can be pinned', { field: 'pinned' });
+
+    const outcome = await inTransaction(pool, async (db) => {
+      const found = await db.query<{ author_id: string | null; as_admin: boolean; deleted_at: Date | null; pinned: boolean }>(
+        'select author_id, as_admin, deleted_at, pinned from post where id = $1 for update',
+        [id],
+      );
+      const post = found.rows[0];
+      if (!post) return 'not_found' as const;
+      if (post.deleted_at) return 'deleted' as const;
+      const allowed = post.as_admin ? viewer.role === 'ADMIN' : post.author_id === viewer.id;
+      // 공지는 관리자 모드로 쓴 글만 될 수 있다(DB 제약과 같은 규칙).
+      if (!allowed || (category === 'notice' && !post.as_admin)) return 'forbidden' as const;
+      // 고정을 보내지 않았으면 공지로 남는 동안 지금 값을 유지하고, 공지가 아니게 되면 푼다.
+      const nextPinned = category === 'notice' ? (pinned ?? post.pinned) : false;
+      await db.query(
+        `update post set category = $2, title = $3, body = $4, body_len = $5, pinned = $6, updated_at = now() where id = $1`,
+        [id, category, title, body.html, body.length, nextPinned],
+      );
+      return 'ok' as const;
+    });
+    if (outcome === 'not_found') return fail(c, 404, 'not_found', 'post not found');
+    if (outcome === 'deleted') return fail(c, 410, 'deleted', 'post was deleted');
+    if (outcome === 'forbidden') return fail(c, 403, 'forbidden', 'you cannot edit this post');
+    return c.json({ post: await loadPost(pool, viewer, id) });
+  });
+
+  app.delete('/posts/:id', needProfile, async (c) => {
+    const viewer = viewerOf(c);
+    const id = c.req.param('id');
+    if (!isId(id)) return fail(c, 404, 'not_found', 'post not found');
+    const found = await pool.query<{ author_id: string | null; deleted_at: Date | null }>(
+      'select author_id, deleted_at from post where id = $1',
+      [id],
+    );
+    const post = found.rows[0];
+    if (!post) return fail(c, 404, 'not_found', 'post not found');
+    if (post.deleted_at) return fail(c, 410, 'deleted', 'post was deleted');
+    const isAuthor = post.author_id === viewer.id;
+    if (!isAuthor && viewer.role !== 'ADMIN') return fail(c, 403, 'forbidden', 'you cannot delete this post');
+    await pool.query(
+      `update post set deleted_at = now(), deleted_by = $2, pinned = false where id = $1 and deleted_at is null`,
+      [id, isAuthor ? 'author' : 'admin'],
+    );
+    return c.body(null, 204);
+  });
+
+  // 조회수(BOARD-03): 사람마다 한 번, 작성자는 세지 않는다. 프로필을 등록하지 않은 로그인 회원도 센다.
+  app.post('/posts/:id/view', needConsent, async (c) => {
+    const viewer = viewerOf(c);
+    const id = c.req.param('id');
+    if (!isId(id)) return fail(c, 404, 'not_found', 'post not found');
+    const found = await pool.query<{ deleted_at: Date | null }>('select deleted_at from post where id = $1', [id]);
+    const post = found.rows[0];
+    if (!post) return fail(c, 404, 'not_found', 'post not found');
+    if (post.deleted_at) return fail(c, 410, 'deleted', 'post was deleted');
+    await pool.query(
+      `insert into post_view (post_id, user_id)
+       select id, $2 from post where id = $1 and author_id is distinct from $2
+       on conflict do nothing`,
+      [id, viewer.id],
+    );
+    const counted = await pool.query<{ views: number }>('select count(*)::int as views from post_view where post_id = $1', [id]);
+    return c.json({ views: counted.rows[0]!.views });
+  });
+
   return app;
 }

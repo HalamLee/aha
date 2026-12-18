@@ -124,7 +124,8 @@ describe('본문 크기', () => {
 
   it('게시글 저장(POST /api/posts)은 128KB까지', async () => {
     const { app } = probed();
-    expect((await app.request('/api/posts', jsonPost(sized(128 * 1024)))).status).toBe(200);
+    // 실제 게시글 주소(W2)가 붙은 뒤로는 로그인 검사가 먼저 답하므로(401), 크기 검사를 지났는지만 본다.
+    expect((await app.request('/api/posts', jsonPost(sized(128 * 1024)))).status).toBe(401);
     expect((await app.request('/api/posts', jsonPost(sized(128 * 1024 + 1)))).status).toBe(413);
   });
 });
