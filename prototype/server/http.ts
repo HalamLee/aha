@@ -2,7 +2,7 @@
 import type { Context, Env } from 'hono';
 import { routePath } from 'hono/route';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { ErrorCode, Role, UserType } from '../src/live/contract.js';
+import type { Approval, ErrorCode, Role, UserType } from '../src/live/contract.js';
 import { errorCode } from './errorCode.js';
 
 /** 요청한 사람. 세션에서만 온다(요청 본문의 사용자 ID는 받지 않는다). 로그인하지 않았으면 null */
@@ -14,7 +14,13 @@ export interface Viewer {
   consented: boolean;
   /** 프로필 등록 상태(LIVE-PLAN 2.4절 끝): 매니저·강사는 profile, 수강생은 profile + student_profile */
   hasProfile: boolean;
+  /** 가입 승인(2.6절 변경 상자 9번). approved가 아니면 비로그인과 같은 범위 + 내 프로필 저장만 */
+  approval: Approval;
 }
+
+/** 등록 회원 권한(글쓰기·댓글·좋아요·스크랩·수강생·채용)이 있는지: 동의 + 승인 + 프로필 등록 */
+export const isFullMember = (viewer: Viewer | null): boolean =>
+  !!viewer && viewer.consented && viewer.approval === 'approved' && viewer.hasProfile;
 
 export interface AppEnv extends Env {
   Variables: { viewer: Viewer | null };

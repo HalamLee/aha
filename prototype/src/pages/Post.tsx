@@ -9,7 +9,7 @@ import { bodyToSafeHtml } from '../lib/richtext'
 import { navigate, replace } from '../lib/router'
 import { fullTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, canEdit, displayName, heartsOf, isScrapped, userById } from '../store/selectors'
+import { ADMIN_NAME, authorLabel, authorOf, canEdit, displayName, heartsOf, isScrapped } from '../store/selectors'
 
 // SCR-BOARD-02 게시글 상세 (BOARD-03·06·09·10, MEM-03, ADMIN-03)
 
@@ -39,7 +39,7 @@ export default function PostPage({ id }: { id: string }) {
   if (!post) return <Missing />
   if (post.deletedAt) return <Missing deleted />
 
-  const author = userById(db, post.authorId)
+  const author = authorOf(db, post.authorId)
   const mine = me?.id === post.authorId
   const editable = canEdit(me, post) // 관리자 모드 글은 관리자 누구나 고칠 수 있어요
   const hearts = heartsOf(db, `post:${post.id}`)
@@ -73,9 +73,9 @@ export default function PostPage({ id }: { id: string }) {
             <div className="who">
               {post.asAdmin
                 ? <AdminAvatar size="sm" />
-                : <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size="sm" /></a>}
+                : author ? <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size="sm" /></a> : <Avatar size="sm" />}
               <div>
-                {post.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a>}
+                {post.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, post.authorId)}</span>}
                 <div className="sub">
                   <time dateTime={post.createdAt}>{fullTime(post.createdAt)}</time>
                   {post.updatedAt && <span className="edited">(수정됨)</span>}

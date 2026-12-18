@@ -7,7 +7,7 @@ import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gen
 import { photoToDataUrl } from '../lib/photo'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { staffTypeOf } from '../store/selectors'
+import { isConvertedToStudent } from '../store/selectors'
 
 // SCR-PROF-01 프로필 등록 (PROF-01·02) · SCR-MY-02 프로필 수정 (MY-02)
 // 유형은 본인이 고르지 않아요. 관리자가 미리 등록한 이메일이면 매니저·강사(사진·이름·상태 메시지만), 아니면 수강생이에요.
@@ -25,7 +25,8 @@ const WANT_JOBS = JOBS.filter(([c]) => c !== 'none')
 function blank(me: User): Draft {
   return { name: me.googleName, status: '', goal: null, prevJobs: [], prevDomains: [], wantJobs: [], wantDomains: [], gender: null, photo: '' }
 }
-const initialDraft = (me: User): Draft => ({ ...blank(me), ...me.profile })
+// 등록 전이면 미리 써 둔 사진·이름·상태 메시지(draft, 강사·매니저 신청 때 쓴 것)를 채워 둬요
+const initialDraft = (me: User): Draft => ({ ...blank(me), ...(me.profile ?? me.draft) })
 
 function Picker({ label, required, options, value, onChange, etc, onEtc, exclusive, etcInvalid }: {
   label: string; required?: boolean; options: [string, string][]; value: string[]; onChange: (v: string[]) => void
@@ -65,7 +66,7 @@ function Seg<T extends string>({ options, value, onChange, name, label }: { opti
 }
 
 export default function ProfileForm({ route, mode }: { route: Route; mode: 'create' | 'edit' }) {
-  const { db, me, act } = useStore()
+  const { me, act, state } = useStore()
   const ui = useUi()
   const next = safeNext(route.query.get('next'))
   const [d, setD] = useState<Draft | null>(() => (me ? initialDraft(me) : null))
@@ -81,7 +82,9 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
   }, [me, mode, route.href, saved])
   if (!me || !d || (!saved && mode === 'create' && me.profile) || (mode === 'edit' && !me.profile)) return null
 
-  const ptype = me.type ?? staffTypeOf(db, me.email) ?? 'STUDENT'
+  const ptype = me.type ?? 'STUDENT'
+  const waiting = state === 'pending'
+  const converted = isConvertedToStudent(me)
   const student = ptype === 'STUDENT'
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v })
   // 위에서부터 차례로 담아 두면, 첫 오류가 곧 화면의 맨 위 오류예요
@@ -121,9 +124,13 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     const input = student
       ? { ...d, goal: goal!, gender: gender!, name: d.name.trim(), status: d.status.trim() }
       : { photo: d.photo, name: d.name.trim(), status: d.status.trim() }
-    void act.saveProfile(input)
-    if (mode === 'create') { navigate(next); ui.toast('프로필을 등록했어요. 이제 글쓰기와 수강생 보기가 열려요') }
-    else { navigate('/me'); ui.toast('저장했어요') }
+    // 성공 토스트는 저장이 끝난 뒤에 띄워요(실패하면 저장소가 실패 토스트 하나만 띄우고, 이 화면에 그대로 있어요)
+    void act.saveProfile(input).then(() => {
+      if (mode === 'create') {
+        navigate(next)
+        ui.toast(waiting ? '프로필을 미리 등록했어요. 승인되면 글쓰기와 수강생 보기가 열려요' : '프로필을 등록했어요. 이제 글쓰기와 수강생 보기가 열려요')
+      } else { navigate('/me'); ui.toast('저장했어요') }
+    }, () => setSaved(false))
   }
   const cancel = (e: MouseEvent) => {
     e.preventDefault()
@@ -147,8 +154,11 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
       {mode === 'create' ? (
         <div className="onb-head">
           <span className="pill"><Icon name="idcard" size="sm" />1분이면 끝나요</span>
-          <h1>나를 소개하는 카드를 만들어요</h1>
-          <p className="help" style={{ marginTop: 8, fontSize: 'var(--text-body)' }}>필수 항목(<span style={{ color: 'var(--color-danger)' }}>*</span>)만 채우면 글쓰기와 수강생 보기가 열려요.</p>
+          <h1>{converted ? '수강생으로 가입됐어요' : '나를 소개하는 카드를 만들어요'}</h1>
+          <p className="help" style={{ marginTop: 8, fontSize: 'var(--text-body)' }}>
+            {converted ? '관리자가 수강생으로 승인했어요. 미리 쓴 사진·이름·상태 메시지는 채워 뒀어요. ' : waiting ? '관리자 승인을 기다리는 동안 미리 등록해 둘 수 있어요. ' : ''}
+            필수 항목(<span style={{ color: 'var(--color-danger)' }}>*</span>)만 채우면 {waiting ? '승인 뒤에 ' : ''}글쓰기와 수강생 보기가 열려요.
+          </p>
         </div>
       ) : (
         <>
@@ -178,10 +188,10 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
             </div>
             {!student && (
               <div className="field">
-                <span className="label">유형</span>
+                <span className="label">회원 구분</span>
                 <div className="type-row">
                   <span className={`tag ${USER_TYPE_TAG[ptype]}`}>{USER_TYPE_NAME[ptype]}</span>
-                  <span className="help">{mode === 'create' ? '관리자가 미리 등록한 이메일이라 이 유형으로 등록돼요.' : '유형은 관리자만 바꿀 수 있어요.'}</span>
+                  <span className="help">{waiting ? '가입할 때 고른 구분이에요. 관리자 승인을 기다리고 있어요.' : '회원 구분은 관리자만 바꿀 수 있어요.'}</span>
                 </div>
               </div>
             )}

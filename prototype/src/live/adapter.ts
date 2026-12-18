@@ -1,8 +1,8 @@
-import type { Comment, Db, Job, News, Post, Profile, Scrap, StaffEmail, User } from '../mock'
+import type { Comment, Db, Job, News, Post, Profile, Scrap, User } from '../mock'
 import type { ProfileInput } from '../store/types'
 import type {
   BootstrapResponse, LiveComment, LiveHearts, LiveJob, LiveNews, LivePost, LiveProfile, LiveScrap, LiveUser, Me,
-  StaffEmail as LiveStaffEmail, StudentFields, ProfileInput as LiveProfileInput,
+  StudentFields, ProfileInput as LiveProfileInput,
 } from './contract'
 
 // 서버 응답(contract.ts)을 화면의 Db(src/mock/types.ts) 모양으로 바꿔요(LIVE-PLAN 5.4절).
@@ -40,6 +40,10 @@ export function toUser(u: LiveUser): User {
     role,
     isAdmin: role === 'ADMIN',
     type: u.type,
+    // 승인 정보는 ADMIN 보기에만 와요. 다른 사람에게는 승인된 회원만 오니 approved예요
+    approval: u.approval ?? 'approved',
+    ...(u.requestedType ? { requestedType: u.requestedType } : {}),
+    ...(u.requestedAt ? { requestedAt: u.requestedAt } : {}),
     status: u.status ?? 'active',
     joinedAt: u.joinedAt ?? u.profile?.registeredAt ?? '',
     consentedAt: u.consentedAt ?? undefined,
@@ -48,7 +52,8 @@ export function toUser(u: LiveUser): User {
   }
 }
 
-/** 로그인한 나. 프로필 등록 상태(hasProfile)가 아니면 프로필이 없는 것으로 봐요(화면의 "프로필 미등록") */
+/** 로그인한 나. 프로필 등록 상태(hasProfile)가 아니면 프로필이 없는 것으로 봐요(화면의 "프로필 미등록").
+ *  그때 받은 공통 프로필(강사·매니저용으로 쓴 사진·이름·상태 메시지)은 draft로 넘겨 수강생 프로필 등록에 채워 둬요. */
 export function meToUser(me: Me, listed: User | undefined): User {
   return {
     id: me.id,
@@ -57,11 +62,15 @@ export function meToUser(me: Me, listed: User | undefined): User {
     role: me.role,
     isAdmin: me.role === 'ADMIN',
     type: me.type ?? undefined,
+    approval: me.approval,
+    ...(me.requestedType ? { requestedType: me.requestedType } : {}),
+    ...(listed?.requestedAt ? { requestedAt: listed.requestedAt } : {}),
     status: me.status,
     joinedAt: listed?.joinedAt ?? '',
     consentedAt: me.consentedAt ?? undefined,
     tone: me.tone,
     profile: me.hasProfile && me.profile ? toProfile(me.profile) : undefined,
+    ...(!me.hasProfile && me.profile ? { draft: toProfile(me.profile) } : {}),
   }
 }
 
@@ -100,8 +109,8 @@ export function toComment(c: LiveComment): Comment {
 
 export const toJob = (j: LiveJob): Job => ({ ...j, content: j.content ?? '' })
 export const toNews = (n: LiveNews): News => ({ ...n, content: n.content ?? '' })
-const toScrap = (s: LiveScrap, meId: string): Scrap => ({ userId: meId, type: s.type, targetId: s.targetId, at: s.at })
-export const toStaffEmail = (s: LiveStaffEmail): StaffEmail => ({ email: s.email, type: s.type, createdAt: s.createdAt })
+/** 스크랩할 때 저장해 둔 정보(채용: 회사·제목·마감일·링크, 소식: 매체·제목·분류·발행일·링크) */
+const toScrap = (s: LiveScrap, meId: string): Scrap => ({ userId: meId, type: s.type, targetId: s.targetId, at: s.at, ...(s.saved ? { saved: { ...s.saved } } : {}) })
 
 export interface Adapted {
   db: Db
@@ -114,7 +123,7 @@ export interface Adapted {
   notifRead: string[]
 }
 
-export function adapt(res: BootstrapResponse, staffEmails: LiveStaffEmail[] = []): Adapted {
+export function adapt(res: BootstrapResponse): Adapted {
   const meId = res.me?.id
   const listed = res.db.users.map(toUser)
   const self = res.me ? meToUser(res.me, listed.find((u) => u.id === meId)) : undefined
@@ -122,7 +131,6 @@ export function adapt(res: BootstrapResponse, staffEmails: LiveStaffEmail[] = []
   const users = self ? [...listed.filter((u) => u.id !== self.id), self] : listed
   const db: Db = {
     users,
-    staffEmails: staffEmails.map(toStaffEmail),
     posts: res.db.posts.map((p) => toPost(p, meId)),
     comments: res.db.comments.map(toComment),
     hearts: toHearts(res.db.hearts, meId),

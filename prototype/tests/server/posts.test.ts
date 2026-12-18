@@ -250,6 +250,24 @@ describe('관리자 모드 글(asAdmin)과 공지(notice)', () => {
     expect(response.status).toBe(400);
   });
 
+  it('PATCH /posts/:id/pin은 ADMIN만 공지의 고정만 바꾸고 (수정됨)을 붙이지 않는다', async () => {
+    const admin = await world.join('admin@example.com', { role: 'ADMIN' });
+    const member = await world.join('member@example.com');
+    const notice = await postOf(await post(admin.cookie, draft({ category: 'notice', title: '고정할 공지', asAdmin: true })));
+    const pin = (cookie: string, id: string, body: unknown) => world.call(`/api/posts/${id}/pin`, { method: 'PATCH', cookie, body });
+    const on = await postOf(await pin(admin.cookie, notice.id, { pinned: true }));
+    expect(on).toMatchObject({ pinned: true, title: '고정할 공지' });
+    expect(on.updatedAt).toBeUndefined();
+    expect(await row(notice.id)).toMatchObject({ pinned: true, updated_at: null });
+    expect((await postOf(await pin(admin.cookie, notice.id, { pinned: false }))).pinned).toBe(false);
+
+    expect(await errorOf(await pin(member.cookie, notice.id, { pinned: true }))).toBe('forbidden');
+    const plain = await postOf(await post(member.cookie, draft()));
+    expect((await pin(admin.cookie, plain.id, { pinned: true })).status).toBe(400);
+    expect((await pin(admin.cookie, notice.id, { pinned: 'yes' })).status).toBe(400);
+    expect((await pin(admin.cookie, '00000000-0000-4000-8000-000000000001', { pinned: true })).status).toBe(404);
+  });
+
   it('관리자 모드 글은 쓴 ADMIN의 id를 DB에 남기고, 다른 ADMIN이 수정할 수 있으며 as_admin은 바뀌지 않는다', async () => {
     const writer = await world.join('writer@example.com', { role: 'ADMIN' });
     const second = await world.join('second@example.com', { role: 'ADMIN' });
@@ -267,11 +285,10 @@ describe('관리자 모드 글(asAdmin)과 공지(notice)', () => {
     expect(edited).toMatchObject({ title: '고친 공지예요', pinned: true, asAdmin: true });
     expect(await row(made.id)).toMatchObject({ author_id: writer.id, as_admin: true });
 
-    // 공지를 다른 카테고리로 바꾸면 고정이 풀린다
-    const moved = await postOf(
-      await world.call(`/api/posts/${made.id}`, { method: 'PUT', cookie: writer.cookie, body: { category: 'info', title: '일반이 됐어요', body: '<p>고침</p>' } }),
-    );
-    expect(moved).toMatchObject({ category: 'info', pinned: false });
+    // 공지는 다른 카테고리로 바꿀 수 없다(2.6절 변경 상자 10번 ⑧). 고정도 그대로다
+    const moved = await world.call(`/api/posts/${made.id}`, { method: 'PUT', cookie: writer.cookie, body: { category: 'info', title: '일반이 됐어요', body: '<p>고침</p>' } });
+    expect(moved.status).toBe(400);
+    expect(await row(made.id)).toMatchObject({ category: 'notice', pinned: true });
   });
 
   it('고정을 보내지 않고 수정하면 공지의 지금 고정 상태를 유지한다', async () => {
@@ -299,13 +316,29 @@ describe('관리자 모드 글(asAdmin)과 공지(notice)', () => {
     expect(await row(notice.id)).toMatchObject({ pinned: false });
   });
 
+  it('공지는 다른 카테고리로, 관리자 모드 일반 글은 공지로 바꿀 수 없다(400)', async () => {
+    const admin = await world.join('admin@example.com', { role: 'ADMIN' });
+    const notice = await postOf(await post(admin.cookie, draft({ category: 'notice', title: '공지입니다', asAdmin: true })));
+    const toFree = await world.call(`/api/posts/${notice.id}`, { method: 'PUT', cookie: admin.cookie, body: { category: 'free', title: '자유로 바꿈', body: '<p>본문</p>' } });
+    expect(toFree.status).toBe(400);
+    expect(await errorOf(toFree)).toBe('bad_request');
+    const modeFree = await postOf(await post(admin.cookie, draft({ category: 'free', title: '관리자 모드 자유 글', asAdmin: true })));
+    const toNotice = await world.call(`/api/posts/${modeFree.id}`, { method: 'PUT', cookie: admin.cookie, body: { category: 'notice', title: '공지로 바꿈', body: '<p>본문</p>' } });
+    expect(toNotice.status).toBe(400);
+    expect(await row(notice.id)).toMatchObject({ category: 'notice' });
+    expect(await row(modeFree.id)).toMatchObject({ category: 'free' });
+    // 같은 카테고리 안에서 고치는 것은 그대로 된다
+    const same = await world.call(`/api/posts/${notice.id}`, { method: 'PUT', cookie: admin.cookie, body: { category: 'notice', title: '공지 제목 고침', body: '<p>본문</p>' } });
+    expect(same.status).toBe(200);
+  });
+
   it('작성자 표시: 관리자 모드 글의 authorId는 쓴 사람에게만 채워지고 남·비로그인에게는 null이다', async () => {
     const admin = await world.join('admin@example.com', { role: 'ADMIN' });
     const other = await world.join('other@example.com');
     const second = await world.join('second@example.com', { role: 'ADMIN' });
     const normal = await postOf(await post(other.cookie, draft({ title: '일반 글이에요' })));
     const notice = await postOf(await post(admin.cookie, draft({ category: 'notice', title: '공지입니다', asAdmin: true })));
-    const seer = (id: string, role: 'MEMBER' | 'ADMIN') => ({ id, role, type: 'STUDENT' as const, consented: true, hasProfile: true });
+    const seer = (id: string, role: 'MEMBER' | 'ADMIN') => ({ id, role, type: 'STUDENT' as const, consented: true, hasProfile: true, approval: 'approved' as const });
 
     const find = (posts: LivePost[], id: string) => posts.find((p) => p.id === id)!;
     const asAdmin = (await loadBoard(pool, seer(admin.id, 'ADMIN'))).posts;
@@ -336,7 +369,7 @@ describe('조회수', () => {
     expect(await view(reader.cookie)).toBe(1);
     expect(await view(second.cookie)).toBe(2);
 
-    const board = await loadBoard(pool, { id: reader.id, role: 'MEMBER', type: 'STUDENT', consented: true, hasProfile: true });
+    const board = await loadBoard(pool, { id: reader.id, role: 'MEMBER', type: 'STUDENT', consented: true, hasProfile: true, approval: 'approved' as const });
     expect(board.posts.find((p) => p.id === made.id)).toMatchObject({ views: 2, viewedByMe: true });
   });
 
@@ -367,7 +400,7 @@ describe('지운 글은 목록에서 제목·본문 없이 deletedAt만 남는�
     await world.call(`/api/posts/${made.id}/comments`, { method: 'POST', cookie: author.cookie, body: { body: '댓글' } });
     await world.call(`/api/posts/${made.id}`, { method: 'DELETE', cookie: author.cookie });
 
-    const board = await loadBoard(pool, { id: author.id, role: 'MEMBER', type: 'STUDENT', consented: true, hasProfile: true });
+    const board = await loadBoard(pool, { id: author.id, role: 'MEMBER', type: 'STUDENT', consented: true, hasProfile: true, approval: 'approved' as const });
     const gone = board.posts.find((p) => p.id === made.id)!;
     expect(gone).toMatchObject({ title: '', deletedBy: 'author' });
     expect(gone.deletedAt).toBeTruthy();

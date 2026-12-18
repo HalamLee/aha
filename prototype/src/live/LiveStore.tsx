@@ -8,9 +8,9 @@ import { stateOf, typeOf } from '../store/selectors'
 import type { Actions, Store } from '../store/types'
 import { api, ApiError, setApiUser } from './api'
 import { NEXT_KEY, takeNext } from './next'
-import { adapt, heartList, profileInput, toJob, toNews, toPost, toStaffEmail } from './adapter'
+import { adapt, heartList, profileInput, toJob, toNews, toPost } from './adapter'
 import type {
-  BootstrapResponse, JobResponse, NewsResponse, PostResponse, SignInError, StaffEmail, StaffEmailsResponse, ViewResponse, HeartResponse,
+  BootstrapResponse, JobResponse, NewsResponse, PostResponse, SignInError, ViewResponse, HeartResponse,
 } from './contract'
 
 // 실제 모드 저장소(LIVE-PLAN 5.1·5.3절). VITE_APP_MODE=live로 빌드할 때만 쓰여요(데모 빌드에는 들어가지 않아요).
@@ -84,12 +84,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async () => {
     const n = ++seq.current
     const res = await api<BootstrapResponse>('GET', '/api/bootstrap')
-    // 강사·매니저 이메일은 관리자 화면에서만 써서 bootstrap에 없어요. 관리자일 때만 따로 받아요.
-    const staff: StaffEmail[] = res.me?.role === 'ADMIN' && res.me.consentedAt
-      ? await api<StaffEmailsResponse>('GET', '/api/admin/staff-emails').then((r) => r.staffEmails, () => [])
-      : []
     if (n !== seq.current) return
-    const a = adapt(res, staff)
+    const a = adapt(res)
     const { job, news } = contents.current
     const db: Db = {
       ...a.db,
@@ -144,6 +140,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       case 'account_changed': return show('다른 창에서 계정이 바뀌어서 화면을 새로 불러왔어요')
       case 'suspended': show('이용이 정지된 계정이에요. 관리자에게 문의해 주세요'); navigate('/'); return
       case 'needs_consent': return // 다시 받은 bootstrap을 보고 가입 동의 화면으로 가요
+      case 'needs_approval': return show('관리자 승인을 기다리고 있어요. 승인되면 쓸 수 있어요')
       case 'needs_profile':
         show('프로필을 등록하면 쓸 수 있어요')
         navigate(`/onboarding/profile?next=${encodeURIComponent(here)}`)
@@ -208,7 +205,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         await run('로그아웃하지', () => api('POST', '/api/auth/sign-out'), { reload: 'wait' })
         setRead(new Set())
       },
-      consent: async () => { await run('동의를 저장하지', () => api('POST', '/api/me/consent', { termsVersion: TERMS_VERSION }), { reload: 'wait' }) },
+      consent: async (type) => { await run('동의를 저장하지', () => api('POST', '/api/me/consent', { termsVersion: TERMS_VERSION, type }), { reload: 'wait' }) },
+      chooseType: async (type) => { await run('회원 구분을 저장하지', () => api('POST', '/api/me/type', { type }), { reload: 'wait' }) },
       saveProfile: async (p) => {
         const me = liveRef.current?.db.users.find((u) => u.id === meId())
         const student = typeOf(me) === 'STUDENT'
@@ -227,10 +225,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       },
       deletePost: async (id, by) => { await run('글을 지우지', () => api('DELETE', `/api/posts/${id}`), { local: (d) => A.deletePost(d, id, by) }) },
       setPinned: async (id, on) => {
-        // 고정만 바꾸는 주소가 없어서 지금 글 그대로 + 고정 값을 보내요
-        const p = post(id)
-        if (!p) return
-        await run('고정을 바꾸지', () => api('PUT', `/api/posts/${id}`, { category: p.category, title: p.title, body: p.body, pinned: on }), { local: (d) => A.setPinned(d, id, on) })
+        // 고정만 바꾸는 주소라 '(수정됨)'이 붙지 않아요
+        await run('고정을 바꾸지', () => api<PostResponse>('PATCH', `/api/posts/${id}/pin`, { pinned: on }), { local: (d) => A.setPinned(d, id, on) })
       },
       viewPost: (id) => {
         const me = meId()
@@ -302,16 +298,9 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
           },
         })
       },
-      setStaffEmail: async (email, type) => {
-        await run('이메일을 저장하지', () => api<StaffEmailsResponse>('POST', '/api/admin/staff-emails', { email, type }), {
-          local: (d) => A.setStaffEmail(d, email, type),
-          done: (r) => editDb((d) => ({ ...d, staffEmails: r.staffEmails.map(toStaffEmail) })),
-        })
-      },
-      removeStaffEmail: async (email) => {
-        await run('이메일을 빼지', () => api<StaffEmailsResponse>('DELETE', `/api/admin/staff-emails?${new URLSearchParams({ email })}`), {
-          local: (d) => A.removeStaffEmail(d, email),
-          done: (r) => editDb((d) => ({ ...d, staffEmails: r.staffEmails.map(toStaffEmail) })),
+      decideApproval: async (id, decision) => {
+        await run('가입 승인을 처리하지', () => api('POST', `/api/admin/approvals/${encodeURIComponent(id)}`, { decision }), {
+          local: (d) => A.decideApproval(d, id, decision),
         })
       },
       markRead: (keys) => {

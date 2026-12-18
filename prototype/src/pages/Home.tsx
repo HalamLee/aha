@@ -4,7 +4,7 @@ import { useGuard } from '../components/useGuard'
 import { navigate } from '../lib/router'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, displayName, homeJobs, homeNews, userById, visiblePosts } from '../store/selectors'
+import { ADMIN_NAME, authorLabel, displayName, homeJobs, homeNews, visiblePosts } from '../store/selectors'
 
 // SCR-HOME-01 홈 (HOME-01, HOME-02)
 
@@ -43,7 +43,7 @@ function BoardCard() {
           {posts.map((p) => (
             <li key={p.id}>
               <a href={`#/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`)) e.preventDefault() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
-              <span className="hl-m">{p.asAdmin ? ADMIN_NAME : state === 'guest' ? '수강생' : displayName(userById(db, p.authorId))} · {listDate(p.createdAt)}</span>
+              <span className="hl-m">{p.asAdmin ? ADMIN_NAME : state === 'guest' ? '수강생' : authorLabel(db, p.authorId)} · {listDate(p.createdAt)}</span>
             </li>
           ))}
         </ul>
@@ -59,8 +59,8 @@ function JobCard() {
     <section className="card home-card">
       <SectionHead icon="briefcase" title="채용 공고" to="/jobs" />
       <ul className="hl">
-        {state === 'guest' ? (
-          // 비로그인: 공고 자리를 흐린 빈 줄 5개로 채우고, 그 위 가운데에 잠금 안내를 얹어요(실제 공고 내용은 보이지 않아요)
+        {state === 'guest' || state === 'pending' ? (
+          // 비로그인·승인 대기: 공고 자리를 흐린 빈 줄 5개로 채우고, 그 위 가운데에 잠금 안내를 얹어요(실제 공고 내용은 보이지 않아요)
           <li className="hl-lock-wrap">
             <ul className="hl-ghost" aria-hidden="true">
               {[62, 48, 70, 55, 40].map((w, i) => (
@@ -69,7 +69,7 @@ function JobCard() {
             </ul>
             <div className="hl-lock">
               <span className="lock-ic"><Icon name="lock" /></span>
-              <b>로그인하면 채용 공고를 볼 수 있어요</b>
+              <b>{state === 'pending' ? '승인되면 채용 공고를 볼 수 있어요' : '로그인하면 채용 공고를 볼 수 있어요'}</b>
               <span>수강생에게 맞는 공고를 매일 아침 모아 와요.</span>
             </div>
           </li>

@@ -1,8 +1,12 @@
 /**
- * 내 정보: POST /consent, PUT /profile(LIVE-PLAN 4.1절, 2.6절 변경 상자). 경로는 /api/me 아래라 여기서는 '/consent'처럼 적는다. 담당: W1.
+ * 내 정보: POST /consent, POST /type, PUT /profile(LIVE-PLAN 4.1절, 2.6절 변경 상자). 경로는 /api/me 아래라 여기서는 '/consent'처럼 적는다. 담당: W1.
+ *
+ * 회원 구분(2.6절 변경 상자 9번)
+ * - 가입 동의 때 회원 구분(STUDENT/INSTRUCTOR/MANAGER)을 꼭 고른다. 수강생은 바로 approved, 강사·매니저는 pending(승인 대기).
+ * - 한 번 동의한 뒤에는 /consent로 구분을 바꿀 수 없다(409). 거절(rejected)된 사람만 /type으로 다시 고른다.
  *
  * 프로필 저장 규칙
- * - 유형은 본인이 고르지 않는다(2.6절 변경 상자 2번). 서버가 member.type을 보고 입력 모양을 고른다.
+ * - 유형은 프로필 저장에서 고르지 않는다. 서버가 member.type을 보고 입력 모양을 고른다. 승인 대기·거절이어도 저장할 수 있다.
  *   매니저·강사는 사진·이름·상태 메시지만(수강생 칸이 같이 오면 400), 수강생은 수강생 칸까지 필수.
  * - 본문에 type이 오면 확인만 한다: 정해진 유형과 다르면 409 type_locked(유형 변경은 관리자만, 4.5절).
  * - 사진은 아직 저장된 사진이 없으면 필수, 있으면 빠져도 기존 사진을 그대로 둔다.
@@ -108,11 +112,19 @@ function fieldOf(error: z.ZodError): string {
   return String(issue.path[0] ?? 'body');
 }
 
+const USER_TYPES = ['MANAGER', 'INSTRUCTOR', 'STUDENT'] as const satisfies readonly UserType[];
+
 const consentSchema = z.strictObject({
   termsVersion: z.string().trim().min(1).max(20),
+  type: z.enum(USER_TYPES),
 });
 
-const USER_TYPES: readonly UserType[] = ['MANAGER', 'INSTRUCTOR', 'STUDENT'];
+const typeSchema = z.strictObject({ type: z.enum(USER_TYPES) });
+
+/** 고른 구분을 member에 적는 SQL 조각: 수강생은 approved, 강사·매니저는 pending(신청 시각 기록) */
+const CHOOSE_TYPE_SET = `type = $2, requested_type = $2,
+  approval = case when $2 = 'STUDENT' then 'approved' else 'pending' end,
+  requested_at = case when $2 = 'STUDENT' then null else now() end`;
 
 // ── 저장 ────────────────────────────────────────────────
 
@@ -201,10 +213,26 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
     if (!body) return badBody(c);
     const parsed = consentSchema.safeParse(body);
     if (!parsed.success) return fail(c, 400, 'bad_request', 'invalid consent', { field: fieldOf(parsed.error) });
-    await pool.query('update member set consented_at = now(), terms_version = $2 where user_id = $1', [
-      viewerOf(c).id,
-      parsed.data.termsVersion,
-    ]);
+    const { rowCount } = await pool.query(
+      `update member set consented_at = now(), terms_version = $3, ${CHOOSE_TYPE_SET}
+       where user_id = $1 and consented_at is null`,
+      [viewerOf(c).id, parsed.data.type, parsed.data.termsVersion],
+    );
+    if (!rowCount) return fail(c, 409, 'conflict', 'already consented');
+    return answerMe(c);
+  });
+
+  // 거절된 강사·매니저 신청 뒤 구분을 다시 고른다. 거절 상태가 아니면 409
+  app.post('/type', needConsent, async (c) => {
+    const body = await readBody(c);
+    if (!body) return badBody(c);
+    const parsed = typeSchema.safeParse(body);
+    if (!parsed.success) return fail(c, 400, 'bad_request', 'invalid type', { field: fieldOf(parsed.error) });
+    const { rowCount } = await pool.query(
+      `update member set ${CHOOSE_TYPE_SET} where user_id = $1 and approval = 'rejected'`,
+      [viewerOf(c).id, parsed.data.type],
+    );
+    if (!rowCount) return fail(c, 409, 'conflict', 'only a rejected sign-up can choose the type again');
     return answerMe(c);
   });
 
@@ -216,7 +244,7 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
     const { type: sentType, ...rest } = body;
     if (viewer.type === null) return fail(c, 400, 'bad_request', 'member type is not set', { field: 'type' });
     if (sentType !== undefined) {
-      if (!USER_TYPES.includes(sentType as UserType)) return fail(c, 400, 'bad_request', 'unknown type', { field: 'type' });
+      if (!(USER_TYPES as readonly unknown[]).includes(sentType)) return fail(c, 400, 'bad_request', 'unknown type', { field: 'type' });
       if (sentType !== viewer.type) return fail(c, 409, 'type_locked', 'only an admin can change the member type');
     }
 

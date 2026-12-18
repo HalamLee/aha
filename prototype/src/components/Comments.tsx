@@ -4,7 +4,7 @@ import { focusComment } from '../lib/notifications'
 import { useRoute } from '../lib/router'
 import { relTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, authorName, canEdit, displayName, heartsOf, threadsOf, userById } from '../store/selectors'
+import { ADMIN_NAME, authorLabel, authorName, authorOf, canEdit, displayName, heartsOf, threadsOf } from '../store/selectors'
 import { Avatar, charLen, Linkify } from './bits'
 import { AdminAvatar } from './Byline'
 import { Icon } from './Icon'
@@ -71,7 +71,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
   const guard = useGuard()
   const [menu, setMenu] = useState(false)
   const [editing, setEditing] = useState(false)
-  const author = userById(db, c.authorId)
+  const author = authorOf(db, c.authorId)
   const mine = me?.id === c.authorId
   const editable = canEdit(me, c) // 관리자로 단 댓글은 관리자 누구나 고칠 수 있어요
   const hearts = heartsOf(db, `comment:${c.id}`)
@@ -102,10 +102,10 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
     <div id={`comment-${c.id}`} className={`comment${reply ? ' reply' : ''}`}>
       {c.asAdmin
         ? <AdminAvatar size={reply ? 'xs' : 'sm'} />
-        : <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size={reply ? 'xs' : 'sm'} /></a>}
+        : author ? <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size={reply ? 'xs' : 'sm'} /></a> : <Avatar size={reply ? 'xs' : 'sm'} />}
       <div className="body">
         <div className="head">
-          {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a>}
+          {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, c.authorId)}</span>}
           {c.authorId === post.authorId && !!c.asAdmin === !!post.asAdmin && <span className="badge-author">작성자</span>}
           <time dateTime={c.createdAt}>{relTime(c.createdAt)}</time>
           {c.updatedAt && <span className="edited">(수정됨)</span>}
@@ -166,6 +166,11 @@ export function Comments({ post }: { post: Post }) {
       <h2>댓글 <span>{count}</span></h2>
       {canWrite ? (
         <div className="c-input"><Avatar user={me} size="sm" /><Composer placeholder="따뜻한 한마디를 남겨 주세요" asChoice={asChoice} onSubmit={(b, a) => submit(b, a)} /></div>
+      ) : state === 'pending' ? (
+        <div className="prompt-banner" style={{ margin: '16px 0 8px' }}>
+          <span className="pb-icon"><Icon name="lock" /></span>
+          <div className="pb-text"><strong>관리자 승인을 기다리고 있어요</strong><span>승인되면 글쓰기·댓글·수강생·채용이 열려요.</span></div>
+        </div>
       ) : (
         <div className="prompt-banner" style={{ margin: '16px 0 8px' }}>
           <span className="pb-icon"><Icon name="idcard" /></span>

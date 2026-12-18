@@ -17,7 +17,7 @@ afterAll(() => closeDb());
 beforeEach(() => emptyTables(pool));
 
 type Member = { cookie: string; id: string };
-const seer = (id: string) => ({ id, role: 'MEMBER' as const, type: 'STUDENT' as const, consented: true, hasProfile: true });
+const seer = (id: string) => ({ id, role: 'MEMBER' as const, type: 'STUDENT' as const, consented: true, hasProfile: true, approval: 'approved' as const });
 
 async function newPost(who: Member): Promise<LivePost> {
   const response = await world.call('/api/posts', {

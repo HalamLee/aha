@@ -1,8 +1,10 @@
 import { useEffect, type ReactNode } from 'react'
 import { DemoSwitcher, ProtoBand } from './components/DemoBar'
 import { Footer, Header } from './components/Layout'
-import { useRoute, match, type Route } from './lib/router'
+import { replace, useRoute, match, type Route } from './lib/router'
 import { useStore } from './store/AppStore'
+import { SIGNUP_KEY } from './store/AppStore'
+import { isConvertedToStudent } from './store/selectors'
 import Admin from './pages/Admin'
 import { Login, Signup } from './pages/Auth'
 import Board from './pages/Board'
@@ -45,16 +47,37 @@ function resolve(route: Route, isAdmin: boolean): Screen {
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
   if (path === '/admin' || path.startsWith('/admin/')) {
     // 관리자가 아니면 관리자 화면이 있다는 것도 드러내지 않아요 → 404
-    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/notices', '/admin/staff', '/admin/users'].includes(path)
+    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/notices', '/admin/approvals', '/admin/users'].includes(path)
     const edit = m('/admin/jobs/:id/edit') ?? m('/admin/news/:id/edit')
     if (isAdmin && (known || edit)) return { title: '관리자', el: <Admin path={path} id={edit?.id} /> }
   }
   return { title: '페이지를 찾을 수 없어요', el: <NotFound /> }
 }
 
+const BEFORE_CONSENT = ['/signup', '/terms', '/privacy']
+/** 가입 동의·승인 결과에 따라 보내는 곳(2.6절 변경 상자 9·10번)
+ *  - 동의 전(구글 계정만 고름): 처리방침·약관 말고 어느 주소를 열어도 가입 동의 화면으로
+ *  - 거절: 회원 구분을 다시 고르는 화면(가입 동의 화면)으로. 약관·처리방침은 볼 수 있어요
+ *  - 수강생으로 바꿔 승인: "수강생으로 가입됐어요" 안내가 있는 수강생 프로필 등록으로(탭마다 한 번) */
+const CONVERTED_KEY = 'aha:converted-shown'
+function useApprovalRedirect(path: string, href: string) {
+  const { me } = useStore()
+  const rejected = me?.approval === 'rejected'
+  const converted = isConvertedToStudent(me)
+  const signingUp = !me && sessionStorage.getItem(SIGNUP_KEY) === '1'
+  useEffect(() => {
+    if ((rejected || signingUp) && !BEFORE_CONSENT.includes(path)) replace('/signup')
+    else if (converted && path !== '/onboarding/profile' && sessionStorage.getItem(CONVERTED_KEY) !== me?.id) {
+      sessionStorage.setItem(CONVERTED_KEY, me?.id ?? '')
+      replace(`/onboarding/profile?next=${encodeURIComponent(href)}`)
+    }
+  }, [rejected, signingUp, converted, path]) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export default function App() {
   const route = useRoute()
   const { me, mode } = useStore()
+  useApprovalRedirect(route.path, route.href)
   const screen = resolve(route, !!me?.isAdmin)
   const home = mode === 'live' ? '아하' : '아하 · 프로토타입' // 실제 모드는 "프로토타입"을 붙이지 않아요(LIVE-PLAN 5.2절)
   useEffect(() => { document.title = screen.title === '아하' ? home : `${screen.title} | 아하` }, [screen.title, home])

@@ -1,5 +1,5 @@
 /**
- * 게시글: POST /posts, PUT·DELETE /posts/:id, POST /posts/:id/view(LIVE-PLAN 4.2절). 담당: W2.
+ * 게시글: POST /posts, PUT·DELETE /posts/:id, PATCH /posts/:id/pin, POST /posts/:id/view(LIVE-PLAN 4.2절). 담당: W2.
  * 규칙: 공지(notice)는 관리자 모드(asAdmin)의 ADMIN만, 고정(pinned)은 공지만, 수정은 본인(관리자 모드 글은 ADMIN),
  * 삭제는 본인 + ADMIN. 본문은 sanitize.ts로 정리한 뒤 태그를 뺀 글자 수를 센다.
  */
@@ -118,8 +118,8 @@ export function postRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     if (pinned && category !== 'notice') return fail(c, 400, 'bad_request', 'only notices can be pinned', { field: 'pinned' });
 
     const outcome = await inTransaction(pool, async (db) => {
-      const found = await db.query<{ author_id: string | null; as_admin: boolean; deleted_at: Date | null; pinned: boolean }>(
-        'select author_id, as_admin, deleted_at, pinned from post where id = $1 for update',
+      const found = await db.query<{ author_id: string | null; as_admin: boolean; deleted_at: Date | null; pinned: boolean; category: string }>(
+        'select author_id, as_admin, deleted_at, pinned, category from post where id = $1 for update',
         [id],
       );
       const post = found.rows[0];
@@ -128,6 +128,8 @@ export function postRoutes({ pool }: RouteDeps): Hono<AppEnv> {
       const allowed = post.as_admin ? viewer.role === 'ADMIN' : post.author_id === viewer.id;
       // 공지는 관리자 모드로 쓴 글만 될 수 있다(DB 제약과 같은 규칙).
       if (!allowed || (category === 'notice' && !post.as_admin)) return 'forbidden' as const;
+      // 공지는 다른 카테고리로, 일반 글은 공지로 바꿀 수 없다(2.6절 변경 상자 10번 ⑧).
+      if ((category === 'notice') !== (post.category === 'notice')) return 'notice_locked' as const;
       // 고정을 보내지 않았으면 공지로 남는 동안 지금 값을 유지하고, 공지가 아니게 되면 푼다.
       const nextPinned = category === 'notice' ? (pinned ?? post.pinned) : false;
       await db.query(
@@ -139,6 +141,7 @@ export function postRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     if (outcome === 'not_found') return fail(c, 404, 'not_found', 'post not found');
     if (outcome === 'deleted') return fail(c, 410, 'deleted', 'post was deleted');
     if (outcome === 'forbidden') return fail(c, 403, 'forbidden', 'you cannot edit this post');
+    if (outcome === 'notice_locked') return fail(c, 400, 'bad_request', 'notices cannot change category', { field: 'category' });
     return c.json({ post: await loadPost(pool, viewer, id) });
   });
 
@@ -160,6 +163,23 @@ export function postRoutes({ pool }: RouteDeps): Hono<AppEnv> {
       [id, isAuthor ? 'author' : 'admin'],
     );
     return c.body(null, 204);
+  });
+
+  // 공지 고정만 바꾸기(관리자 화면 공지 목록의 [고정 켜기/끄기]). ADMIN만, 공지만. updated_at은 그대로라 '(수정됨)'이 붙지 않는다.
+  app.patch('/posts/:id/pin', needProfile, async (c) => {
+    const viewer = viewerOf(c);
+    const id = c.req.param('id');
+    if (!isId(id)) return fail(c, 404, 'not_found', 'post not found');
+    const input = await parseBody(c, z.strictObject({ pinned: z.boolean() }));
+    if (!input.ok) return input.response;
+    if (viewer.role !== 'ADMIN') return fail(c, 403, 'forbidden', 'only admins can pin notices');
+    const found = await pool.query<{ category: string; deleted_at: Date | null }>('select category, deleted_at from post where id = $1', [id]);
+    const post = found.rows[0];
+    if (!post) return fail(c, 404, 'not_found', 'post not found');
+    if (post.deleted_at) return fail(c, 410, 'deleted', 'post was deleted');
+    if (post.category !== 'notice') return fail(c, 400, 'bad_request', 'only notices can be pinned', { field: 'pinned' });
+    await pool.query('update post set pinned = $2 where id = $1', [id, input.data.pinned]);
+    return c.json({ post: await loadPost(pool, viewer, id) });
   });
 
   // 조회수(BOARD-03): 사람마다 한 번, 작성자는 세지 않는다. 프로필을 등록하지 않은 로그인 회원도 센다.

@@ -4,11 +4,11 @@ import { GoogleG, Icon } from './Icon'
 import { MemberCard } from './MemberCard'
 import { USER_TYPE_NAME, type User } from '../mock'
 
-// 공통 창과 토스트: CMP-GATE-LOGIN · CMP-GATE-PROFILE · CMP-CONFIRM · CMP-TOAST · 수강생 카드 창
+// 공통 창과 토스트: CMP-GATE-LOGIN · CMP-GATE-PROFILE · 승인 대기 안내 · CMP-CONFIRM · CMP-TOAST · 수강생 카드 창
 
 interface ToastOpt { msg: string; link?: { href: string; label: string }; error?: boolean }
 interface ConfirmOpt { title: string; desc?: string; ok?: string; danger?: boolean; onOk: () => void }
-type Gate = { kind: 'login' | 'profile'; next: string; text?: string }
+type Gate = { kind: 'login' | 'profile' | 'pending'; next: string; text?: string }
 
 interface Ui {
   toast: (msg: string, link?: ToastOpt['link']) => void
@@ -17,6 +17,10 @@ interface Ui {
   /** 글쓴이 이름을 누르면 카드를 창으로 띄워요(수강생은 전체 카드, 매니저·강사는 간단한 카드) */
   member: (user: User) => void
 }
+
+/** 승인 대기 띠·안내 창의 문구(2.6절 변경 상자 9번) */
+export const PENDING_TITLE = '관리자 승인을 기다리고 있어요'
+export const PENDING_DESC = '승인되면 글쓰기·댓글·수강생·채용이 열려요.'
 
 const Ctx = createContext<Ui | null>(null)
 
@@ -73,6 +77,16 @@ export function UiProvider({ children }: { children: ReactNode }) {
           <div className="dlg-actions">
             <button className="btn btn-strong btn-lg" onClick={() => go(`/onboarding/profile?next=${encodeURIComponent(gate.next)}`)}>프로필 등록하기</button>
             <button className="btn btn-ghost" onClick={closeGate}>다음에 할게요</button>
+          </div>
+        </Dialog>
+      )}
+      {gate?.kind === 'pending' && (
+        <Dialog onClose={closeGate} labelId="gw-t">
+          <span className="dlg-mark"><Icon name="lock" size="lg" /></span>
+          <h2 id="gw-t">{PENDING_TITLE}</h2>
+          <p>{PENDING_DESC}</p>
+          <div className="dlg-actions">
+            <button className="btn btn-strong btn-lg" onClick={closeGate}>확인</button>
           </div>
         </Dialog>
       )}

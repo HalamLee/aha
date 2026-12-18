@@ -48,7 +48,7 @@ async function setup() {
   const as = (who: { cookie: string }) => (path: string, method = 'GET', body?: unknown) => o.call(path, { method, cookie: who.cookie, body });
   const seerOf = async (id: string) => {
     const v = (await loadViewer(pool, id))!;
-    return { id: v.id, role: v.role, type: v.type, consented: v.consented, hasProfile: v.hasProfile };
+    return { id: v.id, role: v.role, type: v.type, consented: v.consented, hasProfile: v.hasProfile, approval: v.approval };
   };
   return { ...o, admin, member, asAdmin: as(admin), asMember: as(member), seerOf };
 }
@@ -87,9 +87,8 @@ describe('관리자 주소는 관리자가 아니면 모두 404', () => {
     ['PUT', `/api/admin/news/${ID}/hidden`, { hidden: true }],
     ['DELETE', `/api/admin/news/${ID}`],
     ['PUT', '/api/admin/users/someone', { status: 'suspended' }],
-    ['GET', '/api/admin/staff-emails'],
-    ['POST', '/api/admin/staff-emails', { email: 'a@example.com', type: 'INSTRUCTOR' }],
-    ['DELETE', '/api/admin/staff-emails', { email: 'a@example.com' }],
+    ['GET', '/api/admin/approvals'],
+    ['POST', '/api/admin/approvals/someone', { decision: 'approve' }],
   ];
 
   it('비로그인·미등록·일반 회원·강사', async () => {
@@ -405,16 +404,16 @@ describe('회원 관리: 유형 변경', () => {
 describe('회원 관리: 역할 변경', () => {
   it('일반 회원을 ADMIN으로 올리면 관리자 주소가 열리고, 다른 ADMIN이 내리면 다시 닫힌다', async () => {
     const { asAdmin, asMember, admin, member } = await setup();
-    expect((await asMember('/api/admin/staff-emails')).status).toBe(404);
+    expect((await asMember('/api/admin/approvals')).status).toBe(404);
     const up = await asAdmin(`/api/admin/users/${member.id}`, 'PUT', { role: 'ADMIN' });
     expect(((await up.json()) as { user: { role: string; isAdmin: boolean } }).user).toMatchObject({ role: 'ADMIN', isAdmin: true });
-    expect((await asMember('/api/admin/staff-emails')).status).toBe(200);
+    expect((await asMember('/api/admin/approvals')).status).toBe(200);
 
     // 이제 두 사람이 모두 ADMIN이다. 새 ADMIN이 처음 관리자를 내리면 그쪽의 관리자 주소는 닫힌다.
     const down = await asMember(`/api/admin/users/${admin.id}`, 'PUT', { role: 'MEMBER' });
     expect(down.status).toBe(200);
-    expect((await asAdmin('/api/admin/staff-emails')).status).toBe(404);
-    expect((await asMember('/api/admin/staff-emails')).status).toBe(200);
+    expect((await asAdmin('/api/admin/approvals')).status).toBe(404);
+    expect((await asMember('/api/admin/approvals')).status).toBe(200);
   });
 
   it('자기 자신을 MEMBER로 내리기는 409. 관리자가 한 명뿐이어도 0명이 되지 않는다', async () => {
@@ -450,77 +449,91 @@ describe('회원 관리: 역할 변경', () => {
   });
 });
 
-describe('강사·매니저 이메일', () => {
-  const post = (asAdmin: (p: string, m?: string, b?: unknown) => Promise<Response> | Response, email: string, type = 'INSTRUCTOR') =>
-    asAdmin('/api/admin/staff-emails', 'POST', { email, type });
+describe('가입 승인', () => {
+  type Listed = { users: { id: string; approval: string; requestedType: string; requestedAt: string; type: string }[] };
+  const waiting = async (o: Awaited<ReturnType<typeof setup>>, email: string, type: 'MANAGER' | 'INSTRUCTOR' = 'INSTRUCTOR') =>
+    o.join(email, { type, approval: 'pending' });
 
-  it('등록하면 목록에 나오고(이메일은 소문자), 같은 이메일을 다시 등록하면 유형만 바뀐다', async () => {
+  it('대기 목록은 승인 대기인 사람만 신청 오래된 순이고, 관리자 me에 대기 수가 있다', async () => {
+    const o = await setup();
+    const first = await waiting(o, 'teacher@example.com');
+    const second = await waiting(o, 'manager@example.com', 'MANAGER');
+    await pool.query(`update member set requested_at = now() - interval '1 hour' where user_id = $1`, [first.id]);
+    const listed = (await (await o.asAdmin('/api/admin/approvals')).json()) as Listed;
+    expect(listed.users.map((u) => u.id)).toEqual([first.id, second.id]);
+    expect(listed.users[1]).toMatchObject({ approval: 'pending', requestedType: 'MANAGER', type: 'MANAGER' });
+    expect(listed.users[1]!.requestedAt).toMatch(/Z$/);
+    const boot = (await (await o.asAdmin('/api/bootstrap')).json()) as { me: { pendingApprovals?: number } };
+    expect(boot.me.pendingApprovals).toBe(2);
+    const memberBoot = (await (await o.asMember('/api/bootstrap')).json()) as { me: Record<string, unknown> };
+    expect(memberBoot.me).not.toHaveProperty('pendingApprovals');
+  });
+
+  it('[승인]하면 고른 구분 그대로 등록 회원 권한이 열린다', async () => {
+    const o = await setup();
+    const teacher = await waiting(o, 'teacher@example.com');
+    expect((await o.call('/api/jobs/00000000-0000-4000-8000-000000000001', { cookie: teacher.cookie })).status).toBe(403);
+    const done = await o.asAdmin(`/api/admin/approvals/${teacher.id}`, 'POST', { decision: 'approve' });
+    expect(((await done.json()) as { user: Record<string, unknown> }).user).toMatchObject({ approval: 'approved', type: 'INSTRUCTOR' });
+    expect(await loadViewer(pool, teacher.id)).toMatchObject({ approval: 'approved', type: 'INSTRUCTOR', hasProfile: true });
+    expect((await o.call('/api/jobs/00000000-0000-4000-8000-000000000001', { cookie: teacher.cookie })).status).toBe(404);
+  });
+
+  it('[수강생으로 바꿔 승인]하면 구분이 수강생이 되고, 수강생 항목이 없어 프로필 미등록 상태다(고른 구분은 남는다)', async () => {
+    const o = await setup();
+    const manager = await waiting(o, 'manager@example.com', 'MANAGER');
+    const done = await o.asAdmin(`/api/admin/approvals/${manager.id}`, 'POST', { decision: 'student' });
+    expect(((await done.json()) as { user: Record<string, unknown> }).user).toMatchObject({ approval: 'approved', type: 'STUDENT', requestedType: 'MANAGER' });
+    const me = (await (await o.call('/api/bootstrap', { cookie: manager.cookie })).json()) as { me: Record<string, unknown> };
+    expect(me.me).toMatchObject({ type: 'STUDENT', requestedType: 'MANAGER', approval: 'approved', hasProfile: false });
+    expect(me.me.profile).toMatchObject({ name: 'manager' }); // 미리 쓴 공통 프로필은 남아 수강생 프로필 등록에 채워 둔다
+  });
+
+  it('[거절]하면 rejected이고 그 사람은 /api/me/type으로 다시 고를 수 있다(수강생은 바로, 강사·매니저는 다시 대기)', async () => {
+    const o = await setup();
+    const teacher = await waiting(o, 'teacher@example.com');
+    await o.asAdmin(`/api/admin/approvals/${teacher.id}`, 'POST', { decision: 'reject' });
+    expect(await loadViewer(pool, teacher.id)).toMatchObject({ approval: 'rejected' });
+    const retype = (type: string) => o.call('/api/me/type', { method: 'POST', cookie: teacher.cookie, body: { type } });
+    const firstAt = (await pool.query<{ at: Date }>('select requested_at as at from member where user_id = $1', [teacher.id])).rows[0]!.at;
+    const again = await retype('MANAGER');
+    // 신청 시각은 다시 고른 시각이에요(2.6절 변경 상자 10번 ⑤)
+    const againAt = (await pool.query<{ at: Date }>('select requested_at as at from member where user_id = $1', [teacher.id])).rows[0]!.at;
+    expect(againAt.getTime()).toBeGreaterThan(firstAt.getTime());
+    expect(((await again.json()) as { me: Record<string, unknown> }).me).toMatchObject({ type: 'MANAGER', approval: 'pending', requestedType: 'MANAGER' });
+    expect((await retype('STUDENT')).status).toBe(409); // 대기 중에는 다시 고를 수 없다
+    await o.asAdmin(`/api/admin/approvals/${teacher.id}`, 'POST', { decision: 'reject' });
+    const student = await retype('STUDENT');
+    expect(((await student.json()) as { me: Record<string, unknown> }).me).toMatchObject({ type: 'STUDENT', approval: 'approved' });
+    expect((await o.call('/api/me/type', { method: 'POST', cookie: o.member.cookie, body: { type: 'MANAGER' } })).status).toBe(409);
+    expect((await o.call('/api/me/type', { method: 'POST', cookie: teacher.cookie, body: { type: 'ADMIN' } })).status).toBe(400);
+  });
+
+  it('이미 처리된 사람은 409, 없는 사람은 404, 틀린 결정은 400. 두 관리자가 동시에 눌러도 한 번만 처리된다', async () => {
+    const o = await setup();
+    const teacher = await waiting(o, 'teacher@example.com');
+    const other = await o.join('admin2@example.com', { role: 'ADMIN' });
+    const results = await Promise.all([
+      o.asAdmin(`/api/admin/approvals/${teacher.id}`, 'POST', { decision: 'approve' }),
+      o.call(`/api/admin/approvals/${teacher.id}`, { method: 'POST', cookie: other.cookie, body: { decision: 'reject' } }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await errorOf((await o.asAdmin(`/api/admin/approvals/${o.member.id}`, 'POST', { decision: 'approve' })))).toBe('conflict');
+    expect((await o.asAdmin('/api/admin/approvals/nobody', 'POST', { decision: 'approve' })).status).toBe(404);
+    expect((await o.asAdmin(`/api/admin/approvals/${teacher.id}`, 'POST', { decision: 'maybe' })).status).toBe(400);
+  });
+
+  it('관리자가 회원 관리에서 구분을 바꾸면 승인된 것으로 본다', async () => {
+    const o = await setup();
+    const teacher = await waiting(o, 'teacher@example.com');
+    expect((await o.asAdmin(`/api/admin/users/${teacher.id}`, 'PUT', { type: 'MANAGER' })).status).toBe(200);
+    expect(await loadViewer(pool, teacher.id)).toMatchObject({ approval: 'approved', type: 'MANAGER' });
+  });
+
+  it('강사·매니저 이메일 주소는 없다(404)', async () => {
     const { asAdmin } = await setup();
-    const created = await post(asAdmin, '  Teacher@Example.com ');
-    expect(created.status).toBe(201);
-    const { staffEmails } = (await created.json()) as { staffEmails: { email: string; type: string; userId?: string }[] };
-    expect(staffEmails).toMatchObject([{ email: 'teacher@example.com', type: 'INSTRUCTOR' }]);
-    expect(staffEmails[0]).not.toHaveProperty('userId');
-
-    await post(asAdmin, 'teacher@example.com', 'MANAGER');
-    const listed = (await (await asAdmin('/api/admin/staff-emails')).json()) as { staffEmails: { type: string }[] };
-    expect(listed.staffEmails).toHaveLength(1);
-    expect(listed.staffEmails[0]!.type).toBe('MANAGER');
-  });
-
-  it('이메일 형식·유형 검사 400', async () => {
-    const { asAdmin } = await setup();
-    for (const body of [
-      { email: 'not-an-email', type: 'INSTRUCTOR' },
-      { email: 'a@example.com', type: 'STUDENT' },
-      { email: 'a@example.com' },
-      { type: 'MANAGER' },
-      { email: 'a@example.com', type: 'MANAGER', extra: 1 },
-    ]) {
-      expect((await asAdmin('/api/admin/staff-emails', 'POST', body)).status, JSON.stringify(body)).toBe(400);
-    }
-  });
-
-  it('등록해 둔 이메일로 처음 가입하면 그 유형이 되고, 등록하지 않은 이메일은 수강생이다', async () => {
-    const { asAdmin, join } = await setup();
-    await post(asAdmin, 'future-teacher@example.com', 'INSTRUCTOR');
-    await post(asAdmin, 'future-manager@example.com', 'MANAGER');
-    expect((await join('Future-Teacher@Example.com', { profile: false })).id).toBeTruthy();
-    const teacher = await loadViewer(pool, (await pool.query<{ id: string }>(`select id from "user" where lower(email) = 'future-teacher@example.com'`)).rows[0]!.id);
-    expect(teacher!.type).toBe('INSTRUCTOR');
-    const manager = await join('future-manager@example.com', { profile: false });
-    expect((await loadViewer(pool, manager.id))!.type).toBe('MANAGER');
-    const plain = await join('plain@example.com', { profile: false });
-    expect((await loadViewer(pool, plain.id))!.type).toBe('STUDENT');
-  });
-
-  it('이미 가입한 사람의 이메일을 등록하면 바로 유형이 바뀌고, 수강생 항목은 남는다. 목록에는 userId가 붙는다', async () => {
-    const { asAdmin, member } = await setup();
-    const created = await post(asAdmin, 'member@example.com', 'INSTRUCTOR');
-    expect(((await created.json()) as { staffEmails: { userId: string }[] }).staffEmails[0]!.userId).toBe(member.id);
-    expect((await loadViewer(pool, member.id))!.type).toBe('INSTRUCTOR');
-    expect(Number((await pool.query('select count(*) from student_profile where user_id = $1', [member.id])).rows[0].count)).toBe(1);
-  });
-
-  it('지우면 목록에서 빠지고 이미 정해진 유형은 그대로다. 없는 이메일은 404. 본문과 쿼리 둘 다 받는다', async () => {
-    const { asAdmin, member } = await setup();
-    await post(asAdmin, 'member@example.com', 'MANAGER');
-    await post(asAdmin, 'other@example.com', 'INSTRUCTOR');
-    const removed = await asAdmin('/api/admin/staff-emails', 'DELETE', { email: 'Member@example.com' });
-    expect(((await removed.json()) as { staffEmails: { email: string }[] }).staffEmails.map((s) => s.email)).toEqual(['other@example.com']);
-    expect((await loadViewer(pool, member.id))!.type).toBe('MANAGER');
-
-    expect((await asAdmin('/api/admin/staff-emails?email=other@example.com', 'DELETE')).status).toBe(200);
-    expect((await asAdmin('/api/admin/staff-emails', 'DELETE', { email: 'other@example.com' })).status).toBe(404);
-    expect((await asAdmin('/api/admin/staff-emails', 'DELETE', {})).status).toBe(400);
-  });
-
-  it('등록한 이메일은 채용·소식 응답 어디에도 나오지 않는다', async () => {
-    const { asAdmin, seerOf, member } = await setup();
-    await post(asAdmin, 'secret-teacher@example.com');
-    await asAdmin('/api/admin/jobs', 'POST', job());
-    await asAdmin('/api/admin/news', 'POST', news());
-    const text = JSON.stringify(await loadFeeds(pool, await seerOf(member.id)));
-    expect(text).not.toContain('@');
+    expect((await asAdmin('/api/admin/staff-emails')).status).toBe(404);
+    expect((await asAdmin('/api/admin/staff-emails', 'POST', { email: 'a@example.com', type: 'INSTRUCTOR' })).status).toBe(404);
   });
 });
+

@@ -1,10 +1,10 @@
 // 실제 버전의 화면(src/live)과 서버(server/)가 함께 지키는 API 모양이에요. 정본은 docs/LIVE-PLAN.md 4절이고,
-// 2.6절 맨 위 "사용자 결정 변경" 상자가 우선해요(유형은 관리자가 미리 등록한 이메일로 정함, 공지·고정, ADMIN_EMAILS 없음).
+// 2.6절 맨 위 "사용자 결정 변경" 상자가 우선해요(회원 구분은 가입 때 고르고 강사·매니저는 관리자 승인, 공지·고정, ADMIN_EMAILS 없음).
 //
 // 규칙
 // - 이 파일은 다른 파일을 불러오지 않아요. 서버(Node 규칙, tsconfig.server.json)와 화면이 같은 파일을 그대로 써요.
 // - 시각은 모두 ISO 문자열(UTC, toISOString() 모양 '...Z')이에요. 날짜만인 값(마감일·발행일 입력)은 'YYYY-MM-DD'.
-// - 이메일은 어떤 응답에도 넣지 않아요. 예외는 관리자의 강사·매니저 이메일 목록(StaffEmail) 하나뿐이에요.
+// - 이메일은 어떤 응답에도 넣지 않아요.
 // - 화면의 Db(src/mock/types.ts)로 바꾸는 일은 src/live/adapter.ts가 해요(5.4절).
 
 // ── 코드 값 ─────────────────────────────────────────────
@@ -13,6 +13,8 @@ export type Role = 'MEMBER' | 'ADMIN'
 export type UserType = 'MANAGER' | 'INSTRUCTOR' | 'STUDENT'
 export type StaffType = Exclude<UserType, 'STUDENT'>
 export type MemberStatus = 'active' | 'suspended'
+/** 가입 승인(2.6절 변경 상자 9번). 수강생은 언제나 approved, 강사·매니저는 pending으로 시작해요 */
+export type Approval = 'approved' | 'pending' | 'rejected'
 export type Tone = 1 | 2 | 3 | 4 | 5
 export type Goal = 'edu' | 'job' | 'both'
 export type Gender = 'f' | 'm'
@@ -37,6 +39,7 @@ export type ErrorCode =
   | 'suspended' // 403 이용 정지(세션도 지워짐)
   | 'needs_consent' // 403 가입 동의 전
   | 'needs_profile' // 403 프로필 등록 전
+  | 'needs_approval' // 403 강사·매니저 가입 승인 전(대기·거절)
   | 'forbidden' // 403 남의 글 수정, 일반 회원의 asAdmin 등
   | 'not_found' // 404 없는 주소·글. 관리자가 아닌 사람의 관리자 주소도 404
   | 'account_changed' // 409 X-User-Id가 세션의 사람과 다름
@@ -109,6 +112,11 @@ export interface LiveUser {
   consentedAt?: string | null
   joinedAt?: string
   googleName?: string
+  approval?: Approval
+  /** 가입 때 고른 구분(관리자 보기) */
+  requestedType?: UserType | null
+  /** 강사·매니저 신청 시각(관리자 보기) */
+  requestedAt?: string | null
 }
 
 /** 로그인한 나 */
@@ -116,8 +124,14 @@ export interface Me {
   id: string
   googleName: string
   role: Role
-  /** 가입 때 staff_email로 정해져요(없으면 STUDENT). 정해지기 전이면 null */
+  /** 회원 구분. 가입 동의 때 본인이 골라요. 고르기 전(동의 전)이면 null */
   type: UserType | null
+  /** 가입 승인 상태. pending·rejected면 비로그인과 같은 범위 + 내 프로필 저장만 돼요 */
+  approval: Approval
+  /** 가입 때 고른 구분. 관리자가 [수강생으로 바꿔 승인]하면 type(STUDENT)과 달라요 */
+  requestedType: UserType | null
+  /** ADMIN에게만: 가입 승인 대기 수 */
+  pendingApprovals?: number
   status: MemberStatus
   consentedAt: string | null
   tone: Tone
@@ -261,10 +275,18 @@ export interface BootstrapResponse {
 
 export interface ConsentInput {
   termsVersion: string // 1~20자
+  /** 회원 구분(필수). 수강생은 바로 가입, 강사·매니저는 승인 대기 */
+  type: UserType
+}
+
+/** POST /api/me/type: 거절된 사람이 구분을 다시 골라요(approval이 rejected일 때만, 아니면 409) */
+export interface TypeInput {
+  type: UserType
 }
 
 /**
- * PUT /api/me/profile. 유형은 본인이 보내지 않아요(2.6절 변경 상자 2번): 서버가 member.type을 보고 모양을 골라요.
+ * PUT /api/me/profile. 유형은 보내지 않아요(가입 동의 때 고름): 서버가 member.type을 보고 모양을 골라요.
+ * 승인 대기·거절인 강사·매니저도 저장할 수 있어요(관리자가 누구인지 알아보게).
  * - 매니저·강사: StaffProfileInput만(수강생 칸이 같이 오면 400)
  * - 수강생: StudentProfileInput(수강생 칸 모두 필수 규칙)
  * photo: 'data:image/(jpeg|webp);base64,...' 256×256. 처음 등록할 때 필수, 수정할 때 빠지면 기존 사진 유지
@@ -352,17 +374,17 @@ export interface AdminUserChange {
   role?: Role
 }
 
-/** 관리자가 미리 등록한 강사·매니저 이메일(관리자 화면에서만 보여요) */
-export interface StaffEmail {
-  email: string
-  type: StaffType
-  createdAt: string
-  /** 이 이메일로 이미 가입한 회원이 있으면 그 ID */
-  userId?: string
+/** PATCH /api/posts/:id/pin. ADMIN만, 공지(notice)만. 고정만 바꾸고 '(수정됨)'은 붙지 않아요 */
+export interface PinInput {
+  pinned: boolean
 }
-export interface StaffEmailInput {
-  email: string
-  type: StaffType
+
+/**
+ * POST /api/admin/approvals/:id. 승인 대기(pending)인 사람만, 이미 처리된 사람은 409.
+ * approve: 고른 구분 그대로 승인 · student: 수강생으로 바꿔 승인 · reject: 거절(그 사람은 다시 고를 수 있어요)
+ */
+export interface ApprovalInput {
+  decision: 'approve' | 'student' | 'reject'
 }
 
 // ── 응답 ────────────────────────────────────────────────
@@ -395,8 +417,9 @@ export interface NewsResponse {
 export interface UserResponse {
   user: LiveUser
 }
-export interface StaffEmailsResponse {
-  staffEmails: StaffEmail[]
+/** GET /api/admin/approvals: 승인 대기인 사람(신청 오래된 순) */
+export interface ApprovalsResponse {
+  users: LiveUser[]
 }
 export interface HealthResponse {
   ok: true

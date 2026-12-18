@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import type { Post } from '../mock'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, commentCount, displayName, heartsOf, postNumbers, userById } from '../store/selectors'
+import { ADMIN_NAME, authorLabel, authorOf, commentCount, heartsOf, postNumbers } from '../store/selectors'
 import { Avatar, CatTag } from './bits'
 import { AdminAvatar } from './Byline'
 import { Icon } from './Icon'
@@ -25,7 +25,7 @@ export function PostList({ posts, compact: compactProp }: { posts: Post[]; compa
         {!compact && <><span className="stat">조회</span><span className="stat">좋아요</span></>}
       </div>
       {posts.map((p) => {
-        const author = userById(db, p.authorId)
+        const author = authorOf(db, p.authorId)
         const cc = commentCount(db, p.id)
         const hearts = heartsOf(db, `post:${p.id}`).length
         return (
@@ -38,7 +38,7 @@ export function PostList({ posts, compact: compactProp }: { posts: Post[]; compa
                 ? <span className="author"><AdminAvatar size="xs" /><b className="admin-name">{ADMIN_NAME}</b></span>
                 : guest
                 ? <span className="author hidden"><Icon name="user" size="sm" /><span>수강생</span></span>
-                : <span className="author"><Avatar user={author} size="xs" /><span>{displayName(author)}</span></span>}
+                : <span className="author"><Avatar user={author} size="xs" /><span>{authorLabel(db, p.authorId)}</span></span>}
               <span className="m-stats">
                 <span>{listDate(p.createdAt)}</span>
                 <span><Icon name="message" />{cc}</span>

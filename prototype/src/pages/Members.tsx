@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { PendingLock } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { MemberCard } from '../components/MemberCard'
 import { replace, type Route } from '../lib/router'
@@ -40,7 +41,7 @@ export function Members({ route }: { route: Route }) {
   const [shown, setShown] = useState(PAGE)
   const more = useRef<HTMLDivElement>(null)
   const focus = route.query.get('focus')
-  const ready = ok && state !== 'noprofile'
+  const ready = ok && state !== 'noprofile' && state !== 'pending'
 
   // 작성자 이름을 눌러 왔으면 그 카드로 스크롤하고 잠깐 강조해요
   const list = memberList(db, me?.id)
@@ -70,7 +71,7 @@ export function Members({ route }: { route: Route }) {
   return (
     <div className="container page">
       <div className="page-head"><div><h1>수강생</h1></div></div>
-      {state === 'noprofile' ? <LockedGrid next={route.href} /> : (
+      {state === 'pending' ? <PendingLock grid="profile-grid" /> : state === 'noprofile' ? <LockedGrid next={route.href} /> : (
         <>
           <p className="result">수강생 {list.length}명</p>
           <div className="member-grid">{list.slice(0, shown).map((u) => <MemberCard key={u.id} user={u} mine={u.id === me?.id} highlight={lit === u.id} />)}</div>

@@ -67,22 +67,42 @@ describe('가입 동의(POST /api/me/consent)', () => {
     const { cookie } = await join('member01@example.com', { consented: false, profile: false });
     expect(await errorOf(await save(cookie, { ...STUDENT, photo: PHOTO }))).toBe('needs_consent');
 
-    const response = await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: '2026-12-19' } });
+    const response = await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: '2026-12-19', type: 'STUDENT' } });
     expect(response.status).toBe(200);
     const me = await meOf(response);
     expect(me.consentedAt).toMatch(/Z$/);
-    expect(me.hasProfile).toBe(false);
+    expect(me).toMatchObject({ hasProfile: false, type: 'STUDENT', approval: 'approved', requestedType: 'STUDENT' });
     expect((await save(cookie, { ...STUDENT, photo: PHOTO })).status).toBe(200);
+  });
+
+  it.each(['MANAGER', 'INSTRUCTOR'] as const)('%s를 고르면 승인 대기(신청 시각 기록)로 가입되고, 다시 동의하면 409', async (type) => {
+    const { call, join, meOf } = opened();
+    const { cookie, id } = await join(`${type.toLowerCase()}@example.com`, { consented: false, profile: false });
+    const me = await meOf(await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type } }));
+    expect(me).toMatchObject({ type, approval: 'pending', requestedType: type });
+    const { rows } = await pool.query<{ requested_at: Date | null }>('select requested_at from member where user_id = $1', [id]);
+    expect(rows[0]?.requested_at).toBeInstanceOf(Date);
+    const again = await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT' } });
+    expect(again.status).toBe(409);
+    expect((await pool.query('select type, approval from member where user_id = $1', [id])).rows).toEqual([{ type, approval: 'pending' }]);
   });
 
   it('약관 버전이 없거나 20자를 넘으면 400, 로그인하지 않았으면 401', async () => {
     const { call, join } = opened();
     const { cookie } = await join('member02@example.com', { consented: false, profile: false });
-    for (const body of [{}, { termsVersion: '' }, { termsVersion: 'x'.repeat(21) }, { termsVersion: 'v1', extra: 1 }]) {
+    const bodies = [
+      {},
+      { termsVersion: 'v1' }, // 회원 구분은 꼭 골라야 해요
+      { termsVersion: 'v1', type: 'ADMIN' },
+      { termsVersion: '', type: 'STUDENT' },
+      { termsVersion: 'x'.repeat(21), type: 'STUDENT' },
+      { termsVersion: 'v1', type: 'STUDENT', extra: 1 },
+    ];
+    for (const body of bodies) {
       const response = await call('/api/me/consent', { method: 'POST', cookie, body });
       expect(response.status, JSON.stringify(body)).toBe(400);
     }
-    expect(await errorOf(await call('/api/me/consent', { method: 'POST', body: { termsVersion: 'v1' } }))).toBe('signed_out');
+    expect(await errorOf(await call('/api/me/consent', { method: 'POST', body: { termsVersion: 'v1', type: 'STUDENT' } }))).toBe('signed_out');
   });
 });
 
@@ -166,11 +186,14 @@ describe('매니저·강사 프로필', () => {
     expect(Object.keys(me.profile ?? {}).sort()).toEqual(['name', 'photo', 'registeredAt', 'status', 'updatedAt']);
   });
 
-  it('미리 등록한 이메일로 가입한 강사도 같은 규칙이다', async () => {
-    await pool.query(`insert into staff_email (email, type) values ('teacher@example.com', 'INSTRUCTOR')`);
-    const { fresh, save, meOf } = opened();
-    const { cookie } = await fresh('teacher@example.com');
-    expect((await meOf(await save(cookie, { ...STAFF, photo: PHOTO }))).type).toBe('INSTRUCTOR');
+  it('승인 대기인 강사도 프로필을 미리 저장할 수 있고, 자기 사진은 볼 수 있다', async () => {
+    const { join, save, meOf, call } = opened();
+    const { cookie, id } = await join('teacher@example.com', { type: 'INSTRUCTOR', approval: 'pending', profile: false });
+    const me = await meOf(await save(cookie, { ...STAFF, photo: PHOTO }));
+    expect(me).toMatchObject({ type: 'INSTRUCTOR', approval: 'pending', hasProfile: true });
+    const photo = await call(me.profile!.photo, { cookie });
+    expect(photo.status).toBe(200);
+    expect(await errorOf(await call(`/api/photos/${id}x`, { cookie }))).toBe('needs_approval');
   });
 
   it('사진이 없으면 400, 수강생 칸을 같이 보내면 400', async () => {

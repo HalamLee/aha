@@ -11,7 +11,7 @@ export const ProtoBand = () => (
   <div className="proto-band" role="note">프로토타입 · 모든 데이터는 가짜예요 <span>변경 내용은 이 브라우저에만 저장돼요</span></div>
 )
 
-const STATES: [DemoState, string][] = [['guest', '비로그인'], ['noprofile', '프로필 미등록'], ['member', '수강생'], ['admin', '관리자']]
+const STATES: [DemoState, string][] = [['guest', '비로그인'], ['pending', '승인 대기'], ['noprofile', '프로필 미등록'], ['member', '수강생'], ['admin', '관리자']]
 
 export function DemoSwitcher() {
   const { state, demo } = useStore()

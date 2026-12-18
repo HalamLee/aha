@@ -143,23 +143,14 @@ describe('세션과 요청한 사람', () => {
     expect(await (await call('/api/probe/open')).json()).toEqual({ id: null });
   });
 
-  it('처음 가입하면 첫 요청에서 회원 행이 생긴다: 역할 MEMBER, 유형 STUDENT, 동의 전', async () => {
+  it('처음 가입하면 첫 요청에서 회원 행이 생긴다: 역할 MEMBER, 구분 없음(가입 동의 때 고름), 동의 전', async () => {
     const { call, enter, idOf } = probed();
     const cookie = await enter('member01@example.com');
     const id = await idOf('member01@example.com');
     expect((await pool.query('select 1 from member where user_id = $1', [id])).rowCount).toBe(0);
     expect((await call('/api/bootstrap', { cookie })).status).toBe(200);
     const { rows } = await pool.query('select role, type, status, consented_at from member where user_id = $1', [id]);
-    expect(rows).toEqual([{ role: 'MEMBER', type: 'STUDENT', status: 'active', consented_at: null }]);
-  });
-
-  it('관리자가 미리 등록한 이메일이면 그 유형으로 생긴다(대소문자 무시)', async () => {
-    await pool.query(`insert into staff_email (email, type) values ('teacher@example.com', 'INSTRUCTOR')`);
-    const { call, enter, idOf } = probed();
-    const cookie = await enter('Teacher@Example.com');
-    await call('/api/bootstrap', { cookie });
-    const { rows } = await pool.query('select role, type from member where user_id = $1', [await idOf('teacher@example.com')]);
-    expect(rows).toEqual([{ role: 'MEMBER', type: 'INSTRUCTOR' }]);
+    expect(rows).toEqual([{ role: 'MEMBER', type: null, status: 'active', consented_at: null }]);
   });
 
   it('구글 토큰과 사진은 저장하지 않고 이름은 남긴다', async () => {
@@ -192,6 +183,17 @@ describe('세션과 요청한 사람', () => {
     expect(await errorOf(await call('/api/probe/profile', { cookie: plain.cookie }))).toBe('needs_profile');
     const done = await join('member05@example.com');
     expect(await (await call('/api/probe/profile', { cookie: done.cookie })).json()).toEqual({ id: done.id });
+  });
+
+  it('승인 대기·거절인 강사·매니저는 프로필이 있어도 needProfile에서 403 needs_approval, 승인되면 통과', async () => {
+    const { call, join } = probed();
+    const waiting = await join('teacher@example.com', { type: 'INSTRUCTOR', approval: 'pending' });
+    expect(await (await call('/api/probe/consent', { cookie: waiting.cookie })).json()).toEqual({ id: waiting.id });
+    expect(await errorOf(await call('/api/probe/profile', { cookie: waiting.cookie }))).toBe('needs_approval');
+    await pool.query(`update member set approval = 'rejected' where user_id = $1`, [waiting.id]);
+    expect(await errorOf(await call('/api/probe/profile', { cookie: waiting.cookie }))).toBe('needs_approval');
+    await pool.query(`update member set approval = 'approved' where user_id = $1`, [waiting.id]);
+    expect((await call('/api/probe/profile', { cookie: waiting.cookie })).status).toBe(200);
   });
 
   it('수강생은 수강생 항목까지 있어야, 매니저·강사는 공통 프로필만 있으면 등록 상태다', async () => {

@@ -144,14 +144,14 @@ export function createApp({ pool, env }: AppDeps): Hono<AppEnv> {
 
   // 주소 파일(담당 워커): bootstrap·me·photos = W1, posts·comments·reactions = W2, feeds·notifications·admin = W3
   app.route('/api', bootstrapRoutes(deps)); // GET /api/bootstrap
-  app.route('/api/me', meRoutes(deps)); // POST /api/me/consent, PUT /api/me/profile
+  app.route('/api/me', meRoutes(deps)); // POST /api/me/consent, POST /api/me/type, PUT /api/me/profile
   app.route('/api/photos', photoRoutes(deps)); // GET /api/photos/:userId
   app.route('/api', postRoutes(deps)); // POST /api/posts, PUT·DELETE /api/posts/:id, POST /api/posts/:id/view
   app.route('/api', commentRoutes(deps)); // POST /api/posts/:id/comments, PUT·DELETE /api/comments/:id
   app.route('/api', reactionRoutes(deps)); // PUT /api/hearts, PUT /api/scraps
   app.route('/api', feedRoutes(deps)); // GET /api/jobs/:id, GET /api/news/:id
   app.route('/api/notifications', notificationRoutes(deps)); // POST /api/notifications/read
-  app.route('/api/admin', adminRoutes(deps)); // /api/admin/jobs, news, users/:id, staff-emails
+  app.route('/api/admin', adminRoutes(deps)); // /api/admin/jobs, news, users/:id, approvals
 
   app.notFound((c) => fail(c, 404, 'not_found', 'not found'));
   app.onError((error, c) => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { GoogleG, Icon, LogoMark } from '../components/Icon'
-import { ME_ID } from '../mock'
+import { ME_ID, type UserType } from '../mock'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { takeNext } from '../live/next'
 import { SIGNUP_KEY, useStore } from '../store/AppStore'
@@ -66,45 +66,97 @@ export function Login({ route }: { route: Route }) {
   )
 }
 
+/** 가입 동의 화면의 회원 구분(2.6절 변경 상자 9번). 기본 선택 없이 꼭 하나를 골라요 */
+const TYPE_OPTIONS: [UserType, string][] = [['STUDENT', '수강생'], ['INSTRUCTOR', '강사'], ['MANAGER', '매니저']]
+
+function TypeChoice({ value, onChange, error }: { value: UserType | null; onChange: (t: UserType) => void; error: boolean }) {
+  return (
+    <fieldset className="type-choice" aria-describedby="type-help">
+      <legend className="type-q">어떤 분으로 함께하시나요?</legend>
+      <p className="label" id="type-label">회원 구분<span className="req">*</span></p>
+      <div className="seg" role="radiogroup" aria-labelledby="type-label" aria-invalid={error}>
+        {TYPE_OPTIONS.map(([v, name]) => (
+          <label key={v} className={value === v ? 'on' : ''}><input type="radio" className="sr-only" name="member-type" checked={value === v} onChange={() => onChange(v)} />{name}</label>
+        ))}
+      </div>
+      <p className="help" id="type-help">강사·매니저는 관리자 승인 뒤에 글쓰기·댓글·수강생·채용이 열려요.</p>
+      {error && <p className="field-error" role="alert"><Icon name="alert" size="sm" />회원 구분을 하나 골라 주세요</p>}
+    </fieldset>
+  )
+}
+
+/** 빠진 첫 칸(회원 구분 → 이용약관 → 개인정보)으로 스크롤하고 초점을 옮겨요 */
+function focusFirstMissing(form: HTMLFormElement, noType: boolean, noTerms: boolean) {
+  const el = form.querySelector<HTMLInputElement>(noType ? 'input[name="member-type"]' : noTerms ? 'input[name="terms"]' : 'input[name="privacy"]')
+  el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  el?.focus({ preventScroll: true })
+}
+
 export function Signup({ route }: { route: Route }) {
   const { me, act, demo } = useStore()
   const next = safeNext(route.query.get('next'))
   const [terms, setTerms] = useState(false)
   const [privacy, setPrivacy] = useState(false)
+  const [type, setType] = useState<UserType | null>(null)
+  const [tried, setTried] = useState(false)
   // 동의 전에는 로그인되지 않은 상태예요. 구글 계정을 고른 직후(SIGNUP_KEY)에만 이 화면이 열려요.
   const pending = !me && sessionStorage.getItem(SIGNUP_KEY) === '1'
+  // 강사·매니저 신청이 거절된 사람은 이 화면에서 구분만 다시 골라요
+  const rejected = me?.approval === 'rejected'
 
   useEffect(() => {
     if (!me) { if (!pending) replace('/login') }
-    else if (me.consentedAt) replace(me.profile ? next : `/onboarding/profile?next=${encodeURIComponent(next)}`)
-  }, [me, pending, next])
-  if (me?.consentedAt || (!me && !pending)) return null
+    else if (me.consentedAt && !rejected) replace(me.profile ? next : `/onboarding/profile?next=${encodeURIComponent(next)}`)
+  }, [me, pending, next, rejected])
+  if ((me?.consentedAt && !rejected) || (!me && !pending)) return null
 
-  const agree = async () => {
-    try { await act.consent() } catch { return } // 실패하면 저장소가 토스트로 알려요. 이 화면에 그대로 있어요
+  // 수강생은 바로 프로필 등록, 강사·매니저는 승인을 기다리는 동안 프로필을 미리 등록할 수 있어요
+  const after = () => navigate(`/onboarding/profile?next=${encodeURIComponent(next)}`)
+  const agree = async (t: UserType) => {
+    try { await act.consent(t) } catch { return } // 실패하면 저장소가 토스트로 알려요. 이 화면에 그대로 있어요
     sessionStorage.removeItem(SIGNUP_KEY)
-    navigate(`/onboarding/profile?next=${encodeURIComponent(next)}`)
+    after()
+  }
+  const retype = async (t: UserType) => {
+    try { await act.chooseType(t) } catch { return }
+    after()
+  }
+
+  if (rejected) {
+    return (
+      <div className="auth-wrap"><form className="consent" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (type) void retype(type); else focusFirstMissing(e.currentTarget, true, false) }}>
+        <h1>회원 구분을 다시 골라 주세요</h1>
+        <div className="notice notice-danger" role="status" style={{ margin: '12px 0 20px' }}><Icon name="alert" size="sm" /><span>강사·매니저 신청이 승인되지 않았어요. 구분을 다시 골라 주세요.</span></div>
+        <TypeChoice value={type} onChange={setType} error={tried && !type} />
+        <button className="btn btn-primary btn-lg btn-block" style={{ marginTop: 24 }}>{type && type !== 'STUDENT' ? '다시 신청하기' : '가입하기'}</button>
+      </form></div>
+    )
   }
 
   return (
-    <div className="auth-wrap"><form className="consent" onSubmit={(e) => { e.preventDefault(); if (terms && privacy) agree() }}>
+    <div className="auth-wrap"><form className="consent" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (terms && privacy && type) void agree(type); else focusFirstMissing(e.currentTarget, !type, !terms) }}>
       <h1>시작하기 전에 동의가 필요해요</h1>
       <p className="lead">두 가지만 확인하면 바로 시작할 수 있어요.</p>
+      <TypeChoice value={type} onChange={setType} error={tried && !type} />
       <label className="check all"><input type="checkbox" checked={terms && privacy} onChange={(e) => { setTerms(e.target.checked); setPrivacy(e.target.checked) }} /><span>전체 동의</span></label>
       <div className="items">
         <div className="item"><div className="row">
-          <label className="check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span><span className="req">필수</span>이용약관 동의</span></label>
+          <label className="check"><input type="checkbox" name="terms" aria-invalid={tried && !terms} checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span><span className="req">필수</span>이용약관 동의</span></label>
           <a className="more" href="#/terms" target="_blank" rel="noopener">보기</a>
-        </div></div>
+        </div>
+          {tried && !terms && <p className="field-error" role="alert"><Icon name="alert" size="sm" />이용약관에 동의해 주세요</p>}
+        </div>
         <div className="item"><div className="row">
-          <label className="check"><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span><span className="req">필수</span>개인정보 수집·이용 동의</span></label>
+          <label className="check"><input type="checkbox" name="privacy" aria-invalid={tried && !privacy} checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span><span className="req">필수</span>개인정보 수집·이용 동의</span></label>
           <a className="more" href="#/privacy" target="_blank" rel="noopener">자세히</a>
         </div>
+          {tried && !privacy && <p className="field-error" role="alert"><Icon name="alert" size="sm" />개인정보 수집·이용에 동의해 주세요</p>}
           <dl className="summary"><dt>모으는 것</dt><dd>구글 계정 이름·이메일, 프로필에 직접 적은 정보</dd><dt>쓰는 곳</dt><dd>로그인, 수강생 프로필과 게시판 운영</dd><dt>보관 기간</dt><dd>탈퇴할 때까지 (탈퇴하면 바로 지워요)</dd></dl>
         </div>
       </div>
       <p className="analytics"><Icon name="alert" size="sm" /><span>서비스 개선을 위해 GA4·Amplitude로 이용 기록을 모아요. 이름·이메일은 보내지 않아요.{demo && ' (프로토타입에는 분석 도구가 없어요)'}</span></p>
-      <button className="btn btn-primary btn-lg btn-block" disabled={!(terms && privacy)}>동의하고 시작하기</button>
+      {/* 버튼은 잠그지 않아요(2.6절 변경 상자 10번 ②): 누르면 빠진 첫 칸으로 초점이 가고 빨간 안내가 떠요 */}
+      <button className="btn btn-primary btn-lg btn-block">동의하고 시작하기</button>
     </form></div>
   )
 }

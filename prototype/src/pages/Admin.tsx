@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
-import { Avatar, Dday, NewsTag, P1 } from '../components/bits'
+import { Avatar, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
-import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type StaffType, type UserType } from '../mock'
+import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
 import { dateOnly, deadlineOf, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
-import { displayName, failedSources, typeOf, visiblePosts } from '../store/selectors'
+import { displayName, failedSources, pendingUsers, typeOf, visiblePosts } from '../store/selectors'
+import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
 
 // SCR-ADMIN-01~06 관리자 (ADMIN-01·02·04·06, SRC-05·06). 관리자가 아니면 App에서 404를 보여 줘요.
@@ -20,6 +20,7 @@ const COOLDOWN_MS = 10 * 60_000
 function AdminShell({ path, children }: { path: string; children: ReactNode }) {
   const { db } = useStore()
   const failed = failedSources(db).length > 0
+  const waiting = pendingUsers(db).length
   const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users' | 'pen' | 'idcard', label: string, extra?: ReactNode) => (
     <a href={`#${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
   )
@@ -32,7 +33,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
           {link('/admin/jobs', 'briefcase', '채용 공고')}
           {link('/admin/news', 'news', '소식')}
           {link('/admin/notices', 'pen', '공지 등록')}
-          {link('/admin/staff', 'idcard', '강사·매니저 이메일')}
+          {link('/admin/approvals', 'idcard', '가입 승인', <CountBadge n={waiting} label="승인 대기" />)}
           {link('/admin/users', 'users', '회원 관리', <P1 />)}
         </nav>
         <section>
@@ -77,6 +78,7 @@ function Collect() {
   const { db, demo } = useStore()
   const ui = useUi()
   const failed = failedSources(db)
+  const waiting = pendingUsers(db).length
   const live = (s: 'job' | 'news') => (s === 'job' ? db.jobs : db.news).filter((x) => !x.deletedAt)
   const count = (s: 'job' | 'news') => ({ on: live(s).filter((x) => !x.hidden).length, off: live(s).filter((x) => x.hidden).length })
   const run = () => {
@@ -89,6 +91,13 @@ function Collect() {
   return (
     <>
       <Head title="수집 현황" desc="채용 공고와 뉴스레터는 직접 등록해요. 개발 소식(GeekNews)만 공식 피드로 자동으로 들어와요." />
+      {waiting > 0 && (
+        <div className="prompt-banner" role="status" style={{ marginBottom: 20 }}>
+          <span className="pb-icon"><Icon name="idcard" /></span>
+          <div className="pb-text"><strong>가입 승인을 기다리는 사람이 {waiting}명 있어요</strong><span>강사·매니저로 신청한 사람이에요. 승인하면 글쓰기·댓글·수강생·채용이 열려요.</span></div>
+          <a className="btn btn-strong btn-sm" href="#/admin/approvals">가입 승인 보기</a>
+        </div>
+      )}
       {failed.length > 0 && (
         <div className="fail-box" role="alert">
           <h2><Icon name="alert" size="sm" />읽어 오지 못한 피드가 있어요</h2>
@@ -127,16 +136,23 @@ function Collect() {
   )
 }
 
+/** 성공 토스트는 저장이 끝난 뒤에 띄워요. 실패하면 저장소가 실패 토스트 하나만 띄워요(데모는 바로 성공) */
+function useAfter() {
+  const ui = useUi()
+  return (work: Promise<unknown>, msg: string) => { work.then(() => ui.toast(msg), () => {}) }
+}
 function useHide() {
   const ui = useUi()
-  return (hidden: boolean, apply: () => void) => {
-    if (hidden) { apply(); ui.toast('다시 보이게 했어요'); return }
-    ui.confirm({ title: '숨길까요?', desc: '수강생 화면에서 바로 사라져요. 언제든 다시 보이게 할 수 있어요.', ok: '숨김', onOk: () => { apply(); ui.toast('숨겼어요') } })
+  const after = useAfter()
+  return (hidden: boolean, apply: () => Promise<void>) => {
+    if (hidden) return after(apply(), '다시 보이게 했어요')
+    ui.confirm({ title: '숨길까요?', desc: '수강생 화면에서 바로 사라져요. 언제든 다시 보이게 할 수 있어요.', ok: '숨김', onOk: () => after(apply(), '숨겼어요') })
   }
 }
 function useRemove() {
   const ui = useUi()
-  return (apply: () => void) => ui.confirm({ title: '삭제할까요?', desc: '목록에서 사라지고 되돌릴 수 없어요. 잠시 내리려면 ‘숨김’을 써 주세요.', ok: '삭제', onOk: () => { apply(); ui.toast('삭제했어요') } })
+  const after = useAfter()
+  return (apply: () => Promise<void>) => ui.confirm({ title: '삭제할까요?', desc: '목록에서 사라지고 되돌릴 수 없어요. 잠시 내리려면 ‘숨김’을 써 주세요.', ok: '삭제', onOk: () => after(apply(), '삭제했어요') })
 }
 
 function JobsAdmin() {
@@ -159,9 +175,9 @@ function JobsAdmin() {
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>
               <td className="muted">{short(j.collectedAt)}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
-                <button className={`btn ${j.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(j.hidden, () => void act.setJobHidden(j.id, !j.hidden))}>{j.hidden ? '다시 보이기' : '숨김'}</button>
+                <button className={`btn ${j.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(j.hidden, () => act.setJobHidden(j.id, !j.hidden))}>{j.hidden ? '다시 보이기' : '숨김'}</button>
                 <a className="btn btn-ghost btn-sm" href={`#/admin/jobs/${j.id}/edit`}>수정</a>
-                <button className="btn btn-danger btn-sm" onClick={() => remove(() => void act.deleteJob(j.id))}>삭제</button>
+                <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteJob(j.id))}>삭제</button>
               </td>
             </tr>
           )
@@ -189,10 +205,10 @@ function NewsAdmin() {
             <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
             <td style={{ whiteSpace: 'nowrap' }}>
-              <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => void act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
+              <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
               {n.platform !== 'geeknews' && <>
                 <a className="btn btn-ghost btn-sm" href={`#/admin/news/${n.id}/edit`}>수정</a>
-                <button className="btn btn-danger btn-sm" onClick={() => remove(() => void act.deleteNews(n.id))}>삭제</button>
+                <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteNews(n.id))}>삭제</button>
               </>}
             </td>
           </tr>
@@ -211,10 +227,11 @@ function NoticesAdmin() {
   const ui = useUi()
   const rows = visiblePosts(db).filter((p) => p.category === 'notice')
   const pinnedCount = rows.filter((p) => p.pinned).length
-  const pin = (id: string, on: boolean) => { void act.setPinned(id, on); ui.toast(on ? '게시판 맨 위에 고정했어요' : '고정을 풀었어요') }
+  const after = useAfter()
+  const pin = (id: string, on: boolean) => after(act.setPinned(id, on), on ? '게시판 맨 위에 고정했어요' : '고정을 풀었어요')
   const remove = (id: string) => ui.confirm({
     title: '공지를 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
-    onOk: () => { void act.deletePost(id, 'admin'); ui.toast('삭제했어요') },
+    onOk: () => after(act.deletePost(id, 'admin'), '삭제했어요'),
   })
   return (
     <>
@@ -248,18 +265,19 @@ function NoticesAdmin() {
 }
 
 const TYPES: UserType[] = ['STUDENT', 'INSTRUCTOR', 'MANAGER']
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function UsersAdmin() {
   const { db, me, act } = useStore()
   const ui = useUi()
+  const after = useAfter()
   const rows = db.users.filter((u) => u.consentedAt).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
   const toggle = (id: string, name: string, active: boolean) => {
-    if (!active) { void act.updateUser(id, { status: 'active' }); ui.toast(`${name}님의 정지를 풀었어요`); return }
-    ui.confirm({ title: `${name}님을 정지할까요?`, desc: '정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요.', ok: '정지', onOk: () => { void act.updateUser(id, { status: 'suspended' }); ui.toast('정지했어요') } })
+    if (!active) return after(act.updateUser(id, { status: 'active' }), `${name}님의 정지를 풀었어요`)
+    ui.confirm({ title: `${name}님을 정지할까요?`, desc: '정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요.', ok: '정지', onOk: () => after(act.updateUser(id, { status: 'suspended' }), '정지했어요') })
   }
+  // 관리자가 바꾼 구분은 승인된 것으로 봐요(승인 대기·거절이던 사람도 바로 승인돼요)
   const changeType = (id: string, name: string, type: UserType, profile: (typeof rows)[number]['profile']) => {
-    const apply = () => { void act.updateUser(id, { type }); ui.toast(`${name}님의 유형을 ${USER_TYPE_NAME[type]}(으)로 바꿨어요`) }
+    const apply = () => after(act.updateUser(id, { type }), `${name}님의 유형을 ${USER_TYPE_NAME[type]}(으)로 바꿨어요`)
     if (type === 'STUDENT' && profile && !hasStudentFields(profile)) {
       ui.confirm({ title: `${name}님을 수강생으로 바꿀까요?`, desc: '수강생 항목(참여 목적 등)이 없어서 프로필 미등록 상태가 돼요. 다음 접속 때 본인이 채우면 다시 등록돼요.', ok: '바꾸기', danger: false, onOk: apply })
     } else apply()
@@ -268,7 +286,7 @@ function UsersAdmin() {
     title: admin ? `${name}님의 관리자 역할을 해제할까요?` : `${name}님을 관리자로 지정할까요?`,
     desc: admin ? '관리자 화면과 공지 등록·모든 글 삭제 권한이 없어져요.' : '관리자 화면, 공지 등록, 모든 글·댓글 삭제 권한이 생겨요. 유형은 그대로예요.',
     ok: admin ? '해제' : '지정', danger: admin,
-    onOk: () => { void act.updateUser(id, { role: admin ? 'MEMBER' : 'ADMIN' }); ui.toast(admin ? '관리자 역할을 해제했어요' : '관리자로 지정했어요') },
+    onOk: () => after(act.updateUser(id, { role: admin ? 'MEMBER' : 'ADMIN' }), admin ? '관리자 역할을 해제했어요' : '관리자로 지정했어요'),
   })
   return (
     <>
@@ -290,7 +308,7 @@ function UsersAdmin() {
               <td>{u.isAdmin ? <span className="tag tag-outline">관리자</span> : <span className="muted">일반</span>}</td>
               <td className="muted">{dateOnly(u.joinedAt)}</td>
               <td>{u.profile ? '등록' : <span className="muted">미등록</span>}</td>
-              <td><span className={`status${active ? '' : ' stop'}`}>{active ? '이용 중' : '정지'}</span></td>
+              <td><span className={`status${active && u.approval !== 'rejected' ? '' : ' stop'}`}>{!active ? '정지' : u.approval === 'pending' ? '승인 대기' : u.approval === 'rejected' ? '거절' : '이용 중'}</span></td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 {!self && <button className="btn btn-ghost btn-sm" onClick={() => changeRole(u.id, name, u.isAdmin)}>{u.isAdmin ? '관리자 해제' : '관리자 지정'}</button>}
                 {!self && !u.isAdmin && <button className={`btn ${active ? 'btn-danger' : 'btn-secondary'} btn-sm`} onClick={() => toggle(u.id, name, active)}>{active ? '정지' : '정지 풀기'}</button>}
@@ -304,60 +322,42 @@ function UsersAdmin() {
   )
 }
 
-/** 강사·매니저 이메일: 관리자가 미리 등록해 두면, 그 이메일로 구글 로그인해 프로필을 만들 때 유형이 자동으로 정해져요. 등록하지 않은 이메일은 모두 수강생이에요. */
-function StaffAdmin() {
+/** 가입 승인(2.6절 변경 상자 9번): 강사·매니저로 신청한 사람을 [승인] · [수강생으로 바꿔 승인] · [거절]해요. 알림센터에는 넣지 않아요 */
+function ApprovalsAdmin() {
   const { db, act } = useStore()
   const ui = useUi()
-  const [email, setEmail] = useState('')
-  const [type, setType] = useState<StaffType>('INSTRUCTOR')
-  const [err, setErr] = useState('')
-  const memberOf = (e: string) => db.users.find((u) => u.email.toLowerCase() === e.toLowerCase())
-  const add = () => {
-    const e = email.trim()
-    if (!EMAIL_RE.test(e) || e.length > 100) return setErr('이메일 모양으로 적어 주세요 (예: name@example.com)')
-    if (db.staffEmails.some((s) => s.email.toLowerCase() === e.toLowerCase())) return setErr('이미 등록된 이메일이에요. 아래 목록에서 유형을 바꿀 수 있어요')
-    const joined = memberOf(e)
-    void act.setStaffEmail(e, type)
-    setEmail(''); setErr('')
-    ui.toast(joined?.type ? `등록했어요. 이미 가입한 ${displayName(joined)}님의 유형도 ${USER_TYPE_NAME[type]}(으)로 바꿨어요` : '등록했어요')
+  const after = useAfter()
+  const rows = pendingUsers(db)
+  const decide = (id: string, name: string, decision: ApprovalDecision) => {
+    const done = { approve: `${name}님을 승인했어요`, student: `${name}님을 수강생으로 바꿔 승인했어요`, reject: `${name}님의 신청을 거절했어요` }[decision]
+    if (decision !== 'reject') return after(act.decideApproval(id, decision), done)
+    ui.confirm({ title: `${name}님의 신청을 거절할까요?`, desc: '거절하면 본인이 회원 구분을 다시 골라요. 수강생을 고르면 바로 가입돼요.', ok: '거절', onOk: () => after(act.decideApproval(id, 'reject'), done) })
   }
-  const remove = (e: string) => ui.confirm({
-    title: '이 이메일을 목록에서 뺄까요?', desc: '이미 가입한 사람의 유형은 그대로예요. 바꾸려면 회원 관리에서 바꿔 주세요.', ok: '빼기',
-    onOk: () => { void act.removeStaffEmail(e); ui.toast('뺐어요') },
-  })
   return (
     <>
-      <Head title="강사·매니저 이메일" desc="여기에 미리 등록한 이메일로 구글 로그인해 프로필을 만들면 유형이 자동으로 정해져요. 등록하지 않은 이메일은 모두 수강생이에요." />
-      <form className="staff-add" noValidate onSubmit={(ev) => { ev.preventDefault(); add() }}>
-        <input className="input" type="email" aria-label="강사·매니저 이메일" placeholder="name@example.com" value={email} aria-invalid={!!err}
-          onChange={(ev) => { setEmail(ev.target.value); setErr('') }} />
-        <select className="select" aria-label="유형" value={type} onChange={(ev) => setType(ev.target.value as StaffType)}>
-          <option value="INSTRUCTOR">{USER_TYPE_NAME.INSTRUCTOR}</option>
-          <option value="MANAGER">{USER_TYPE_NAME.MANAGER}</option>
-        </select>
-        <button className="btn btn-strong" type="submit"><Icon name="plus" size="sm" />추가</button>
-      </form>
-      {err && <p className="field-error" role="alert"><Icon name="alert" size="sm" />{err}</p>}
-      {db.staffEmails.length === 0 ? <p className="help" style={{ marginTop: 16 }}>등록한 이메일이 없어요. 모든 가입자가 수강생이 돼요.</p> : (
-        <div className="table-scroll" style={{ marginTop: 16 }}><table className="data-table">
-          <thead><tr><th>이메일</th><th>유형</th><th>가입</th><th>등록일</th><th /></tr></thead>
-          <tbody>{db.staffEmails.map((s) => {
-            const m = memberOf(s.email)
-            return (
-              <tr key={s.email}>
-                <td className="t">{s.email}</td>
-                <td><select className="select sel-sm" aria-label={`${s.email} 유형`} value={s.type} onChange={(ev) => { void act.setStaffEmail(s.email, ev.target.value as StaffType); ui.toast('유형을 바꿨어요') }}>
-                  <option value="INSTRUCTOR">{USER_TYPE_NAME.INSTRUCTOR}</option><option value="MANAGER">{USER_TYPE_NAME.MANAGER}</option>
-                </select></td>
-                <td>{m ? <span className="staff-joined">{m.type ? <span className={`tag ${USER_TYPE_TAG[typeOf(m)]}`}>{USER_TYPE_NAME[typeOf(m)]}</span> : <span className="muted">프로필 등록 전</span>}{displayName(m)}</span> : <span className="muted">가입 전</span>}</td>
-                <td className="muted">{dateOnly(s.createdAt)}</td>
-                <td><button className="btn btn-danger btn-sm" onClick={() => remove(s.email)}>삭제</button></td>
-              </tr>
-            )
-          })}</tbody>
-        </table></div>
+      <Head title="가입 승인" desc="강사·매니저로 신청한 사람이에요. 승인하면 글쓰기·댓글·수강생·채용이 열려요. 수강생이라면 [수강생으로 바꿔 승인]을 눌러 주세요." />
+      {rows.length === 0 ? (
+        <Empty icon="idcard" title="승인을 기다리는 사람이 없어요" desc="강사·매니저로 가입 신청이 오면 여기에 보여요." />
+      ) : (
+        <ul className="approval-list">{rows.map((u) => {
+          const name = displayName(u)
+          const t = u.requestedType ?? typeOf(u)
+          return (
+            <li key={u.id} className="card">
+              <Avatar user={u} size="sm" />
+              <div className="who">
+                <b>{name}</b>
+                <span><span className={`tag ${USER_TYPE_TAG[t]}`}>{USER_TYPE_NAME[t]}</span>{u.requestedAt ? `신청 ${short(u.requestedAt)}` : ''}</span>
+              </div>
+              <div className="acts">
+                <button className="btn btn-primary btn-sm" onClick={() => decide(u.id, name, 'approve')}>승인</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => decide(u.id, name, 'student')}>수강생으로 바꿔 승인</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => decide(u.id, name, 'reject')}>거절</button>
+              </div>
+            </li>
+          )
+        })}</ul>
       )}
-      <p className="help" style={{ marginTop: 12 }}>이메일은 이 화면에서만 보이고 다른 회원에게는 보이지 않아요. 이미 가입한 사람의 이메일을 등록하면 그 사람의 유형이 바로 바뀌어요.</p>
     </>
   )
 }
@@ -368,7 +368,7 @@ export default function Admin({ path, id }: { path: string; id?: string }) {
   else if (path === '/admin/jobs') body = <JobsAdmin />
   else if (path === '/admin/jobs/new' || (id && path.startsWith('/admin/jobs/'))) body = <JobForm key={path} id={id} />
   else if (path === '/admin/notices') body = <NoticesAdmin />
-  else if (path === '/admin/staff') body = <StaffAdmin />
+  else if (path === '/admin/approvals') body = <ApprovalsAdmin />
   else if (path === '/admin/news') body = <NewsAdmin />
   else if (path === '/admin/news/new' || (id && path.startsWith('/admin/news/'))) body = <NewsForm key={path} id={id} />
   else body = <UsersAdmin />

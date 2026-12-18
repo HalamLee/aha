@@ -29,6 +29,9 @@ async function crowd() {
   const fresh = await join('fresh01@example.com', { profile: false });
   const before = await join('before01@example.com', { consented: false, profile: false });
   const suspended = await join('gone01@example.com', { name: '이정지' });
+  // 승인 대기인 강사(프로필·사진은 미리 등록)
+  const waiting = await join('waiting01@example.com', { type: 'INSTRUCTOR', approval: 'pending', name: '대기강사' });
+  await pool.query(`insert into profile_photo (user_id, bytes, content_type) values ($1, '\\x00', 'image/jpeg')`, [waiting.id]);
   await pool.query(`update member set status = 'suspended' where user_id = $1`, [suspended.id]);
   // 사진 하나(바이트 검사는 profile.test.ts가 한다)
   await pool.query(`insert into profile_photo (user_id, bytes, content_type) values ($1, '\\x00', 'image/jpeg')`, [student.id]);
@@ -40,7 +43,7 @@ async function crowd() {
     return { text, body: JSON.parse(text) as BootstrapResponse };
   };
   const byId = (users: LiveUser[]) => Object.fromEntries(users.map((user) => [user.id, user]));
-  return { ...app, student, manager, instructor, admin, fresh, before, suspended, boot, byId };
+  return { ...app, student, manager, instructor, admin, fresh, before, suspended, waiting, boot, byId };
 }
 
 describe('보는 사람별 users', () => {
@@ -97,7 +100,7 @@ describe('보는 사람별 users', () => {
     const { boot, byId, admin, fresh, suspended, student } = await crowd();
     const { body } = await boot(admin.cookie);
     const users = byId(body.db.users);
-    expect(Object.keys(users)).toHaveLength(7);
+    expect(Object.keys(users)).toHaveLength(8);
     expect(users[suspended.id]).toMatchObject({ status: 'suspended', role: 'MEMBER' });
     expect(users[fresh.id]).toMatchObject({ status: 'active', type: 'STUDENT', googleName: '구글 이름' });
     expect(users[fresh.id]).not.toHaveProperty('profile');
@@ -133,6 +136,37 @@ describe('me', () => {
   });
 });
 
+describe('승인 대기(2.6절 변경 상자 9번)', () => {
+  it('승인 대기인 사람은 ADMIN 말고 아무에게도 보이지 않고, 사진 주소도 막힌다', async () => {
+    const { boot, byId, waiting, student, fresh, admin, call } = await crowd();
+    for (const viewer of [student, fresh]) {
+      expect(byId((await boot(viewer.cookie)).body.db.users)[waiting.id]).toBeUndefined();
+    }
+    expect((await call(`/api/photos/${waiting.id}`, { cookie: student.cookie })).status).toBe(404);
+    const seen = byId((await boot(admin.cookie)).body.db.users)[waiting.id];
+    expect(seen).toMatchObject({ approval: 'pending', requestedType: 'INSTRUCTOR', type: 'INSTRUCTOR' });
+    expect((await call(`/api/photos/${waiting.id}`, { cookie: admin.cookie })).status).toBe(200);
+  });
+
+  it('승인 대기인 사람 자신은 미등록 회원과 같은 범위: 이름만, 채용·스크랩 없음, 다른 사람 사진과 쓰기는 403 needs_approval', async () => {
+    const { boot, byId, waiting, student, call } = await crowd();
+    await pool.query(
+      `insert into job (platform, company, title, url, url_key) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'a.example.com/1')`,
+    );
+    const { body } = await boot(waiting.cookie);
+    expect(body.me).toMatchObject({ id: waiting.id, approval: 'pending', hasProfile: true, type: 'INSTRUCTOR' });
+    expect(byId(body.db.users)[student.id]).toEqual({ id: student.id, isAdmin: false, name: '김수강' });
+    expect(body.db.jobs).toEqual([]);
+    expect(body.db.scraps).toEqual([]);
+    const errorCodeOf = async (r: Response) => ((await r.json()) as { error: { code: string } }).error.code;
+    expect(await errorCodeOf(await call(`/api/photos/${student.id}`, { cookie: waiting.cookie }))).toBe('needs_approval');
+    const write = await call('/api/posts', { method: 'POST', cookie: waiting.cookie, body: { category: 'free', title: '안녕하세요', body: '<p>반가워요</p>' } });
+    expect(await errorCodeOf(write)).toBe('needs_approval');
+    const scrap = await call('/api/scraps', { method: 'PUT', cookie: waiting.cookie, body: { targetType: 'post', targetId: '00000000-0000-4000-8000-000000000001', on: true } });
+    expect(await errorCodeOf(scrap)).toBe('needs_approval');
+  });
+});
+
 describe('응답 전체의 규칙', () => {
   it('어느 상태의 응답에도 이메일(@)이 없다', async () => {
     const people = await crowd();
@@ -140,8 +174,7 @@ describe('응답 전체의 규칙', () => {
       `insert into post (author_id, category, title, body, body_len) values ($1, 'free', '안녕하세요', '<p>반가워요</p>', 5)`,
       [people.student.id],
     );
-    await pool.query(`insert into staff_email (email, type) values ('later@example.com', 'MANAGER')`);
-    for (const cookie of [undefined, people.fresh.cookie, people.before.cookie, people.student.cookie, people.admin.cookie]) {
+    for (const cookie of [undefined, people.fresh.cookie, people.before.cookie, people.student.cookie, people.admin.cookie, people.waiting.cookie]) {
       const { text } = await people.boot(cookie);
       expect(text).not.toContain('@');
     }

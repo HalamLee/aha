@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import type { Role, UserType } from '../../src/live/contract.js';
+import type { Approval, Role, UserType } from '../../src/live/contract.js';
 import { runMigrations } from '../../scripts/runMigrations.js';
 import { createApp } from '../../server/app.js';
 import { createPool } from '../../server/db.js';
@@ -93,8 +93,10 @@ export const STUDENT_FIELDS = {
 
 export interface JoinOptions {
   role?: Role;
-  /** 정하지 않으면 가입할 때 정해진 유형(staff_email 또는 STUDENT) */
+  /** 기본 STUDENT(가입 동의 때 고른 회원 구분) */
   type?: UserType;
+  /** 기본 approved. 강사·매니저의 승인 대기·거절을 만들 때 */
+  approval?: Approval;
   /** 기본 true. false면 가입 동의 전 */
   consented?: boolean;
   /** 기본 true. false면 프로필 미등록 */
@@ -135,15 +137,16 @@ export function openApp(pool: pg.Pool) {
 
   /** 로그인하고 회원 행을 만든 뒤, 옵션대로 동의·유형·역할·프로필을 SQL로 채운다. */
   const join = async (email: string, options: JoinOptions = {}) => {
-    const { role = 'MEMBER', type, consented = true, profile = true, name = email.split('@')[0]!.slice(0, 20) } = options;
+    const { role = 'MEMBER', type = 'STUDENT', approval = 'approved', consented = true, profile = true, name = email.split('@')[0]!.slice(0, 20) } = options;
     const cookie = await enter(email);
     const id = await idOf(email);
     await ensureMember(pool, id);
     await pool.query(
-      `update member set role = $2, type = coalesce($3, type),
+      `update member set role = $2, type = $3, requested_type = $3, approval = $5,
+         requested_at = case when $5 = 'approved' then null else now() end,
          consented_at = case when $4 then now() else null end, terms_version = case when $4 then 'v1' else null end
        where user_id = $1`,
-      [id, role, type ?? null, consented],
+      [id, role, type, consented, approval],
     );
     if (profile) {
       await pool.query('insert into profile (user_id, name) values ($1, $2)', [id, name]);

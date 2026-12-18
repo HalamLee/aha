@@ -105,8 +105,8 @@ const isAdmin = (seer: Seer): boolean => seer?.role === 'ADMIN';
 
 export async function loadFeeds(db: Queryable, seer: Seer): Promise<Feeds> {
   const admin = isAdmin(seer);
-  // 채용은 동의를 마친 로그인 회원만(비로그인은 잠금). 소식은 누구나.
-  const jobs = seer?.consented
+  // 채용은 동의를 마치고 가입 승인된 회원만(비로그인·승인 대기는 잠금). 소식은 누구나.
+  const jobs = seer?.consented && seer.approval === 'approved'
     ? (
         await db.query<JobRow>(
           `select ${JOB_COLUMNS('j', false)} from job j

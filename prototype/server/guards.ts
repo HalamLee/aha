@@ -1,11 +1,12 @@
 /**
  * 요청한 사람을 읽는 곳과 주소별 검사(LIVE-PLAN 2.4절 5·6번).
- * 각 주소는 필요한 검사 하나만 붙인다. 뒤의 검사는 앞의 검사를 포함한다: needLogin < needConsent < needProfile.
+ * 각 주소는 필요한 검사 하나만 붙인다. 뒤의 검사는 앞의 검사를 포함한다: needLogin < needConsent < needMember < needProfile.
+ * needMember·needProfile은 가입 승인(approval = approved)까지 본다. 강사·매니저의 승인 대기·거절은 403 needs_approval.
  * needAdmin은 app.ts가 /api/admin/* 전체에 붙인다(관리자가 아니면 404).
  */
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Pool, PoolClient } from 'pg';
-import type { Role, UserType } from '../src/live/contract.js';
+import type { Approval, Role, UserType } from '../src/live/contract.js';
 import { fail, type AppEnv, type Viewer } from './http.js';
 
 type Queryable = Pick<Pool | PoolClient, 'query'>;
@@ -14,12 +15,13 @@ interface ViewerRow {
   role: Role | null;
   type: UserType | null;
   status: 'active' | 'suspended' | null;
+  approval: Approval | null;
   consented: boolean;
   hasProfile: boolean;
 }
 
 const VIEWER_SQL = `
-  select m.role, m.type, m.status,
+  select m.role, m.type, m.status, m.approval,
          m.consented_at is not null as consented,
          (p.user_id is not null and m.type is not null and (m.type <> 'STUDENT' or sp.user_id is not null)) as "hasProfile"
   from "user" u
@@ -29,15 +31,12 @@ const VIEWER_SQL = `
   where u.id = $1`;
 
 /**
- * 회원 행을 만든다(없을 때만). 유형은 관리자가 미리 등록한 이메일(staff_email)에 있으면 그 유형, 없으면 STUDENT다
- * (2.6절 변경 상자 2번). 역할은 언제나 MEMBER로 시작한다. 처음 관리자는 개발자가 DB에서 바꾼다(변경 상자 7번).
+ * 회원 행을 만든다(없을 때만). 회원 구분(type)은 가입 동의 때 본인이 고르므로 여기서는 비워 둔다(2.6절 변경 상자 9번).
+ * 역할은 언제나 MEMBER로 시작한다. 처음 관리자는 개발자가 DB에서 바꾼다(변경 상자 7번).
  */
 export async function ensureMember(db: Queryable, userId: string): Promise<void> {
   await db.query(
-    `insert into member (user_id, type)
-     select u.id, coalesce((select s.type from staff_email s where s.email = lower(u.email)), 'STUDENT')
-     from "user" u where u.id = $1
-     on conflict (user_id) do nothing`,
+    `insert into member (user_id) select u.id from "user" u where u.id = $1 on conflict (user_id) do nothing`,
     [userId],
   );
 }
@@ -54,8 +53,8 @@ export async function loadViewer(db: Queryable, userId: string): Promise<LoadedV
     row = await read();
     if (!row || row.role === null || row.status === null) return null;
   }
-  const { role, type, status, consented, hasProfile } = row;
-  return { id: userId, role, type, status: status ?? 'active', consented, hasProfile };
+  const { role, type, status, consented, hasProfile, approval } = row;
+  return { id: userId, role, type, status: status ?? 'active', consented, hasProfile, approval: approval ?? 'approved' };
 }
 
 /** 검사를 통과한 뒤 쓰는 요청한 사람. 검사 없이 부르면 던진다. */
@@ -75,10 +74,20 @@ export const needConsent: MiddlewareHandler<AppEnv> = async (c, next) => {
   return next();
 };
 
+/** 동의 + 가입 승인. 프로필은 보지 않는다(채용 상세처럼 미등록 회원도 되는 주소) */
+export const needMember: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const viewer = c.get('viewer');
+  if (!viewer) return fail(c, 401, 'signed_out', 'sign in first');
+  if (!viewer.consented) return fail(c, 403, 'needs_consent', 'agree to the terms first');
+  if (viewer.approval !== 'approved') return fail(c, 403, 'needs_approval', 'wait for the admin to approve your sign-up');
+  return next();
+};
+
 export const needProfile: MiddlewareHandler<AppEnv> = async (c, next) => {
   const viewer = c.get('viewer');
   if (!viewer) return fail(c, 401, 'signed_out', 'sign in first');
   if (!viewer.consented) return fail(c, 403, 'needs_consent', 'agree to the terms first');
+  if (viewer.approval !== 'approved') return fail(c, 403, 'needs_approval', 'wait for the admin to approve your sign-up');
   if (!viewer.hasProfile) return fail(c, 403, 'needs_profile', 'register a profile first');
   return next();
 };

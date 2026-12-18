@@ -4,9 +4,11 @@ export type Goal = 'edu' | 'job' | 'both'
 export type Gender = 'f' | 'm'
 export type Tone = 1 | 2 | 3 | 4 | 5 // 아바타 바탕: 1 연두 · 2 하늘 · 3 호박 · 4 산호 · 5 회색
 
-/** 회원 유형(LIVE-PLAN 2.6절). 역할(role)과 따로예요. 매니저·강사는 관리자가 미리 등록한 이메일로 정해져요 */
+/** 회원 구분(LIVE-PLAN 2.6절). 역할(role)과 따로예요. 가입 동의 때 본인이 골라요(코드 값은 type) */
 export type UserType = 'MANAGER' | 'INSTRUCTOR' | 'STUDENT'
 export type StaffType = Exclude<UserType, 'STUDENT'>
+/** 가입 승인(2.6절 변경 상자 9번). 강사·매니저는 관리자가 승인할 때까지 pending이에요. 없으면 approved로 봐요 */
+export type Approval = 'approved' | 'pending' | 'rejected'
 
 /** 모든 유형이 가진 프로필 항목: 사진 · 이름 · 상태 메시지 */
 export interface BaseProfile {
@@ -44,7 +46,12 @@ export interface User {
   email: string // 화면에 보이지 않아요(관리자 회원 관리만)
   role: Role
   isAdmin: boolean
-  type?: UserType // 프로필을 등록할 때 정해져요(등록 전에는 없음). 바꾸는 건 관리자만
+  type?: UserType // 가입 동의 때 본인이 골라요(고르기 전에는 없음). 그 뒤 바꾸는 건 관리자만
+  approval?: Approval // 없으면 approved. pending·rejected면 비로그인과 같은 범위 + 내 프로필 저장만
+  requestedType?: UserType // 가입 때 고른 구분([수강생으로 바꿔 승인]되면 type과 달라요)
+  requestedAt?: string // 강사·매니저 신청 시각
+  /** 등록 상태가 아닐 때 미리 채워 둘 프로필(강사·매니저용으로 쓴 사진·이름·상태 메시지). 수강생 프로필 등록 화면이 써요 */
+  draft?: Profile
   status: 'active' | 'suspended'
   joinedAt: string
   consentedAt?: string // 가입 동의(AUTH-02)를 마친 시각
@@ -90,6 +97,18 @@ export interface Scrap {
   type: 'post' | 'job' | 'news'
   targetId: string
   at: string
+  /** 스크랩할 때 저장해 둔 정보(채용·소식). 원문이 숨김·삭제돼도 마이페이지에 남아요 */
+  saved?: ScrapSaved
+}
+
+export interface ScrapSaved {
+  title: string
+  url: string
+  company?: string // 채용
+  deadline?: string // 채용 YYYY-MM-DD
+  outlet?: string // 소식
+  category?: NewsCategory // 소식
+  publishedAt?: string // 소식
 }
 
 // 채용·소식은 관리자가 직접 등록해요(붙여 넣기 또는 Claude가 폼을 채움). GeekNews만 공식 피드로 자동으로 들어와요.
@@ -145,16 +164,8 @@ export interface Source {
   p1?: boolean
 }
 
-/** 관리자가 미리 등록한 강사·매니저 이메일. 관리자 화면에서만 보여요 */
-export interface StaffEmail {
-  email: string
-  type: StaffType
-  createdAt: string
-}
-
 export interface Db {
   users: User[]
-  staffEmails: StaffEmail[]
   posts: Post[]
   comments: Comment[]
   hearts: Record<string, string[]> // "post:p1" → 누른 회원 ID 목록

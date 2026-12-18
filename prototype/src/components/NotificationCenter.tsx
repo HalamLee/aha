@@ -113,7 +113,7 @@ function Panel({ id, style, all, read, filter, setFilter, panelRef, onClose, onR
 }
 
 export function NotificationCenter({ path }: { path: string }) {
-  const { db, me, act, notifRead: read } = useStore()
+  const { db, me, act, state, notifRead: read } = useStore()
   const uid = me?.id ?? ''
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<NotifFilter>('all')
@@ -124,7 +124,8 @@ export function NotificationCenter({ path }: { path: string }) {
 
   useEffect(() => { setOpen(false) }, [path, uid]) // 화면이 바뀌거나 계정이 바뀌면 닫아요
   // 열 때마다 새로 계산해요(마감일은 날짜가 바뀌면 달라져요)
-  const all = useMemo(() => (me ? computeNotifications(db, me) : []), [db, me, open]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 승인 대기 회원은 종은 보이되 알림이 비어 있어요(2.6절 변경 상자 10번 ④)
+  const all = useMemo(() => (me && state !== 'pending' ? computeNotifications(db, me) : []), [db, me, state, open]) // eslint-disable-line react-hooks/exhaustive-deps
   const unread = all.filter((n) => !read.has(n.id)).length
 
   const close = (refocus: boolean) => { setOpen(false); if (refocus) btnRef.current?.focus() }

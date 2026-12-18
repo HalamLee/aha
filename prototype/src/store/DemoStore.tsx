@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ADMIN_ID, createSeed, ME_ID, NEWBIE_ID, type Db, type Job, type News, type Role, type User } from '../mock'
+import { ADMIN_ID, createSeed, ME_ID, NEWBIE_ID, PENDING_ID, type Db, type Job, type News, type Role, type User } from '../mock'
 import { isHtmlBody } from '../lib/richtext'
 import { makeAvatar } from '../mock/avatars'
 import { loadRead, saveRead } from '../lib/notifications'
@@ -41,8 +41,10 @@ function upgradeDemoData(saved: Saved): Saved {
   const upgrades = saved.upgrades ?? []
   // 'admin-mode': 관리자 모드(asAdmin·공지)와 관리자 계정이 가상 이름의 수강생으로 바뀐 것. 한 번만 해요.
   const adminDone = upgrades.includes('admin-mode')
-  // 'user-type': 회원 유형(수강생·매니저·강사)과 강사·매니저 이메일, 더미 매니저·강사. 한 번만 해요.
+  // 'user-type': 회원 유형(수강생·매니저·강사)과 더미 매니저·강사. 한 번만 해요.
   const typeDone = upgrades.includes('user-type')
+  // 'approval': 가입 승인(강사·매니저 이메일 목록은 없어짐). 모든 회원을 승인됨으로 채우고 승인 대기 강사 더미를 넣어요. 한 번만 해요.
+  const approvalDone = upgrades.includes('approval')
   const toAdmin = (id: string) => (OLD_STAFF.includes(id) ? 's01' : id)
   const users: User[] = saved.db.users.filter((u) => !OLD_STAFF.includes(u.id)).map((u) => {
     const rest = u
@@ -61,8 +63,11 @@ function upgradeDemoData(saved: Saved): Saved {
     if (!adminDone && u.id === 's01' && su?.profile && profile) profile = { ...profile, name: su.profile.name, status: su.profile.status }
     // 유형이 없던 프로필 등록 회원은 수강생이에요(프로필 미등록 회원은 등록할 때 정해져요)
     const type = !typeDone && !u.type && profile ? 'STUDENT' as const : u.type
-    return { ...rest, role, isAdmin: role === 'ADMIN', type, ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), profile }
+    const approval = approvalDone ? {} : { approval: u.approval ?? 'approved' as const, ...(type && !u.requestedType ? { requestedType: type } : {}) }
+    return { ...rest, role, isAdmin: role === 'ADMIN', type, ...approval, ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), profile }
   })
+  // 승인 대기 강사 더미가 없으면 넣어요
+  if (!approvalDone) for (const su of seed.users) if (su.approval === 'pending' && !users.some((x) => x.id === su.id)) users.push(su)
   // 더미 매니저·강사가 없으면 넣어요(이미 있으면 건드리지 않아요)
   if (!typeDone) for (const su of seed.users) if (su.type && su.type !== 'STUDENT' && !users.some((x) => x.id === su.id)) users.push(su)
   const savedPostIds = new Set(saved.db.posts.map((p) => p.id))
@@ -110,7 +115,10 @@ function upgradeDemoData(saved: Saved): Saved {
   const sources = saved.db.sources.filter((s) => s.key === 'geeknews')
   if (!adminDone) upgrades.push('admin-mode')
   if (!typeDone) upgrades.push('user-type')
-  return { ...saved, upgrades, db: { ...saved.db, users, staffEmails: saved.db.staffEmails ?? seed.staffEmails, posts, comments, hearts, jobs, news, scraps, sources: sources.length ? sources : seed.sources } }
+  if (!approvalDone) upgrades.push('approval')
+  // 강사·매니저 이메일 목록은 없어졌어요(옛 데이터의 staffEmails는 버려요)
+  const { staffEmails: _staffEmails, ...db } = saved.db as Db & { staffEmails?: unknown }
+  return { ...saved, upgrades, db: { ...db, users, posts, comments, hearts, jobs, news, scraps, sources: sources.length ? sources : seed.sources } }
 }
 
 function load(): Saved {
@@ -136,9 +144,10 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
 
   const act = useMemo<Actions>(() => ({
     signIn: () => done, // 데모 로그인은 demo.loginAsNewcomer·loginAs가 해요
-    signOut: () => { setSaved((s) => ({ ...s, userId: null })); return done },
+    signOut: () => { sessionStorage.removeItem(SIGNUP_KEY); setSaved((s) => ({ ...s, userId: null })); return done },
     // 동의 전에는 로그인되지 않은 상태라서, 가입 동의 화면에서는 NEWBIE_ID로 동의하고 로그인해요.
-    consent: () => { setSaved((s) => { const id = s.userId ?? NEWBIE_ID; return { ...s, db: A.consent(s.db, id), userId: id } }); return done },
+    consent: (type) => { setSaved((s) => { const id = s.userId ?? NEWBIE_ID; return { ...s, db: A.consent(s.db, id, type), userId: id } }); return done },
+    chooseType: (type) => { edit((d, me) => A.chooseType(d, me, type)); return done },
     saveProfile: (p) => { edit((d, me) => A.saveProfile(d, me, p)); return done },
     createPost: (i) => {
       const id = A.uid('p')
@@ -173,8 +182,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       })
       return done
     },
-    setStaffEmail: (email, type) => { editDb((d) => A.setStaffEmail(d, email, type)); return done },
-    removeStaffEmail: (email) => { editDb((d) => A.removeStaffEmail(d, email)); return done },
+    decideApproval: (id, decision) => { editDb((d) => A.decideApproval(d, id, decision)); return done },
     markRead: (keys) => {
       setNotifRead((prev) => { const next = new Set(prev); keys.forEach((k) => next.add(k)); saveRead(userId ?? '', next); return next })
     },
@@ -183,9 +191,11 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const demo = useMemo<DemoActions>(() => ({
     setDemo: (st: DemoState) => {
       sessionStorage.removeItem('aha:strip-closed')
+      sessionStorage.removeItem(SIGNUP_KEY) // 가입 동의 중이던 데모도 다른 상태로 바꾸면 빠져나와요
       setSaved((s) => {
         if (st === 'guest') return { ...s, userId: null }
         if (st === 'noprofile') return { db: A.resetNewbie(s.db, NEWBIE_ID), userId: NEWBIE_ID }
+        if (st === 'pending') return { db: A.resetPending(s.db, PENDING_ID), userId: PENDING_ID }
         return { ...s, userId: st === 'admin' ? ADMIN_ID : ME_ID }
       })
     },
@@ -194,11 +204,11 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     // 가입 동의 화면이 NEWBIE_ID로 로그인시켜요(Signup).
     loginAsNewcomer: () => {
       sessionStorage.setItem(SIGNUP_KEY, '1')
-      setSaved((s) => ({ ...s, db: { ...s.db, users: s.db.users.map((u) => (u.id === NEWBIE_ID ? { ...u, profile: undefined, consentedAt: undefined } : u)) }, userId: null }))
+      setSaved((s) => ({ ...s, db: { ...s.db, users: s.db.users.map((u) => (u.id === NEWBIE_ID ? { ...u, profile: undefined, draft: undefined, consentedAt: undefined, type: undefined, approval: undefined, requestedType: undefined, requestedAt: undefined } : u)) }, userId: null }))
     },
     resetAll: () => {
       sessionStorage.clear()
-      setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed', 'admin-mode', 'user-type'] })
+      setSaved({ db: createSeed(), userId: ME_ID, upgrades: ['notif-seed', 'admin-mode', 'user-type', 'approval'] })
     },
     collectNow: () => setSaved((s) => ({ ...s, db: A.collectNow(s.db) })),
   }), [])

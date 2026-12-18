@@ -48,3 +48,22 @@ export function Linkify({ text }: { text: string }) {
 
 /** 글자 수: 앞뒤 공백을 뺀 뒤, 이모지도 1자 */
 export const charLen = (s: string) => [...s.trim()].length
+
+/** 개수 배지(관리자 가입 승인 대기 수 등). 0이면 그리지 않아요 */
+export const CountBadge = ({ n, label }: { n: number; label: string }) =>
+  n > 0 ? <span className="count-badge" aria-label={`${label} ${n}명`}>{n > 99 ? '99+' : n}</span> : null
+
+/** 승인 대기인 사람에게 막힌 화면(채용·수강생) 위에 띄우는 안내. 잠금 화면(.locked)과 같은 모양이에요 */
+export function PendingLock({ grid = 'sk-grid' }: { grid?: 'sk-grid' | 'profile-grid' }) {
+  return (
+    <div className="locked">
+      <div className={grid} aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <div key={i} className="sk"><span className="c" /><i /><i /><i /></div>)}</div>
+      <div className="lock-card"><div className="dialog">
+        <span className="dlg-mark"><Icon name="lock" size="lg" /></span>
+        <h2>관리자 승인을 기다리고 있어요</h2>
+        <p>승인되면 글쓰기·댓글·수강생·채용이 열려요.</p>
+        <div className="dlg-actions"><a className="btn btn-strong btn-lg" href="#/me">내 프로필 보기</a></div>
+      </div></div>
+    </div>
+  )
+}

@@ -476,3 +476,10 @@ a.info-card:hover { text-decoration: none; border-color: var(--lime-500); box-sh
 .tag-notice { background: var(--lime-700); color: #fff; }
 .avatar-admin { background: var(--lime-700); color: #fff; }
 .avatar-admin svg { width: 55%; height: 55%; }
+
+/* 개수 배지: 관리자 가입 승인 대기 수(알림 배지와 같은 색, 글줄 안에 놓여요) */
+.count-badge {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; box-sizing: border-box;
+  border-radius: var(--radius-full); background: var(--red-600); color: #fff; font-size: 11px; font-weight: var(--weight-bold); line-height: 1;
+  font-variant-numeric: tabular-nums; vertical-align: 1px;
+}

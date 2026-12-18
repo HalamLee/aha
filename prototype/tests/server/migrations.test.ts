@@ -1,5 +1,5 @@
-/** 마이그레이션 실행기(참고 구현 그대로)와 001~005의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+/** 마이그레이션 실행기(참고 구현 그대로)와 001~006의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
@@ -59,7 +59,7 @@ describe('runMigrations', () => {
   });
 });
 
-describe('migrations/ 001~005', () => {
+describe('migrations/ 001~006', () => {
   /** 실제 마이그레이션을 적용하고, 회원 한 명(u1, 프로필 등록 전)을 만든다. */
   const setUp = async () => {
     expect(await runMigrations(client, 'migrations')).toEqual([
@@ -68,6 +68,7 @@ describe('migrations/ 001~005', () => {
       '003_board.sql',
       '004_feeds.sql',
       '005_notif.sql',
+      '006_approval.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -91,14 +92,16 @@ describe('migrations/ 001~005', () => {
     expect(await runMigrations(client, 'migrations')).toEqual([]);
     expect(await tables()).toEqual([
       'account', 'comment', 'heart', 'job', 'member', 'news', 'notif_read', 'post', 'post_view', 'profile',
-      'profile_photo', 'rateLimit', 'schema_migration', 'scrap', 'session', 'staff_email', 'student_profile', 'user', 'verification',
+      'profile_photo', 'rateLimit', 'schema_migration', 'scrap', 'session', 'student_profile', 'user', 'verification',
     ]);
   });
 
-  it('회원의 기본값: MEMBER, 유형 없음, active, 동의 전, 바탕 1', async () => {
+  it('회원의 기본값: MEMBER, 유형 없음, active, 동의 전, 바탕 1, 승인됨(신청 없음)', async () => {
     await setUp();
-    const { rows } = await client.query('select role, type, status, consented_at, tone from member');
-    expect(rows).toEqual([{ role: 'MEMBER', type: null, status: 'active', consented_at: null, tone: 1 }]);
+    const { rows } = await client.query('select role, type, status, consented_at, tone, approval, requested_type, requested_at from member');
+    expect(rows).toEqual([
+      { role: 'MEMBER', type: null, status: 'active', consented_at: null, tone: 1, approval: 'approved', requested_type: null, requested_at: null },
+    ]);
     expect(await codeOf(`update member set role = 'OWNER'`)).toBe(CHECK);
     expect(await codeOf(`update member set type = 'TEACHER'`)).toBe(CHECK);
   });
@@ -116,12 +119,27 @@ describe('migrations/ 001~005', () => {
     expect(await codeOf(`update profile set name = $1`, ['가'.repeat(21)])).toBe(CHECK);
   });
 
-  it('강사·매니저 이메일은 소문자만, 유형은 MANAGER·INSTRUCTOR만', async () => {
+  it('가입 승인: 대기·거절은 강사·매니저만, 값은 정해진 셋만', async () => {
     await setUp();
-    expect(await codeOf(`insert into staff_email (email, type) values ('Teacher@example.com', 'INSTRUCTOR')`)).toBe(CHECK);
-    expect(await codeOf(`insert into staff_email (email, type) values ('teacher@example.com', 'STUDENT')`)).toBe(CHECK);
-    expect(await codeOf(`insert into staff_email (email, type) values ('not-an-email', 'MANAGER')`)).toBe(CHECK);
-    expect(await codeOf(`insert into staff_email (email, type) values ('teacher@example.com', 'INSTRUCTOR')`)).toBe('ok');
+    expect(await codeOf(`update member set type = 'STUDENT', approval = 'pending'`)).toBe(CHECK);
+    expect(await codeOf(`update member set type = null, approval = 'pending'`)).toBe(CHECK);
+    expect(await codeOf(`update member set type = 'INSTRUCTOR', approval = 'waiting'`)).toBe(CHECK);
+    expect(await codeOf(`update member set requested_type = 'TEACHER'`)).toBe(CHECK);
+    expect(await codeOf(`update member set type = 'MANAGER', approval = 'pending', requested_at = now()`)).toBe('ok');
+    expect(await codeOf(`update member set approval = 'rejected'`)).toBe('ok');
+  });
+
+  it('이미 있던 회원은 006을 적용하면 모두 승인됨이고, 강사·매니저 이메일 표는 없어진다', async () => {
+    const files = ['001_auth.sql', '002_member.sql', '003_board.sql', '004_feeds.sql', '005_notif.sql'];
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    await client.query(`insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`);
+    await client.query(`insert into member (user_id, type, consented_at) values ('u1', 'INSTRUCTOR', now())`);
+    await client.query(`insert into staff_email (email, type) values ('teacher@example.com', 'INSTRUCTOR')`);
+    writeFileSync(join(folder, '006_approval.sql'), readFileSync(join('migrations', '006_approval.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['006_approval.sql']);
+    expect((await client.query('select type, approval from member')).rows).toEqual([{ type: 'INSTRUCTOR', approval: 'approved' }]);
+    expect(await tables()).not.toContain('staff_email');
   });
 
   it('글: 관리자 모드 기본 꺼짐, 공지는 관리자 모드로만, 고정은 공지만', async () => {

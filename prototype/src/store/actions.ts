@@ -1,6 +1,5 @@
-import type { Category, Comment, Db, Job, News, Post, Profile, Role, Scrap, StaffType, UserType } from '../mock'
+import type { Category, Comment, Db, Job, News, Post, Profile, Role, Scrap, ScrapSaved, UserType } from '../mock'
 import { nowIso } from '../lib/time'
-import { staffTypeOf } from './selectors'
 
 // 데이터를 바꾸는 순수 함수들이에요. 항상 새 객체를 돌려줘요(원본은 그대로).
 // 실제 서비스에서는 이 자리가 서버 API 호출로 바뀌어요.
@@ -8,7 +7,7 @@ import { staffTypeOf } from './selectors'
 export const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 const mapById = <T extends { id: string }>(list: T[], id: string, fn: (x: T) => T) => list.map((x) => (x.id === id ? fn(x) : x))
 
-/** 프로필 저장. 처음 등록할 때 유형이 정해져요: 관리자가 미리 등록한 이메일이면 그 유형, 아니면 수강생.
+/** 프로필 저장. 유형은 가입 동의 때 이미 골랐어요(옛 데이터처럼 없으면 수강생).
  *  매니저·강사는 사진·이름·상태 메시지만 넘겨요(이전에 있던 수강생 항목은 지우지 않고 화면에서만 안 써요). */
 export function saveProfile(db: Db, userId: string, profile: Omit<Profile, 'registeredAt' | 'updatedAt'>): Db {
   const now = nowIso()
@@ -16,16 +15,51 @@ export function saveProfile(db: Db, userId: string, profile: Omit<Profile, 'regi
     ...db,
     users: mapById(db.users, userId, (u) => ({
       ...u,
-      type: u.type ?? staffTypeOf(db, u.email) ?? 'STUDENT',
-      profile: { ...u.profile, ...profile, registeredAt: u.profile?.registeredAt ?? now, updatedAt: now },
+      type: u.type ?? 'STUDENT',
+      draft: undefined,
+      profile: { ...u.profile, ...profile, registeredAt: u.profile?.registeredAt ?? u.draft?.registeredAt ?? now, updatedAt: now },
     })),
   }
 }
 
-export const consent = (db: Db, userId: string): Db => ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, consentedAt: nowIso() })) })
+/** 고른 회원 구분: 수강생은 바로 승인, 강사·매니저는 승인 대기(신청 시각 기록) */
+const chosen = (type: UserType) =>
+  type === 'STUDENT'
+    ? { type, requestedType: type, approval: 'approved' as const, requestedAt: undefined }
+    : { type, requestedType: type, approval: 'pending' as const, requestedAt: nowIso() }
 
+/** 가입 동의 + 회원 구분 고르기 */
+export const consent = (db: Db, userId: string, type: UserType): Db =>
+  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, consentedAt: nowIso(), ...chosen(type) })) })
+
+/** 거절된 사람이 구분을 다시 골라요(거절 상태일 때만). 수강생을 고르면 미리 쓴 프로필은 수강생 프로필 등록에 채워 둬요 */
+export function chooseType(db: Db, userId: string, type: UserType): Db {
+  const u = db.users.find((x) => x.id === userId)
+  if (u?.approval !== 'rejected') return db
+  const typed = setUserType(db, userId, type)
+  return { ...typed, users: mapById(typed.users, userId, (x) => ({ ...x, ...chosen(type) })) }
+}
+
+export type ApprovalDecision = 'approve' | 'student' | 'reject'
+/** 관리자 가입 승인: [승인] · [수강생으로 바꿔 승인] · [거절]. 승인 대기인 사람만 처리해요 */
+export function decideApproval(db: Db, userId: string, decision: ApprovalDecision): Db {
+  const u = db.users.find((x) => x.id === userId)
+  if (!u || u.approval !== 'pending') return db
+  if (decision === 'reject') return { ...db, users: mapById(db.users, userId, (x) => ({ ...x, approval: 'rejected' as const })) }
+  const approved = { ...db, users: mapById(db.users, userId, (x) => ({ ...x, approval: 'approved' as const })) }
+  return decision === 'student' ? setUserType(approved, userId, 'STUDENT') : approved
+}
+
+/** 데모 "프로필 미등록": 수강생을 골라 동의만 한 상태 */
 export const resetNewbie = (db: Db, userId: string): Db =>
-  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: undefined, type: undefined, consentedAt: u.consentedAt ?? nowIso() })) })
+  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: undefined, draft: undefined, type: 'STUDENT' as const, requestedType: 'STUDENT' as const, approval: 'approved' as const, consentedAt: u.consentedAt ?? nowIso() })) })
+
+/** 데모 "승인 대기": 강사로 가입해 승인을 기다리는 상태로 되돌려요(관리자가 처리했어도) */
+export const resetPending = (db: Db, userId: string): Db =>
+  ({ ...db, users: mapById(db.users, userId, (u) => {
+    const profile = u.profile ?? u.draft
+    return { ...u, profile, draft: undefined, type: 'INSTRUCTOR' as const, requestedType: 'INSTRUCTOR' as const, approval: 'pending' as const, requestedAt: u.requestedAt ?? nowIso() }
+  }) })
 
 type PostInput = { category: Category; title: string; body: string; pinned?: boolean }
 /** 고정은 공지(관리자 모드 글)만 할 수 있어요 */
@@ -37,7 +71,9 @@ export function createPost(db: Db, authorId: string, input: PostInput, id: strin
 
 export const updatePost = (db: Db, id: string, input: PostInput): Db =>
   ({ ...db, posts: mapById(db.posts, id, (p) => {
-    const { pinned, ...rest } = input
+    const { pinned, ...input2 } = input
+    // 공지는 다른 카테고리로, 일반 글은 공지로 바꿀 수 없어요(2.6절 변경 상자 10번 ⑧)
+    const rest = (input2.category === 'notice') !== (p.category === 'notice') ? { ...input2, category: p.category } : input2
     const keep = pinned === undefined || !p.asAdmin ? p.pinned : pinned // 관리자 모드 글만 고정을 바꿀 수 있어요
     const { pinned: _old, ...base } = p
     return { ...base, ...rest, ...(keep ? { pinned: true } : {}), updatedAt: nowIso() }
@@ -74,11 +110,24 @@ export function toggleHeart(db: Db, key: string, userId: string): Db {
   return { ...db, hearts: { ...db.hearts, [key]: next } }
 }
 
+/** 채용·소식을 스크랩할 때 저장해 두는 정보(SPEC JOB-03·NEWS-04: 내려가도 마이페이지에 남음) */
+function savedOf(db: Db, type: Scrap['type'], targetId: string): ScrapSaved | undefined {
+  if (type === 'job') {
+    const j = db.jobs.find((x) => x.id === targetId)
+    return j && { title: j.title, url: j.url, company: j.company, ...(j.deadline ? { deadline: j.deadline } : {}) }
+  }
+  if (type === 'news') {
+    const n = db.news.find((x) => x.id === targetId)
+    return n && { title: n.title, url: n.url, outlet: n.outlet, category: n.category, publishedAt: n.publishedAt }
+  }
+  return undefined
+}
+
 export function toggleScrap(db: Db, userId: string, type: Scrap['type'], targetId: string): [Db, boolean] {
   const has = db.scraps.some((s) => s.userId === userId && s.type === type && s.targetId === targetId)
   const scraps = has
     ? db.scraps.filter((s) => !(s.userId === userId && s.type === type && s.targetId === targetId))
-    : [{ userId, type, targetId, at: nowIso() }, ...db.scraps]
+    : [{ userId, type, targetId, at: nowIso(), ...(savedOf(db, type, targetId) ? { saved: savedOf(db, type, targetId) } : {}) }, ...db.scraps]
   return [{ ...db, scraps }, !has]
 }
 
@@ -119,31 +168,16 @@ export const setUserStatus = (db: Db, id: string, status: 'active' | 'suspended'
 /** 수강생 항목(참여 목적 등)이 있는 프로필인지 */
 export const hasStudentFields = (p?: Profile) => !!p?.goal && !!p.gender
 
-/** 유형 바꾸기. 수강생 → 매니저·강사는 수강생 항목을 지우지 않고 화면에서만 안 써요.
- *  매니저·강사 → 수강생인데 수강생 항목이 없으면 "프로필 미등록"이 돼서 본인이 다시 채워요. */
+/** 유형 바꾸기(관리자). 관리자가 바꾼 구분은 승인된 것으로 봐요. 수강생 → 매니저·강사는 수강생 항목을 지우지 않고 화면에서만 안 써요.
+ *  매니저·강사 → 수강생인데 수강생 항목이 없으면 "프로필 미등록"이 돼서 본인이 다시 채워요(쓴 사진·이름·상태 메시지는 draft로 남겨 채워 둬요). */
 export const setUserType = (db: Db, id: string, type: UserType): Db =>
-  ({ ...db, users: mapById(db.users, id, (u) => ({ ...u, type, profile: type === 'STUDENT' && u.profile && !hasStudentFields(u.profile) ? undefined : u.profile })) })
+  ({ ...db, users: mapById(db.users, id, (u) => {
+    const drop = type === 'STUDENT' && !!u.profile && !hasStudentFields(u.profile)
+    return { ...u, type, approval: 'approved' as const, profile: drop ? undefined : u.profile, ...(drop ? { draft: u.profile } : {}) }
+  }) })
 
 /** 역할 바꾸기. 관리자가 0명이 되는 변경은 막아요. */
 export function setUserRole(db: Db, id: string, role: Role): Db {
   if (role === 'MEMBER' && db.users.filter((u) => u.isAdmin).length <= 1 && db.users.find((u) => u.id === id)?.isAdmin) return db
   return { ...db, users: mapById(db.users, id, (u) => ({ ...u, role, isAdmin: role === 'ADMIN' })) }
 }
-
-// ── 강사·매니저 이메일 (관리자 화면에서만 보여요) ──
-const sameEmail = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-
-/** 등록하면 그 이메일로 이미 가입한 회원의 유형도 바로 바뀌어요 */
-export function setStaffEmail(db: Db, email: string, type: StaffType): Db {
-  const e = email.trim()
-  const has = db.staffEmails.some((s) => sameEmail(s.email, e))
-  const staffEmails = has
-    ? db.staffEmails.map((s) => (sameEmail(s.email, e) ? { ...s, type } : s))
-    : [{ email: e, type, createdAt: nowIso() }, ...db.staffEmails]
-  const member = db.users.find((u) => u.type && sameEmail(u.email, e))
-  return member ? setUserType({ ...db, staffEmails }, member.id, type) : { ...db, staffEmails }
-}
-
-/** 지워도 이미 가입한 사람의 유형은 그대로예요(바꾸려면 회원 관리에서) */
-export const removeStaffEmail = (db: Db, email: string): Db =>
-  ({ ...db, staffEmails: db.staffEmails.filter((s) => !sameEmail(s.email, email)) })

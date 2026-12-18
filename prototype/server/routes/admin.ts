@@ -1,5 +1,5 @@
 /**
- * 관리자: jobs, news, users/:id, staff-emails(LIVE-PLAN 4.5절, 2.6절 변경 상자). 경로는 /api/admin 아래이고 needAdmin은 app.ts가 이미 붙였다.
+ * 관리자: jobs, news, users/:id, approvals(LIVE-PLAN 4.5절, 2.6절 변경 상자 9번). 경로는 /api/admin 아래이고 needAdmin은 app.ts가 이미 붙였다.
  * 담당: W3. 입력은 모두 zod로 검사하고(실패하면 400 bad_request + field), 같은 원문 링크는 숨김·지운 것과도 겹치면 409 duplicate_url이다.
  * 회원 변경은 관리자 행을 잠근 트랜잭션 안에서 해서, 두 관리자가 동시에 서로를 내려 관리자가 0명이 되는 일을 막는다.
  */
@@ -11,9 +11,8 @@ import type {
   JobResponse,
   LiveUser,
   NewsResponse,
-  StaffEmail,
-  StaffEmailInput,
-  StaffEmailsResponse,
+  ApprovalInput,
+  ApprovalsResponse,
   Tone,
   UserResponse,
 } from '../../src/live/contract.js';
@@ -21,6 +20,7 @@ import { UNIQUE_VIOLATION } from '../errorCode.js';
 import { viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadJob, loadNews } from '../load/feeds.js';
+import { loadAdminUser, loadPendingUsers } from '../load/members.js';
 import { inTransaction } from '../transaction.js';
 import { urlKey } from '../urlKey.js';
 import type { RouteDeps } from './deps.js';
@@ -108,11 +108,7 @@ const userChangeSchema = z
   })
   .refine((v) => v.status !== undefined || v.type !== undefined || v.role !== undefined, { message: 'nothing to change' });
 
-const staffEmailSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().max(254).email().refine(clean),
-  type: z.enum(['MANAGER', 'INSTRUCTOR']),
-});
-const staffEmailDeleteSchema = z.strictObject({ email: z.string().trim().toLowerCase().max(254) });
+const approvalSchema = z.strictObject({ decision: z.enum(['approve', 'student', 'reject']) });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -252,8 +248,11 @@ async function changeUser(pool: Pool, requesterId: string, targetId: string, cha
     if (change.role === 'ADMIN' && finalStatus === 'suspended') return conflict('a suspended member cannot become an admin');
     if (change.type !== undefined && !target.has_profile) return conflict('the member has not registered a profile yet');
 
+    // 관리자가 바꾼 구분은 승인된 것으로 본다(2.6절 변경 상자 9번)
     await db.query(
-      `update member set status = coalesce($2, status), type = coalesce($3, type), role = coalesce($4, role) where user_id = $1`,
+      `update member set status = coalesce($2, status), type = coalesce($3, type), role = coalesce($4, role),
+         approval = case when $3::text is null then approval else 'approved' end
+       where user_id = $1`,
       [targetId, change.status ?? null, change.type ?? null, change.role ?? null],
     );
     // 정지하면 그 사람의 로그인을 모두 끝낸다. 다음 요청부터 거절된다.
@@ -264,20 +263,25 @@ async function changeUser(pool: Pool, requesterId: string, targetId: string, cha
   });
 }
 
-// ── 강사·매니저 이메일 ────────────────────────────────────
+// ── 가입 승인 ──────────────────────────────────────────
 
-async function listStaffEmails(pool: Pool): Promise<StaffEmail[]> {
-  const { rows } = await pool.query<{ email: string; type: StaffEmail['type']; created_at: Date; user_id: string | null }>(
-    `select s.email, s.type, s.created_at, u.id as user_id
-     from staff_email s left join "user" u on lower(u.email) = s.email
-     order by s.created_at desc, s.email`,
-  );
-  return rows.map((r) => ({
-    email: r.email,
-    type: r.type,
-    createdAt: r.created_at.toISOString(),
-    ...(r.user_id ? { userId: r.user_id } : {}),
-  }));
+type ApprovalResult = 'ok' | 'not_found' | 'done_already';
+
+/** 승인 대기인 사람만 처리한다. 회원 행을 잠가 두 관리자가 동시에 눌러도 한 번만 처리된다. */
+async function decide(pool: Pool, id: string, decision: ApprovalInput['decision']): Promise<ApprovalResult> {
+  return inTransaction(pool, async (db): Promise<ApprovalResult> => {
+    const row = (await db.query<{ approval: string }>('select approval from member where user_id = $1 for update', [id])).rows[0];
+    if (!row) return 'not_found';
+    if (row.approval !== 'pending') return 'done_already';
+    const set =
+      decision === 'approve'
+        ? `approval = 'approved'`
+        : decision === 'student'
+          ? `approval = 'approved', type = 'STUDENT'`
+          : `approval = 'rejected'`;
+    await db.query(`update member set ${set} where user_id = $1`, [id]);
+    return 'ok';
+  });
 }
 
 export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
@@ -431,37 +435,21 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     return c.json(res);
   });
 
-  // ── 강사·매니저 이메일(2.6절 변경 상자 2번). 이 목록의 이메일은 이 주소에서만 나간다 ──
-  app.get('/staff-emails', async (c) => {
-    const res: StaffEmailsResponse = { staffEmails: await listStaffEmails(pool) };
+  // ── 가입 승인(2.6절 변경 상자 9번) ──
+  app.get('/approvals', async (c) => {
+    const res: ApprovalsResponse = { users: await loadPendingUsers(pool) };
     return c.json(res);
   });
 
-  app.post('/staff-emails', async (c) => {
-    const body = await parseBody<StaffEmailInput>(c, staffEmailSchema);
+  app.post('/approvals/:id', async (c) => {
+    const id = c.req.param('id');
+    if (id.length > 128 || id.includes('\u0000')) return fail(c, 404, 'not_found', 'member not found');
+    const body = await parseBody(c, approvalSchema);
     if (!body.ok) return body.res;
-    const { email, type } = body.data;
-    await inTransaction(pool, async (db) => {
-      await db.query(
-        `insert into staff_email (email, type, created_by) values ($1, $2, $3)
-         on conflict (email) do update set type = excluded.type`,
-        [email, type, viewerOf(c).id],
-      );
-      // 이미 가입한 사람이면 회원 관리에서 유형을 바꾼 것과 같게 바로 바꾼다(수강생 항목은 지우지 않는다)
-      await db.query(`update member set type = $2 where user_id in (select id from "user" where lower(email) = $1)`, [email, type]);
-    });
-    const res: StaffEmailsResponse = { staffEmails: await listStaffEmails(pool) };
-    return c.json(res, 201);
-  });
-
-  /** 지워도 이미 정해진 회원의 유형은 그대로다(유형 변경은 회원 관리에서). 이메일은 본문 {email}이나 ?email=로 받는다. */
-  app.delete('/staff-emails', async (c) => {
-    const raw = (await readBody(c)) ?? { email: c.req.query('email') };
-    const parsed = staffEmailDeleteSchema.safeParse(raw);
-    if (!parsed.success) return fail(c, 400, 'bad_request', 'email is required', { field: 'email' });
-    const { rowCount } = await pool.query('delete from staff_email where email = $1', [parsed.data.email]);
-    if (!rowCount) return fail(c, 404, 'not_found', 'email is not registered');
-    const res: StaffEmailsResponse = { staffEmails: await listStaffEmails(pool) };
+    const result = await decide(pool, id, body.data.decision);
+    if (result === 'not_found') return fail(c, 404, 'not_found', 'member not found');
+    if (result === 'done_already') return fail(c, 409, 'conflict', 'this sign-up is not waiting for approval');
+    const res: UserResponse = { user: (await loadAdminUser(pool, id))! };
     return c.json(res);
   });
 

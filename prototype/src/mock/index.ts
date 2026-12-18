@@ -1,20 +1,19 @@
 import type { Db } from './types'
-import { ME_ID, seedStaffEmails, seedUsers } from './users'
+import { ME_ID, seedUsers } from './users'
 import { seedComments, seedHearts, seedPosts } from './posts'
 import { seedJobs, seedNews, seedSources } from './feeds'
 
 export * from './types'
 export * from './codes'
 export * from './articles'
-export { ME_ID, ADMIN_ID, NEWBIE_ID } from './users'
+export { ME_ID, ADMIN_ID, NEWBIE_ID, PENDING_ID } from './users'
 
 // 처음 열었을 때(또는 "데모 초기화" 때)의 데이터 전체.
 export function createSeed(): Db {
   const users = seedUsers()
-  const memberIds = users.filter((u) => u.profile && !u.isAdmin).map((u) => u.id)
+  const memberIds = users.filter((u) => u.profile && !u.isAdmin && u.approval !== 'pending').map((u) => u.id)
   return {
     users,
-    staffEmails: seedStaffEmails(),
     posts: seedPosts(),
     comments: seedComments(),
     hearts: seedHearts(memberIds, ME_ID),

@@ -1,8 +1,8 @@
 import { makeAvatar } from './avatars'
-import type { Gender, Goal, Profile, StaffEmail, StaffType, Tone, User } from './types'
+import type { Gender, Goal, Profile, StaffType, Tone, User } from './types'
 
 // 모두 가상 인물이에요. 이메일은 example.com만 써요.
-// 수강생 21명(프로필 등록, 그중 1명은 관리자 역할을 맡은 수강생) + 매니저 1명 + 강사 1명 + 데모용 "프로필 미등록" 계정 1명.
+// 수강생 21명(프로필 등록, 그중 1명은 관리자 역할을 맡은 수강생) + 매니저 1명 + 강사 2명(1명은 승인 대기) + 데모용 "프로필 미등록" 계정 1명.
 
 interface Row {
   id: string; name: string; tone: Tone; admin?: boolean
@@ -46,28 +46,29 @@ function toProfile(r: Row, i: number): Profile {
   }
 }
 
-// 매니저·강사: 사진 · 이름 · 상태 메시지만 있어요(수강생 항목 없음). 이메일은 관리자가 미리 등록해 둔 것으로 가정해요.
-interface StaffRow { id: string; name: string; tone: Tone; type: StaffType; status: string; gender: Gender; reg: string; email: string }
+// 매니저·강사: 사진 · 이름 · 상태 메시지만 있어요(수강생 항목 없음). 가입 때 구분을 골랐고 관리자가 승인했어요.
+// i02는 아직 관리자 승인을 기다리는 강사예요(데모 "승인 대기" 상태, 관리자 화면 "가입 승인" 목록).
+interface StaffRow { id: string; name: string; tone: Tone; type: StaffType; status: string; gender: Gender; reg: string; email: string; pending?: boolean }
 const staffRows: StaffRow[] = [
   { id: 'm01', name: '윤가람', tone: 3, type: 'MANAGER', status: '출석, 과제 제출, 수업 운영 문의는 저에게 편하게 물어보세요', gender: 'f', reg: '2026-12-05T09:30', email: 'manager01@example.com' },
   { id: 'i01', name: '차도연', tone: 4, type: 'INSTRUCTOR', status: '서비스 기획 실무를 같이 이야기해요. 질문은 언제든 환영이에요', gender: 'm', reg: '2026-12-05T09:40', email: 'instructor01@example.com' },
+  { id: 'i02', name: '여해솔', tone: 2, type: 'INSTRUCTOR', status: '데이터 분석 특강을 맡았어요. 잘 부탁드려요', gender: 'f', reg: '2026-12-18T21:10', email: 'instructor02@example.com', pending: true },
 ]
-
-export const seedStaffEmails = (): StaffEmail[] =>
-  staffRows.map((r) => ({ email: r.email, type: r.type, createdAt: iso(r.reg) }))
 
 export const ME_ID = 'u01' // 데모 "수강생" 상태
 export const ADMIN_ID = 's01' // 데모 "관리자" 상태
 export const NEWBIE_ID = 'n01' // 데모 "프로필 미등록" 상태
+export const PENDING_ID = 'i02' // 데모 "승인 대기" 상태
 
 export const seedUsers = (): User[] => [
   ...rows.map((r, i) => ({
     id: r.id, googleName: r.name, email: `member${String(i + 1).padStart(2, '0')}@example.com`,
-    role: r.admin ? 'ADMIN' as const : 'MEMBER' as const, type: 'STUDENT' as const, isAdmin: !!r.admin, status: 'active' as const, consentedAt: iso(r.reg),
+    role: r.admin ? 'ADMIN' as const : 'MEMBER' as const, type: 'STUDENT' as const, approval: 'approved' as const, requestedType: 'STUDENT' as const, isAdmin: !!r.admin, status: 'active' as const, consentedAt: iso(r.reg),
     joinedAt: iso(r.reg), tone: r.tone, profile: toProfile(r, i),
   })),
   ...staffRows.map((r, k) => ({
     id: r.id, googleName: r.name, email: r.email, role: 'MEMBER' as const, type: r.type, isAdmin: false, status: 'active' as const,
+    approval: r.pending ? 'pending' as const : 'approved' as const, requestedType: r.type, ...(r.pending ? { requestedAt: iso(r.reg) } : {}),
     consentedAt: iso(r.reg), joinedAt: iso(r.reg), tone: r.tone,
     profile: { name: r.name, status: r.status, photo: makeAvatar(rows.length + k, r.gender), registeredAt: iso(r.reg), updatedAt: iso(r.reg) } satisfies Profile,
   })),

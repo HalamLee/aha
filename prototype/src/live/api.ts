@@ -26,7 +26,7 @@ let userId: string | null = null
 /** 지금 화면의 회원 ID(로그인 전이면 null). 쓰기 요청의 X-User-Id가 돼요 */
 export const setApiUser = (id: string | null) => { userId = id }
 
-type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /** 응답 본문을 읽어요. JSON이 아니면(서버가 켜지지 못한 500 등) server_error로 봐요 */
 async function readJson(res: Response): Promise<unknown> {

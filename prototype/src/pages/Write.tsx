@@ -19,10 +19,13 @@ const CATS: Category[] = ['free', 'meetup', 'info', 'ask']
 /** 로그인·프로필이 없으면 거쳐 갈 곳으로 보내요 (AUTH-04) */
 export function useNeedProfile(next: string) {
   const { state } = useStore()
+  const ui = useUi()
   useEffect(() => {
     if (state === 'guest') replace(`/login?next=${encodeURIComponent(next)}`)
+    // 승인 대기는 글을 쓸 수 없어요: 게시판으로 돌려보내고 안내 창을 띄워요
+    else if (state === 'pending') { replace('/board'); ui.gate('pending', next) }
     else if (state === 'noprofile') replace(`/onboarding/profile?next=${encodeURIComponent(next)}`)
-  }, [state, next])
+  }, [state, next]) // eslint-disable-line react-hooks/exhaustive-deps
   return state === 'member' || state === 'admin'
 }
 
@@ -32,8 +35,9 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   const ok = useNeedProfile(route.href)
   const editing = editId ? db.posts.find((p) => p.id === editId && !p.deletedAt) : undefined
   const preset = route.query.get('category') as Category | null
-  // 관리자 모드: 관리자만, 새 글은 ?as=admin일 때, 수정은 관리자 모드로 쓴 글일 때
-  const adminMode = !!me?.isAdmin && (editing ? !!editing.asAdmin : route.query.get('as') === 'admin')
+  // 관리자 모드(공지 화면): 관리자만, 새 글은 관리자 공지 화면에서 연 ?as=admin일 때, 수정은 관리자 모드로 쓴 공지일 때.
+  // 관리자가 아니면 ?as=admin을 붙여도 무시해요. 공지↔다른 카테고리는 바꿀 수 없어요(2.6절 변경 상자 10번 ⑦⑧)
+  const adminMode = !!me?.isAdmin && (editing ? !!editing.asAdmin && editing.category === 'notice' : route.query.get('as') === 'admin')
   const [cat, setCat] = useState<Category | null>(adminMode ? 'notice' : editing?.category ?? (preset && CATS.includes(preset) ? preset : null))
   const [pinned, setPinned] = useState(!!editing?.pinned)
   const [title, setTitle] = useState(editing?.title ?? '')

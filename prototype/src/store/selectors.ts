@@ -1,12 +1,14 @@
-import type { Comment, Db, Job, News, Post, StaffType, User, UserType } from '../mock'
+import type { Comment, Db, Job, News, Post, User, UserType } from '../mock'
 import { deadlineOf } from '../lib/time'
 
 // 화면이 데이터를 읽는 방법을 한곳에 모았어요.
 
-export type DemoState = 'guest' | 'noprofile' | 'member' | 'admin'
+/** pending: 강사·매니저 가입 승인 대기(또는 거절 뒤 다시 고르기 전). 비로그인과 같은 범위 + 내 프로필 저장만 돼요 */
+export type DemoState = 'guest' | 'pending' | 'noprofile' | 'member' | 'admin'
 
 export function stateOf(user: User | undefined): DemoState {
   if (!user) return 'guest'
+  if (user.approval === 'pending' || user.approval === 'rejected') return 'pending'
   if (!user.profile) return 'noprofile'
   return user.isAdmin ? 'admin' : 'member'
 }
@@ -15,15 +17,30 @@ export const userById = (db: Db, id: string) => db.users.find((u) => u.id === id
 export const displayName = (u?: User) => u?.profile?.name ?? u?.googleName ?? '탈퇴한 수강생'
 /** 회원 유형(프로필 등록 전이거나 옛 데이터면 수강생으로 봐요) */
 export const typeOf = (u?: User): UserType => u?.type ?? 'STUDENT'
-/** 이메일이 관리자가 미리 등록한 강사·매니저 이메일이면 그 유형 */
-export const staffTypeOf = (db: Db, email: string): StaffType | undefined =>
-  db.staffEmails.find((s) => s.email.toLowerCase() === email.trim().toLowerCase())?.type
+/** 관리자 화면 가입 승인 목록: 승인 대기인 사람, 신청 오래된 순 */
+export const pendingUsers = (db: Db): User[] =>
+  db.users.filter((u) => u.approval === 'pending').sort((a, b) => (a.requestedAt ?? '').localeCompare(b.requestedAt ?? ''))
+/** 강사·매니저로 신청했는데 관리자가 [수강생으로 바꿔 승인]해서, 아직 수강생 프로필을 채우지 않은 사람 */
+export const isConvertedToStudent = (u?: User) =>
+  !!u && u.approval !== 'pending' && u.approval !== 'rejected' && typeOf(u) === 'STUDENT' && !!u.requestedType && u.requestedType !== 'STUDENT' && !u.profile
 
 /** 관리자 모드로 쓴 글·댓글에 보이는 이름 */
 export const ADMIN_NAME = '관리자'
+/** 정지된 회원(또는 목록에 없는 회원)의 글·댓글 작성자 이름(2.6절 변경 상자 10번 ⑥). 기본 아바타, 카드 창 없음 */
+export const UNKNOWN_NAME = '알 수 없는 회원'
+/** 글·댓글 작성자: 이용 중인 회원만 돌려줘요. 정지됐거나 탈퇴했거나 목록에 없으면 undefined(카드 창을 열지 않아요) */
+export const authorOf = (db: Db, authorId: string): User | undefined => {
+  const u = authorId ? userById(db, authorId) : undefined
+  return u && u.status === 'active' ? u : undefined
+}
+/** 작성자 이름(관리자 모드 글이 아닐 때): 탈퇴(작성자 없음)는 "탈퇴한 수강생", 정지·알 수 없음은 "알 수 없는 회원" */
+export const authorLabel = (db: Db, authorId: string) => {
+  const u = authorOf(db, authorId)
+  return u ? displayName(u) : authorId ? UNKNOWN_NAME : displayName(undefined)
+}
 /** 글·댓글 작성자 이름: 관리자 모드로 썼으면 "관리자", 아니면 쓴 사람 이름 */
 export const authorName = (db: Db, item: { authorId: string; asAdmin?: boolean }) =>
-  item.asAdmin ? ADMIN_NAME : displayName(userById(db, item.authorId))
+  item.asAdmin ? ADMIN_NAME : authorLabel(db, item.authorId)
 /** 수정 권한: 내 이름으로 쓴 글은 쓴 사람만, 관리자 모드로 쓴 글·댓글은 관리자 누구나 */
 export const canEdit = (me: User | undefined, item: { authorId: string; asAdmin?: boolean }) =>
   !!me && (item.asAdmin ? me.isAdmin : me.id === item.authorId)
@@ -68,7 +85,7 @@ export const isScrapped = (db: Db, userId: string | undefined, type: 'post' | 'j
 
 /** 수강생 목록: 유형이 수강생이고 프로필을 등록한 활성 회원(관리자 역할이어도 수강생이면 나와요). 매니저·강사는 안 나와요. 프로필 등록 최신순, 나는 맨 앞 */
 export function memberList(db: Db, meId?: string): User[] {
-  const list = db.users.filter((u) => u.profile && typeOf(u) === 'STUDENT' && u.status === 'active')
+  const list = db.users.filter((u) => u.profile && typeOf(u) === 'STUDENT' && u.status === 'active' && (u.approval ?? 'approved') === 'approved')
     .sort((a, b) => b.profile!.registeredAt.localeCompare(a.profile!.registeredAt))
   const me = list.find((u) => u.id === meId)
   return me ? [me, ...list.filter((u) => u !== me)] : list

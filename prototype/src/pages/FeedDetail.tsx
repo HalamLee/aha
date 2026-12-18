@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { Dday, Empty, Linkify, NewsTag } from '../components/bits'
+import { Dday, Empty, Linkify, NewsTag, PendingLock } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
@@ -20,7 +20,7 @@ function ScrapButton({ type, id, hide }: { type: 'job' | 'news'; id: string; hid
   const on = isScrapped(db, me?.id, type, id)
   if (hide && !on) return null
   const click = () => {
-    if (!guard('login', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
+    if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
     void act.setScrap(type, id, !on)
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: type === 'job' ? '/me/scraps/jobs' : '/me/scraps/news', label: '보기' })
@@ -99,8 +99,9 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
 export function JobDetail({ id }: { id: string }) {
   const { db, state, act } = useStore()
   // 실제 모드: 목록에는 원문 본문이 없어서 상세를 열 때 받아요(데모는 아무것도 안 해요)
-  useEffect(() => { if (state !== 'guest') void act.loadJob(id) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (state !== 'guest' && state !== 'pending') void act.loadJob(id) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
   if (state === 'guest') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><JobsLocked next={`/jobs/${id}`} /></div>
+  if (state === 'pending') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><PendingLock /></div>
   const job = db.jobs.find((j) => j.id === id)
   if (!job || job.hidden || job.deletedAt) return <Missing kind="job" />
   return (

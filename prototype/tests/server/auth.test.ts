@@ -21,13 +21,15 @@ const meOf = async (call: ReturnType<typeof openApp>['call'], cookie: string) =>
   ((await (await call('/api/bootstrap', { cookie })).json()) as BootstrapResponse).me;
 
 describe('가입과 역할', () => {
-  it('처음 가입하면 MEMBER·STUDENT·동의 전이고, me에 구글 이름이 있다', async () => {
+  it('처음 가입하면 MEMBER·구분 없음·동의 전이고, me에 구글 이름이 있다', async () => {
     const { call, enter } = openApp(pool);
     const cookie = await enter('member01@example.com');
     expect(await meOf(call, cookie)).toMatchObject({
       googleName: '구글 이름',
       role: 'MEMBER',
-      type: 'STUDENT',
+      type: null,
+      approval: 'approved',
+      requestedType: null,
       status: 'active',
       consentedAt: null,
       hasProfile: false,
@@ -42,14 +44,6 @@ describe('가입과 역할', () => {
     const again = await signIn({ email: 'admin@example.com' });
     expect(again.headers.get('location')).toBe('/#/login');
     expect(await meOf(call, cookiesOf(again))).toMatchObject({ id, role: 'ADMIN' });
-  });
-
-  it('가입한 뒤에 강사·매니저 이메일로 등록돼도 다시 로그인만으로는 유형이 바뀌지 않는다(관리자 주소가 바꾼다)', async () => {
-    const { call, join, signIn } = openApp(pool);
-    const { id } = await join('late@example.com');
-    await pool.query(`insert into staff_email (email, type) values ('late@example.com', 'MANAGER')`);
-    const again = await signIn({ email: 'late@example.com' });
-    expect(await meOf(call, cookiesOf(again))).toMatchObject({ id, type: 'STUDENT' });
   });
 
   it('같은 구글 계정으로 두 번 들어와도 회원은 한 명이다', async () => {
@@ -119,7 +113,7 @@ describe('동의 전', () => {
     expect((await call('/api/bootstrap', { cookie })).status).toBe(200);
     expect(await errorOf(await call('/api/me/profile', { method: 'PUT', cookie, body: { name: '가' } }))).toBe('needs_consent');
     expect(await errorOf(await call('/api/photos/anyone', { cookie }))).toBe('needs_consent');
-    expect((await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1' } })).status).toBe(200);
+    expect((await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT' } })).status).toBe(200);
     expect(await errorOf(await call('/api/me/profile', { method: 'PUT', cookie, body: {} }))).toBe('bad_request');
     expect((await call('/api/auth/sign-out', { method: 'POST', cookie })).status).toBe(200);
     expect(await meOf(call, cookie)).toBeNull();

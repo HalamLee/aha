@@ -17,6 +17,7 @@ import type {
   SavedNews,
   ScrapTarget,
 } from '../../src/live/contract.js';
+import { isFullMember } from '../http.js';
 import type { Queryable, Seer } from './types.js';
 
 export interface Board {
@@ -143,9 +144,9 @@ async function loadHearts(db: Queryable, seer: Seer, visible: Set<string>): Prom
   return hearts;
 }
 
-/** 내 스크랩. 프로필을 등록한 사람만 갖는다(4.3절 표). */
+/** 내 스크랩. 프로필을 등록하고 가입 승인된 사람만 갖는다(4.3절 표). */
 async function loadScraps(db: Queryable, seer: Seer): Promise<LiveScrap[]> {
-  if (seer === null || !seer.hasProfile) return [];
+  if (seer === null || !isFullMember(seer)) return [];
   const { rows } = await db.query<{
     target_type: ScrapTarget;
     target_id: string;

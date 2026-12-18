@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Dday, Empty, NewsTag } from '../components/bits'
+import { Dday, Empty, NewsTag, PendingLock } from '../components/bits'
 import { GoogleG, Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
 import DomainFilter from '../components/DomainFilter'
@@ -94,7 +94,7 @@ export function Jobs() {
   return (
     <div className="container page">
       <div className="page-head"><div><h1>채용</h1></div></div>
-      {state === 'guest' ? <JobsLocked /> : open.length + closed.length === 0 ? (
+      {state === 'guest' ? <JobsLocked /> : state === 'pending' ? <PendingLock /> : open.length + closed.length === 0 ? (
         <Empty icon="briefcase" title="곧 공고를 모아 올게요" desc="매일 아침 7시와 11시에 새 공고를 확인해요. 좋은 공고를 보셨다면 게시판 ‘정보’에 나눠 주세요."
           action={<a className="btn btn-secondary" href="#/board?category=info">게시판 정보 글 보기</a>} />
       ) : (
@@ -131,7 +131,7 @@ function NewsScrap({ id }: { id: string }) {
   const guard = useGuard()
   const on = isScrapped(db, me?.id, 'news', id)
   const click = () => {
-    if (!guard('login', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
+    if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.')) return
     void act.setScrap('news', id, !on)
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me/scraps/news', label: '보기' })

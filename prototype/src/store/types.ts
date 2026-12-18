@@ -1,12 +1,12 @@
-import type { Category, Db, Job, News, Profile, Role, Scrap, StaffType, User, UserType } from '../mock'
+import type { Category, Db, Job, News, Profile, Role, Scrap, User, UserType } from '../mock'
 import type { DemoState } from './selectors'
-import type { JobInput, NewsInput } from './actions'
+import type { ApprovalDecision, JobInput, NewsInput } from './actions'
 
 // 두 저장소(DemoStore·LiveStore)가 같은 모양을 지켜요. 화면은 이 모양만 보고 db를 바꿔요(act.*).
 // 계약 타입(src/live/contract.ts)의 동작 이름·인자와 맞춰요. 쓰기 동작은 모두 Promise예요
 // (데모는 바로 끝나고, 실제 모드는 서버 응답을 기다려요).
 
-export type { JobInput, NewsInput }
+export type { ApprovalDecision, JobInput, NewsInput }
 export type ProfileInput = Omit<Profile, 'registeredAt' | 'updatedAt'>
 export interface PostInput { category: Category; title: string; body: string; pinned?: boolean }
 export type DeletedBy = 'author' | 'admin'
@@ -16,8 +16,10 @@ export interface Actions {
   /** 구글 로그인 시작. 돌아온 뒤 next로 보내요(데모에서는 쓰지 않아요: 데모 로그인은 Store.demo) */
   signIn(next: string): Promise<void>
   signOut(): Promise<void>
-  /** 가입 동의. 데모에서는 동의와 함께 로그인돼요 */
-  consent(): Promise<void>
+  /** 가입 동의 + 회원 구분(수강생은 바로 가입, 강사·매니저는 승인 대기). 데모에서는 동의와 함께 로그인돼요 */
+  consent(type: UserType): Promise<void>
+  /** 거절된 강사·매니저 신청 뒤 구분을 다시 골라요 */
+  chooseType(type: UserType): Promise<void>
   saveProfile(p: ProfileInput): Promise<void>
   /** 새 글 id를 돌려줘요 */
   createPost(i: PostInput & { asAdmin?: boolean }): Promise<string>
@@ -40,8 +42,8 @@ export interface Actions {
   deleteNews(id: string): Promise<void>
   setNewsHidden(id: string, hidden: boolean): Promise<void>
   updateUser(id: string, change: { status?: 'active' | 'suspended'; type?: UserType; role?: Role }): Promise<void>
-  setStaffEmail(email: string, type: StaffType): Promise<void>
-  removeStaffEmail(email: string): Promise<void>
+  /** 관리자 가입 승인: [승인] · [수강생으로 바꿔 승인] · [거절] */
+  decideApproval(id: string, decision: ApprovalDecision): Promise<void>
   markRead(keys: string[]): void
 }
 

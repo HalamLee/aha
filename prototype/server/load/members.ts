@@ -3,10 +3,13 @@
  * 규칙
  * - 이메일은 어떤 응답에도 넣지 않는다(아래 SQL은 "user".email을 아예 읽지 않는다).
  * - 미등록 보는 사람에게는 이름·isAdmin만. 매니저·강사의 profile에는 수강생 항목 키가 아예 없다.
- * - 등록 회원에게는 등록한 활성 회원 전부(ADMIN도 자기 유형으로). ADMIN에게는 미등록·정지 회원과 관리 칸까지.
+ * - 등록 회원에게는 등록한 활성 회원 전부(ADMIN도 자기 유형으로). ADMIN에게는 미등록·정지·승인 대기 회원과 관리 칸까지.
+ * - 승인 대기·거절된 강사·매니저는 ADMIN 말고는 아무에게도 보이지 않는다(2.6절 변경 상자 9번).
+ *   그 사람 자신이 보는 범위는 미등록 회원과 같다(이름만, 사진·카드 없음).
  * - 응답은 칸을 하나씩 골라 새 객체로 만든다. DB 행을 그대로 내보내지 않는다.
  */
-import type { LiveProfile, LiveUser, Me, MemberStatus, Role, StudentFields, Tone, UserType } from '../../src/live/contract.js';
+import type { Approval, LiveProfile, LiveUser, Me, MemberStatus, Role, StudentFields, Tone, UserType } from '../../src/live/contract.js';
+import { isFullMember } from '../http.js';
 import type { Queryable, Seer } from './types.js';
 
 /** 알림 읽음 키는 최근 것만 보낸다(4.3절). */
@@ -18,6 +21,9 @@ interface MemberRow {
   role: Role;
   type: UserType | null;
   status: MemberStatus;
+  approval: Approval;
+  requestedType: UserType | null;
+  requestedAt: Date | null;
   consentedAt: Date | null;
   tone: number;
   joinedAt: Date;
@@ -44,6 +50,7 @@ interface MemberRow {
 
 const MEMBER_SQL = `
   select m.user_id as id, u.name as "googleName", m.role, m.type, m.status,
+         m.approval, m.requested_type as "requestedType", m.requested_at as "requestedAt",
          m.consented_at as "consentedAt", m.tone, m.joined_at as "joinedAt",
          p.user_id is not null as "hasBase", p.name, p.status_msg as "statusMsg",
          p.registered_at as "registeredAt", p.updated_at as "updatedAt",
@@ -116,11 +123,18 @@ export async function loadMe(db: Queryable, seer: Seer): Promise<Me | null> {
     [seer.id, NOTIF_READ_LIMIT],
   );
   const profile = profileOf(row);
+  const pending =
+    row.role === 'ADMIN'
+      ? (await db.query<{ n: number }>("select count(*)::int as n from member where approval = 'pending'")).rows[0]!.n
+      : undefined;
   return {
     id: row.id,
     googleName: row.googleName,
     role: row.role,
     type: row.type,
+    approval: row.approval,
+    requestedType: row.requestedType,
+    ...(pending === undefined ? {} : { pendingApprovals: pending }),
     status: row.status,
     consentedAt: row.consentedAt ? iso(row.consentedAt) : null,
     tone: toneOf(row),
@@ -142,26 +156,46 @@ function cardOf(row: MemberRow): LiveUser {
   };
 }
 
+/** ADMIN이 보는 한 명: 카드 + 관리 칸(역할·상태·동의·가입 승인) */
+function adminCardOf(row: MemberRow): LiveUser {
+  return {
+    ...cardOf(row),
+    role: row.role,
+    status: row.status,
+    consentedAt: row.consentedAt ? iso(row.consentedAt) : null,
+    joinedAt: iso(row.joinedAt),
+    googleName: row.googleName,
+    approval: row.approval,
+    requestedType: row.requestedType,
+    requestedAt: row.requestedAt ? iso(row.requestedAt) : null,
+  };
+}
+
+/** 관리자 가입 승인 목록: 승인 대기인 사람, 신청 오래된 순(ADMIN 주소에서만 부른다) */
+export async function loadPendingUsers(db: Queryable): Promise<LiveUser[]> {
+  const { rows } = await db.query<MemberRow>(`${MEMBER_SQL} where m.approval = 'pending' order by m.requested_at, m.user_id`);
+  return rows.map(adminCardOf);
+}
+
+/** ADMIN이 보는 한 명(가입 승인 처리 뒤 응답). 없으면 null */
+export async function loadAdminUser(db: Queryable, id: string): Promise<LiveUser | null> {
+  const { rows } = await db.query<MemberRow>(`${MEMBER_SQL} where m.user_id = $1`, [id]);
+  return rows[0] ? adminCardOf(rows[0]) : null;
+}
+
 /** bootstrap의 users. 보는 사람의 상태(4.3절 표)에 맞게 거른다. */
 export async function loadUsers(db: Queryable, seer: Seer): Promise<LiveUser[]> {
   if (!seer) return [];
 
   if (seer.role === 'ADMIN') {
-    // 회원 관리(SCR-ADMIN-05): 미등록·정지 회원까지 모두
+    // 회원 관리(SCR-ADMIN-05): 미등록·정지·승인 대기 회원까지 모두
     const { rows } = await db.query<MemberRow>(`${MEMBER_SQL} ${ORDER}`);
-    return rows.map((row) => ({
-      ...cardOf(row),
-      role: row.role,
-      status: row.status,
-      consentedAt: row.consentedAt ? iso(row.consentedAt) : null,
-      joinedAt: iso(row.joinedAt),
-      googleName: row.googleName,
-    }));
+    return rows.map(adminCardOf);
   }
 
-  const { rows } = await db.query<MemberRow>(`${MEMBER_SQL} where m.status = 'active' ${ORDER}`);
+  const { rows } = await db.query<MemberRow>(`${MEMBER_SQL} where m.status = 'active' and m.approval = 'approved' ${ORDER}`);
   const registered = rows.filter(isRegistered);
-  if (seer.hasProfile) return registered.map(cardOf);
-  // 미등록(동의 전 포함): 글쓴이 이름을 보여 줄 만큼만
+  if (isFullMember(seer)) return registered.map(cardOf);
+  // 미등록(동의 전 포함)·승인 대기: 글쓴이 이름을 보여 줄 만큼만
   return registered.map((row) => ({ id: row.id, isAdmin: row.role === 'ADMIN', name: row.name! }));
 }

@@ -23,14 +23,19 @@ export default function MyPage({ path }: { path: string }) {
 
   useEffect(() => {
     if (state === 'guest') replace(`/login?next=${encodeURIComponent(path)}`)
-    else if (state === 'noprofile') replace(`/onboarding/profile?next=${encodeURIComponent(path)}`)
-  }, [state, path])
+    else if (state === 'noprofile' || (state === 'pending' && !me?.profile)) replace(`/onboarding/profile?next=${encodeURIComponent(path)}`)
+  }, [state, path, me?.profile])
   if (!me?.profile) return null
 
   const myScraps = db.scraps.filter((s) => s.userId === me.id).sort((a, b) => b.at.localeCompare(a.at))
   const postScraps = myScraps.filter((s) => s.type === 'post').map((s) => db.posts.find((p) => p.id === s.targetId)).filter((p) => p && !p.deletedAt)
-  const jobScraps = myScraps.filter((s) => s.type === 'job').map((s) => db.jobs.find((j) => j.id === s.targetId)).filter((j) => j && !j.hidden && !j.deletedAt)
-  const newsScraps = myScraps.filter((s) => s.type === 'news').map((s) => db.news.find((n) => n.id === s.targetId)).filter((n) => n && !n.hidden && !n.deletedAt)
+  // 채용·소식은 숨김·삭제돼도 스크랩할 때 저장해 둔 정보(saved)로 남아요(SPEC JOB-03·NEWS-04). 이때는 상세가 열리지 않아 [원문 보기]만 있어요
+  const jobScraps = myScraps.filter((s) => s.type === 'job')
+    .map((s) => ({ s, job: db.jobs.find((j) => j.id === s.targetId && !j.hidden && !j.deletedAt) }))
+    .filter(({ s, job }) => job || s.saved)
+  const newsScraps = myScraps.filter((s) => s.type === 'news')
+    .map((s) => ({ s, news: db.news.find((n) => n.id === s.targetId && !n.hidden && !n.deletedAt) }))
+    .filter(({ s, news }) => news || s.saved)
   const myPosts = db.posts.filter((p) => p.authorId === me.id && !p.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const myComments = db.comments.filter((c) => c.authorId === me.id && !c.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
@@ -51,7 +56,14 @@ export default function MyPage({ path }: { path: string }) {
             <button className="btn btn-ghost" onClick={logout}><Icon name="logout" size="sm" />로그아웃</button>
           </div>
         </aside>
-        <section>
+        {state === 'pending' ? (
+          <section>
+            <div className="prompt-banner">
+              <span className="pb-icon"><Icon name="lock" /></span>
+              <div className="pb-text"><strong>관리자 승인을 기다리고 있어요</strong><span>승인되면 글쓰기·댓글·수강생·채용이 열려요. 그동안 프로필은 미리 고쳐 둘 수 있어요.</span></div>
+            </div>
+          </section>
+        ) : <section>
           <nav className="tabs" aria-label="마이페이지 탭">
             {tabLink('posts', '스크랩한 글', <span className="cnt">{postScraps.length}</span>)}
             {tabLink('jobs', '스크랩한 채용 공고', <span className="cnt">{jobScraps.length}</span>)}
@@ -70,20 +82,30 @@ export default function MyPage({ path }: { path: string }) {
           ) : <Empty icon="bookmark" title="아직 스크랩한 글이 없어요" desc="게시판에서 책갈피를 눌러 보세요. 나중에 다시 볼 글이 여기 모여요." action={<a className="btn btn-primary" href="#/board">게시판 가기</a>} />)}
           {tab === 'jobs' && (jobScraps.length ? (
             <ul className="scrap-list">
-              {jobScraps.map((j) => j && (
-                <li key={j.id}><Dday deadline={j.deadline} closed={j.recruitClosed} />
-                  <div className="t"><a href={`#/jobs/${j.id}`}>{j.title}</a><span>{j.company}</span></div>
-                  <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('job', j.id)}><Icon name="bookmark" size="sm" />해제</button>
+              {jobScraps.map(({ s, job: j }) => (
+                <li key={s.targetId}>
+                  {j ? <Dday deadline={j.deadline} closed={j.recruitClosed} /> : <Dday deadline={s.saved?.deadline} closed />}
+                  <div className="t">
+                    {j ? <a href={`#/jobs/${j.id}`}>{j.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
+                    <span>{j ? j.company : `${s.saved?.company ?? ''} · 마감된 공고`}</span>
+                  </div>
+                  {!j && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer">원문 보기<Icon name="external" size="sm" /></a>}
+                  <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('job', s.targetId)}><Icon name="bookmark" size="sm" />해제</button>
                 </li>
               ))}
             </ul>
           ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="#/jobs">채용 보기</a>} />)}
           {tab === 'news' && (newsScraps.length ? (
             <ul className="scrap-list">
-              {newsScraps.map((n) => n && (
-                <li key={n.id}><NewsTag c={n.category} />
-                  <div className="t"><a href={`#/news/${n.id}`}>{n.title}</a><span>{n.outlet} · {listDate(n.publishedAt)}</span></div>
-                  <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('news', n.id)}><Icon name="bookmark" size="sm" />해제</button>
+              {newsScraps.map(({ s, news: n }) => (
+                <li key={s.targetId}>
+                  {n ? <NewsTag c={n.category} /> : s.saved?.category && <NewsTag c={s.saved.category} />}
+                  <div className="t">
+                    {n ? <a href={`#/news/${n.id}`}>{n.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
+                    <span>{n ? `${n.outlet} · ${listDate(n.publishedAt)}` : `${s.saved?.outlet ?? ''}${s.saved?.publishedAt ? ` · ${listDate(s.saved.publishedAt)}` : ''} · 내려간 소식`}</span>
+                  </div>
+                  {!n && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer">원문 보기<Icon name="external" size="sm" /></a>}
+                  <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('news', s.targetId)}><Icon name="bookmark" size="sm" />해제</button>
                 </li>
               ))}
             </ul>
@@ -100,7 +122,7 @@ export default function MyPage({ path }: { path: string }) {
               })}
             </ul>
           ) : <Empty icon="pen" title="아직 쓴 글이 없어요" desc="게시판에 첫 글을 남겨 보세요." action={<a className="btn btn-primary" href="#/board/new">글쓰기</a>} />)}
-        </section>
+        </section>}
       </div>
     </div>
   )
