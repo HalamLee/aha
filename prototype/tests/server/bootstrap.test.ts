@@ -54,16 +54,21 @@ describe('보는 사람별 users', () => {
     expect(body.db.users).toEqual([]);
   });
 
-  it('미등록(동의 전 포함)은 등록한 활성 회원의 이름·isAdmin만 받는다', async () => {
-    const { boot, byId, fresh, before, student, admin, manager, instructor } = await crowd();
-    for (const viewer of [fresh, before]) {
-      const { body } = await boot(viewer.cookie);
-      expect(body.me).toMatchObject({ id: viewer.id, hasProfile: false });
-      const users = byId(body.db.users);
-      expect(Object.keys(users).sort()).toEqual([student.id, manager.id, instructor.id, admin.id].sort());
-      expect(users[student.id]).toEqual({ id: student.id, isAdmin: false, name: '김수강' });
-      expect(users[admin.id]).toEqual({ id: admin.id, isAdmin: true, name: '정관리' });
-    }
+  it('미등록은 등록한 활성 회원의 이름·isAdmin만 받는다', async () => {
+    const { boot, byId, fresh, student, admin, manager, instructor } = await crowd();
+    const { body } = await boot(fresh.cookie);
+    expect(body.me).toMatchObject({ id: fresh.id, hasProfile: false });
+    const users = byId(body.db.users);
+    expect(Object.keys(users).sort()).toEqual([student.id, manager.id, instructor.id, admin.id].sort());
+    expect(users[student.id]).toEqual({ id: student.id, isAdmin: false, name: '김수강' });
+    expect(users[admin.id]).toEqual({ id: admin.id, isAdmin: true, name: '정관리' });
+  });
+
+  it('동의 전은 me만 받고 회원은 비로그인처럼 없다(SECURITY-REVIEW L1)', async () => {
+    const { boot, before } = await crowd();
+    const { body } = await boot(before.cookie);
+    expect(body.me).toMatchObject({ id: before.id, hasProfile: false, consentedAt: null });
+    expect(body.db.users).toEqual([]);
   });
 
   it('등록 회원은 유형별 카드 항목을 받는다: 매니저·강사에게는 수강생 항목 키가 아예 없다', async () => {

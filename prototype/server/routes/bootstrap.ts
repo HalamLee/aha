@@ -12,9 +12,11 @@ export function bootstrapRoutes({ pool }: RouteDeps): Hono<AppEnv> {
   app.get('/bootstrap', async (c) => {
     const seer = c.get('viewer');
     const me = await loadMe(pool, seer);
-    const users = await loadUsers(pool, seer);
-    const board = await loadBoard(pool, seer);
-    const feeds = await loadFeeds(pool, seer);
+    // 가입 동의 전 계정은 me만 받고, 나머지는 비로그인과 같다(SECURITY-REVIEW L1). 화면은 어차피 가입 동의 화면만 보여 준다.
+    const visible = seer?.consented ? seer : null;
+    const users = await loadUsers(pool, visible);
+    const board = await loadBoard(pool, visible);
+    const feeds = await loadFeeds(pool, visible);
     const body: BootstrapResponse = { me, db: { users, ...board, ...feeds } };
     return c.json(body);
   });

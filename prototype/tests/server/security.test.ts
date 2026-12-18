@@ -4,6 +4,7 @@
  */
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { BootstrapResponse } from '../../src/live/contract.js';
 import { GUEST_LIMIT } from '../../server/app.js';
 import { emptyTables, errorOf, openApp, openTestDb } from './helpers.js';
 
@@ -49,5 +50,43 @@ describe('M3 로그인 없이 부르는 읽기의 IP별 제한', () => {
     expect((await call('/api/bootstrap', { headers: fromIp('203.0.113.7') })).status).toBe(200);
     const { rows } = await pool.query(`select count from app_rate where key = 'guest:203.0.113.7'`);
     expect(rows).toEqual([{ count: 1 }]);
+  });
+});
+
+/** 가상 작성자가 글 하나와 댓글 하나를 쓴다. */
+async function writePostAndComment(app: ReturnType<typeof openApp>, cookie: string) {
+  const made = await app.call('/api/posts', { method: 'POST', cookie, body: { category: 'free', title: '가상 제목', body: '<p>가상 본문</p>' } });
+  const { post } = (await made.json()) as { post: { id: string } };
+  await app.call(`/api/posts/${post.id}/comments`, { method: 'POST', cookie, body: { body: '가상 댓글' } });
+  return post.id;
+}
+
+describe('L1 가입 동의 전 계정의 bootstrap', () => {
+  it('동의 전이면 me만 받고 글 본문·댓글·회원 이름은 비로그인처럼 받지 않는다', async () => {
+    const app = openApp(pool);
+    const writer = await app.join('writer01@example.com', { name: '가상작성자' });
+    await writePostAndComment(app, writer.cookie);
+    const before = await app.join('before01@example.com', { consented: false, profile: false });
+
+    const { me, db } = (await (await app.call('/api/bootstrap', { cookie: before.cookie })).json()) as BootstrapResponse;
+    expect(me).toMatchObject({ id: before.id, consentedAt: null });
+    expect(db.users).toEqual([]);
+    expect(db.posts[0]).not.toHaveProperty('body');
+    expect(db.posts[0]?.authorId).toBeNull();
+    expect(db.comments[0]).not.toHaveProperty('body');
+    expect(db.comments[0]).not.toHaveProperty('authorId');
+    expect(db.scraps).toEqual([]);
+  });
+
+  it('동의하면 바로 본문·댓글·이름을 받는다', async () => {
+    const app = openApp(pool);
+    const writer = await app.join('writer01@example.com', { name: '가상작성자' });
+    await writePostAndComment(app, writer.cookie);
+    const after = await app.join('after01@example.com', { profile: false });
+
+    const { db } = (await (await app.call('/api/bootstrap', { cookie: after.cookie })).json()) as BootstrapResponse;
+    expect(db.posts[0]?.body).toBe('<p>가상 본문</p>');
+    expect(db.comments[0]?.body).toBe('가상 댓글');
+    expect(db.users).toEqual([{ id: writer.id, isAdmin: false, name: '가상작성자' }]);
   });
 });
