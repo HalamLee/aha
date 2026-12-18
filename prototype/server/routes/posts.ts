@@ -1,7 +1,7 @@
 /**
  * 게시글: POST /posts, PUT·DELETE /posts/:id, PATCH /posts/:id/pin, POST /posts/:id/view(LIVE-PLAN 4.2절). 담당: W2.
  * 규칙: 공지(notice)는 관리자 모드(asAdmin)의 ADMIN만, 고정(pinned)은 공지만, 수정은 본인(관리자 모드 글은 ADMIN),
- * 삭제는 본인 + ADMIN. 본문은 sanitize.ts로 정리한 뒤 태그를 뺀 글자 수를 센다.
+ * 삭제는 본인 + ADMIN(관리자 모드 글은 지금 ADMIN만). 본문은 sanitize.ts로 정리한 뒤 태그를 뺀 글자 수를 센다.
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -152,15 +152,17 @@ export function postRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     const viewer = viewerOf(c);
     const id = c.req.param('id');
     if (!isId(id)) return fail(c, 404, 'not_found', 'post not found');
-    const found = await pool.query<{ author_id: string | null; deleted_at: Date | null }>(
-      'select author_id, deleted_at from post where id = $1',
+    const found = await pool.query<{ author_id: string | null; as_admin: boolean; deleted_at: Date | null }>(
+      'select author_id, as_admin, deleted_at from post where id = $1',
       [id],
     );
     const post = found.rows[0];
     if (!post) return fail(c, 404, 'not_found', 'post not found');
     if (post.deleted_at) return fail(c, 410, 'deleted', 'post was deleted');
     const isAuthor = post.author_id === viewer.id;
-    if (!isAuthor && viewer.role !== 'ADMIN') return fail(c, 403, 'forbidden', 'you cannot delete this post');
+    // 관리자 모드 글은 지금 ADMIN인 사람만 지운다. 관리자에서 내려간 사람은 예전에 쓴 공지도 못 지운다(SECURITY-REVIEW L6).
+    const allowed = post.as_admin ? viewer.role === 'ADMIN' : isAuthor || viewer.role === 'ADMIN';
+    if (!allowed) return fail(c, 403, 'forbidden', 'you cannot delete this post');
     await pool.query(
       `update post set deleted_at = now(), deleted_by = $2, pinned = false where id = $1 and deleted_at is null`,
       [id, isAuthor ? 'author' : 'admin'],

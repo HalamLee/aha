@@ -158,3 +158,32 @@ describe('L5 관리자 명단', () => {
     expect((await flags(member.cookie))[member.id]).toBe(false);
   });
 });
+
+describe('L6 관리자에서 내려간 사람의 관리자 모드 글·댓글', () => {
+  it('관리자 모드 공지·댓글은 쓴 사람이 MEMBER로 내려가면 지울 수 없고(403), 다른 ADMIN은 지울 수 있다', async () => {
+    const app = openApp(pool);
+    const adminA = await app.join('admin-a@example.com', { role: 'ADMIN' });
+    const adminB = await app.join('admin-b@example.com', { role: 'ADMIN' });
+    const made = await app.call('/api/posts', {
+      method: 'POST',
+      cookie: adminA.cookie,
+      body: { category: 'notice', title: '가상 공지', body: '<p>공지 본문</p>', asAdmin: true },
+    });
+    const { post } = (await made.json()) as { post: { id: string } };
+    const reply = await app.call(`/api/posts/${post.id}/comments`, { method: 'POST', cookie: adminA.cookie, body: { body: '관리자 댓글', asAdmin: true } });
+    const { comment } = (await reply.json()) as { comment: { id: string } };
+    const own = await app.call(`/api/posts/${post.id}/comments`, { method: 'POST', cookie: adminA.cookie, body: { body: '내 일반 댓글' } });
+    const { comment: plain } = (await own.json()) as { comment: { id: string } };
+
+    await pool.query(`update member set role = 'MEMBER' where user_id = $1`, [adminA.id]);
+    const delPost = await app.call(`/api/posts/${post.id}`, { method: 'DELETE', cookie: adminA.cookie });
+    expect(delPost.status).toBe(403);
+    expect(await errorOf(delPost)).toBe('forbidden');
+    expect((await app.call(`/api/comments/${comment.id}`, { method: 'DELETE', cookie: adminA.cookie })).status).toBe(403);
+    // 관리자 모드가 아닌 자기 댓글은 그대로 지울 수 있다.
+    expect((await app.call(`/api/comments/${plain.id}`, { method: 'DELETE', cookie: adminA.cookie })).status).toBe(204);
+
+    expect((await app.call(`/api/comments/${comment.id}`, { method: 'DELETE', cookie: adminB.cookie })).status).toBe(204);
+    expect((await app.call(`/api/posts/${post.id}`, { method: 'DELETE', cookie: adminB.cookie })).status).toBe(204);
+  });
+});

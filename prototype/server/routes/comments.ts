@@ -1,6 +1,6 @@
 /**
  * 댓글: POST /posts/:id/comments, PUT·DELETE /comments/:id(LIVE-PLAN 4.2절). 담당: W2.
- * 답글은 한 단계만이라 답글의 답글은 부모 댓글에 붙인다. 관리자로 쓴 댓글(asAdmin)은 ADMIN만 쓰고, 수정은 ADMIN끼리, 삭제는 쓴 사람 + ADMIN이다.
+ * 답글은 한 단계만이라 답글의 답글은 부모 댓글에 붙인다. 관리자로 쓴 댓글(asAdmin)은 ADMIN만 쓰고, 수정·삭제는 지금 ADMIN인 사람끼리다(일반 댓글 삭제는 쓴 사람 + ADMIN).
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -121,15 +121,17 @@ export function commentRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     const viewer = viewerOf(c);
     const id = c.req.param('id');
     if (!isId(id)) return fail(c, 404, 'not_found', 'comment not found');
-    const found = await pool.query<{ author_id: string | null; deleted_at: Date | null }>(
-      'select author_id, deleted_at from comment where id = $1',
+    const found = await pool.query<{ author_id: string | null; as_admin: boolean; deleted_at: Date | null }>(
+      'select author_id, as_admin, deleted_at from comment where id = $1',
       [id],
     );
     const comment = found.rows[0];
     if (!comment) return fail(c, 404, 'not_found', 'comment not found');
     if (comment.deleted_at) return fail(c, 410, 'deleted', 'comment was deleted');
     const isAuthor = comment.author_id === viewer.id;
-    if (!isAuthor && viewer.role !== 'ADMIN') return fail(c, 403, 'forbidden', 'you cannot delete this comment');
+    // 관리자로 쓴 댓글은 지금 ADMIN인 사람만 지운다(SECURITY-REVIEW L6).
+    const allowed = comment.as_admin ? viewer.role === 'ADMIN' : isAuthor || viewer.role === 'ADMIN';
+    if (!allowed) return fail(c, 403, 'forbidden', 'you cannot delete this comment');
     await pool.query('update comment set deleted_at = now(), deleted_by = $2 where id = $1 and deleted_at is null', [
       id,
       isAuthor ? 'author' : 'admin',
