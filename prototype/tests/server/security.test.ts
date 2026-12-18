@@ -134,3 +134,27 @@ describe('L4 이름 사칭과 숨은 글자', () => {
     expect((await comment('널\u0000글자')).status).toBe(400);
   });
 });
+
+describe('L5 관리자 명단', () => {
+  it('ADMIN이 아닌 사람에게 남의 isAdmin은 false이고, 본인과 ADMIN 보기에서는 true다', async () => {
+    const app = openApp(pool);
+    const adminA = await app.join('admin-a@example.com', { role: 'ADMIN', name: '가상관리A' });
+    const adminB = await app.join('admin-b@example.com', { role: 'ADMIN', name: '가상관리B' });
+    const member = await app.join('member01@example.com', { name: '가상회원' });
+    const fresh = await app.join('fresh01@example.com', { profile: false });
+    const flags = async (cookie: string) =>
+      Object.fromEntries(
+        ((await (await app.call('/api/bootstrap', { cookie })).json()) as BootstrapResponse).db.users.map((u) => [u.id, u.isAdmin]),
+      );
+
+    for (const viewer of [member, fresh]) {
+      const seen = await flags(viewer.cookie);
+      expect(seen[adminA.id]).toBe(false);
+      expect(seen[adminB.id]).toBe(false);
+    }
+    // 관리자 본인은 자기 것이 true(ADMIN 보기라 다른 관리자도 true)
+    expect(await flags(adminA.cookie)).toMatchObject({ [adminA.id]: true, [adminB.id]: true, [member.id]: false });
+    // 관리자가 아닌 본인은 false
+    expect((await flags(member.cookie))[member.id]).toBe(false);
+  });
+});

@@ -61,7 +61,8 @@ describe('보는 사람별 users', () => {
     const users = byId(body.db.users);
     expect(Object.keys(users).sort()).toEqual([student.id, manager.id, instructor.id, admin.id].sort());
     expect(users[student.id]).toEqual({ id: student.id, isAdmin: false, name: '김수강' });
-    expect(users[admin.id]).toEqual({ id: admin.id, isAdmin: true, name: '정관리' });
+    // 남의 isAdmin은 false(SECURITY-REVIEW L5)
+    expect(users[admin.id]).toEqual({ id: admin.id, isAdmin: false, name: '정관리' });
   });
 
   it('동의 전은 me만 받고 회원은 비로그인처럼 없다(SECURITY-REVIEW L1)', async () => {
@@ -97,7 +98,8 @@ describe('보는 사람별 users', () => {
   it('ADMIN 계정도 자기 유형(수강생)으로 회원 목록에 들어 있다', async () => {
     const { boot, byId, student, admin } = await crowd();
     const user = byId((await boot(student.cookie)).body.db.users)[admin.id];
-    expect(user).toMatchObject({ isAdmin: true, type: 'STUDENT' });
+    // 남에게는 관리자인지 알리지 않는다(SECURITY-REVIEW L5). 본인과 ADMIN 보기에서는 true다.
+    expect(user).toMatchObject({ isAdmin: false, type: 'STUDENT' });
     expect(user?.profile).toMatchObject({ name: '정관리', ...STUDENT_FIELDS });
   });
 

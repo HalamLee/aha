@@ -3,6 +3,7 @@
  * 규칙
  * - 이메일은 어떤 응답에도 넣지 않는다(아래 SQL은 "user".email을 아예 읽지 않는다).
  * - 미등록 보는 사람에게는 이름·isAdmin만. 매니저·강사의 profile에는 수강생 항목 키가 아예 없다.
+ * - ADMIN이 아닌 보는 사람에게 남의 isAdmin은 false다. 관리자 모드 글을 누가 썼는지 알 수 없게(SECURITY-REVIEW L5).
  * - 등록 회원에게는 등록한 활성 회원 전부(ADMIN도 자기 유형으로). ADMIN에게는 미등록·정지·승인 대기 회원과 관리 칸까지.
  * - 승인 대기·거절된 강사·매니저는 ADMIN 말고는 아무에게도 보이지 않는다(2.6절 변경 상자 9번).
  *   그 사람 자신이 보는 범위는 미등록 회원과 같다(이름만, 사진·카드 없음).
@@ -195,7 +196,8 @@ export async function loadUsers(db: Queryable, seer: Seer): Promise<LiveUser[]> 
 
   const { rows } = await db.query<MemberRow>(`${MEMBER_SQL} where m.status = 'active' and m.approval = 'approved' ${ORDER}`);
   const registered = rows.filter(isRegistered);
-  if (isFullMember(seer)) return registered.map(cardOf);
-  // 미등록(동의 전 포함)·승인 대기: 글쓴이 이름을 보여 줄 만큼만
-  return registered.map((row) => ({ id: row.id, isAdmin: row.role === 'ADMIN', name: row.name! }));
+  const isAdmin = (row: MemberRow): boolean => row.role === 'ADMIN' && row.id === seer.id;
+  if (isFullMember(seer)) return registered.map((row) => ({ ...cardOf(row), isAdmin: isAdmin(row) }));
+  // 미등록·승인 대기: 글쓴이 이름을 보여 줄 만큼만
+  return registered.map((row) => ({ id: row.id, isAdmin: isAdmin(row), name: row.name! }));
 }
