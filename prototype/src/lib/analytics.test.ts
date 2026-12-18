@@ -1,0 +1,213 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const amp = vi.hoisted(() => {
+  const sets: Array<[string, unknown]> = []
+  return {
+    init: vi.fn(),
+    track: vi.fn(),
+    setUserId: vi.fn(),
+    identify: vi.fn(),
+    reset: vi.fn(),
+    sets,
+    Identify: class { set(k: string, v: unknown) { amp.sets.push([k, v]); return this } },
+  }
+})
+vi.mock('@amplitude/analytics-browser', () => amp)
+
+type A = typeof import('./analytics')
+const gtagCalls = () => ((window as unknown as { dataLayer?: unknown[] }).dataLayer ?? []).map(a => Array.from(a as ArrayLike<unknown>))
+const scripts = () => document.querySelectorAll('script[src*="googletagmanager"]').length
+
+async function load(env: Record<string, string> = {}): Promise<A> {
+  vi.resetModules()
+  vi.unstubAllEnvs()
+  const base = { VITE_APP_MODE: 'live', VITE_ANALYTICS_ENABLED: 'true', VITE_GA4_ID: 'G-TEST123', VITE_AMPLITUDE_KEY: 'amp-test-key', VITE_APP_ENV: 'local' }
+  for (const [k, v] of Object.entries({ ...base, ...env })) vi.stubEnv(k, v)
+  return import('./analytics')
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  amp.sets.length = 0
+  document.head.innerHTML = ''
+  delete (window as unknown as { dataLayer?: unknown }).dataLayer
+  delete (window as unknown as { gtag?: unknown }).gtag
+})
+afterEach(() => vi.unstubAllEnvs())
+
+describe('켜기 조건', () => {
+  const off: Array<[string, Record<string, string>]> = [
+    ['데모 모드', { VITE_APP_MODE: 'demo' }],
+    ['모드 비어 있음', { VITE_APP_MODE: '' }],
+    ['VITE_ANALYTICS_ENABLED가 true 아님', { VITE_ANALYTICS_ENABLED: 'false' }],
+    ['GA4 키 없음', { VITE_GA4_ID: '' }],
+    ['Amplitude 키 없음', { VITE_AMPLITUDE_KEY: '' }],
+  ]
+  for (const [name, env] of off) {
+    it(`${name}이면 아무것도 보내지 않고 스크립트도 안 불러와요`, async () => {
+      const a = await load(env)
+      expect(a.analyticsEnabled()).toBe(false)
+      a.track('post_create', { post_id: 'p1' })
+      a.pageView('/board')
+      a.identify({ id: 'member-0001', role: 'MEMBER', type: 'STUDENT', hasProfile: true })
+      a.reset()
+      await a.analyticsReady()
+      expect(scripts()).toBe(0)
+      expect(gtagCalls()).toEqual([])
+      expect(amp.init).not.toHaveBeenCalled()
+      expect(amp.track).not.toHaveBeenCalled()
+      expect(amp.identify).not.toHaveBeenCalled()
+      expect(amp.reset).not.toHaveBeenCalled()
+    })
+  }
+
+  it('셋 다 맞으면 gtag.js를 불러오고 두 도구를 설정해요(자동 page_view 끔, IP 수집 끔, 클릭·폼 자동 수집 끔)', async () => {
+    const a = await load()
+    expect(a.analyticsEnabled()).toBe(true)
+    a.track('logout')
+    await a.analyticsReady()
+    expect(scripts()).toBe(1)
+    expect(gtagCalls().some(c => c[0] === 'config' && c[1] === 'G-TEST123' && (c[2] as { send_page_view: boolean }).send_page_view === false)).toBe(true)
+    const [key, , opts] = amp.init.mock.calls[0]
+    expect(key).toBe('amp-test-key')
+    expect(opts.trackingOptions.ipAddress).toBe(false)
+    expect(opts.autocapture).toMatchObject({ sessions: true, pageViews: false, elementInteractions: false, formInteractions: false })
+  })
+})
+
+describe('속성 허용 목록', () => {
+  it('허용 목록에 없는 키(name, email, gender, body 등)는 버려요', async () => {
+    const a = await load()
+    a.track('post_create', {
+      post_id: 'p1', post_category: 'free',
+      name: '김가상', email: 'x@example.com', gender: 'f', body: '본문', title: '제목', status: '상태', photo: '/api/photos/1', sido: '서울', term: '검색어',
+    })
+    await a.analyticsReady()
+    const props = amp.track.mock.calls[0][1]
+    expect(Object.keys(props).sort()).toEqual(['app_env', 'post_category', 'post_id', 'user_state'])
+    const ga = gtagCalls().find(c => c[0] === 'event')!
+    expect(Object.keys(ga[2] as object).sort()).toEqual(['app_env', 'post_category', 'post_id', 'user_state'])
+  })
+
+  it('이메일 모양 값은 허용된 키에 들어 있어도 버리고, 값은 100자로 자르고, 객체는 버려요', async () => {
+    const a = await load()
+    const c = a.cleanEventProps({ page_path: 'a'.repeat(300), changed_fields: 'k@example.com', source: { x: 1 } as never, is_reply: true, body_length: 12, depth_pct: Number.NaN })
+    expect(c.page_path).toHaveLength(100)
+    expect(c).not.toHaveProperty('changed_fields')
+    expect(c).not.toHaveProperty('source')
+    expect(c).not.toHaveProperty('depth_pct')
+    expect(c).toMatchObject({ is_reply: true, body_length: 12 })
+  })
+
+  it('GA4에는 배열 값을 쉼표로 이어 보내고 Amplitude에는 배열 그대로 보내요', async () => {
+    const a = await load()
+    a.track('job_filter_apply', { job_domains: ['fintech', 'bank'], domain_count: 2 })
+    await a.analyticsReady()
+    expect(amp.track.mock.calls[0][1].job_domains).toEqual(['fintech', 'bank'])
+    expect((gtagCalls().find(c => c[0] === 'event')![2] as Record<string, unknown>).job_domains).toBe('fintech,bank')
+  })
+
+  it('이름 규칙에 안 맞거나 GA4 예약 이름이면 보내지 않아요', async () => {
+    const a = await load()
+    for (const n of ['Post Create', 'session_start', 'first_visit', 'ga_x', 'firebase_x', 'google_x', '']) a.track(n)
+    await a.analyticsReady()
+    expect(amp.track).not.toHaveBeenCalled()
+    expect(gtagCalls().filter(c => c[0] === 'event')).toEqual([])
+  })
+
+  it('공통 속성(screen_id, user_state, app_env)이 붙어요', async () => {
+    const a = await load({ VITE_APP_ENV: 'production' })
+    a.pageView('/board/p14?x=1', '게시글 | 아하')
+    await a.analyticsReady()
+    expect(amp.track).toHaveBeenCalledWith('page_view', { screen_id: 'SCR-BOARD-02', user_state: 'guest', app_env: 'production', page_path: '/board/p14?x=1', page_title: '게시글 | 아하' })
+  })
+})
+
+describe('주소 → 화면 ID', () => {
+  it('IA 화면 ID로 바꿔요', async () => {
+    const a = await load()
+    const cases: Array<[string, string]> = [
+      ['/', 'SCR-HOME-01'], ['/board?category=free&page=2', 'SCR-BOARD-01'], ['/board/new', 'SCR-BOARD-03'],
+      ['/board/p9/edit', 'SCR-BOARD-04'], ['/board/p9', 'SCR-BOARD-02'], ['/members?focus=u1', 'SCR-MEM-01'],
+      ['/jobs', 'SCR-JOB-01'], ['/jobs/j1', 'SCR-JOB-02'], ['/news/n1', 'SCR-NEWS-02'], ['/me/scraps/jobs', 'SCR-MY-01'],
+      ['/me/profile/edit', 'SCR-MY-02'], ['/admin/jobs/j1/edit', 'SCR-ADMIN-02'], ['/admin', 'SCR-ADMIN-06'],
+      ['/no/such/page', 'SCR-ETC-03'],
+    ]
+    for (const [href, id] of cases) expect(a.screenIdOf(href), href).toBe(id)
+  })
+
+  it('같은 주소를 연달아 page_view로 부르면 한 번만 보내요', async () => {
+    const a = await load()
+    a.pageView('/jobs'); a.pageView('/jobs'); a.pageView('/news'); a.pageView('/jobs')
+    await a.analyticsReady()
+    expect(amp.track.mock.calls.map(c => c[1].page_path)).toEqual(['/jobs', '/news', '/jobs'])
+  })
+})
+
+describe('identify · reset', () => {
+  const student = {
+    id: 'member-0001', role: 'MEMBER' as const, type: 'STUDENT' as const, hasProfile: true, consentedAt: '2026-12-21T16:00:00.000Z',
+    profile: {
+      name: '김가상', status: '안녕하세요', photo: '/api/photos/1', registeredAt: 'r', updatedAt: 'u',
+      goal: 'job' as const, prevJobs: ['fin_sales', 'etc'], prevJobEtc: '직접 쓴 글', prevDomains: [], wantJobs: ['pm'], wantDomains: ['fintech'],
+      sido: '서울', sigungu: '영등포구', gender: 'f' as const,
+    },
+  }
+
+  it('수강생: 사용자 ID는 회원 ID, 속성은 5절 값만(이름·성별·거주지·직접 입력 없음, 한국 날짜)', async () => {
+    const a = await load()
+    a.identify(student)
+    await a.analyticsReady()
+    expect(amp.setUserId).toHaveBeenCalledWith('member-0001')
+    const sent = Object.fromEntries(amp.sets)
+    expect(sent).toEqual({
+      is_admin: false, has_profile: true, user_type: 'student', signup_date: '2026-12-22', cohort: 'sesac_ydp_fintech_pm',
+      purpose: 'job', prev_job_main: 'fin_sales', target_job_main: 'pm', prev_domain_main: 'none', target_domain_main: 'fintech',
+      prev_jobs: ['fin_sales', 'etc'], target_jobs: ['pm'], prev_domains: [], target_domains: ['fintech'],
+    })
+    expect(JSON.stringify([...amp.sets, ...gtagCalls()])).not.toMatch(/김가상|서울|영등포|직접 쓴 글|안녕하세요|photos/)
+    // GA4: 배열 사용자 속성은 보내지 않아요
+    const gaProps = gtagCalls().find(c => c[0] === 'set' && c[1] === 'user_properties')![2] as Record<string, unknown>
+    expect(gaProps).not.toHaveProperty('prev_jobs')
+    expect(gaProps.prev_job_main).toBe('fin_sales')
+    expect(gtagCalls().some(c => c[0] === 'set' && (c[1] as { user_id?: string }).user_id === 'member-0001')).toBe(true)
+  })
+
+  it('매니저·강사: 수강생 항목 없이 is_admin·has_profile·user_type만 보내요', async () => {
+    const a = await load()
+    a.identify({ id: 'member-0002', role: 'ADMIN', type: 'MANAGER', hasProfile: true, profile: { name: '이매니저', status: '', photo: '/p', registeredAt: 'r', updatedAt: 'u' } })
+    await a.analyticsReady()
+    expect(Object.fromEntries(amp.sets)).toEqual({ is_admin: true, has_profile: true, user_type: 'manager' })
+  })
+
+  it('수강생 항목이 사라지면 GA4에서 비워요(수강생 → 강사)', async () => {
+    const a = await load()
+    a.identify(student)
+    a.identify({ id: 'member-0001', role: 'MEMBER', type: 'INSTRUCTOR', hasProfile: true })
+    const last = gtagCalls().filter(c => c[0] === 'set' && c[1] === 'user_properties').pop()![2] as Record<string, unknown>
+    expect(last.purpose).toBeNull()
+    expect(last.user_type).toBe('instructor')
+  })
+
+  it('프로필이 없으면 user_state는 no_profile, 등록하면 member', async () => {
+    const a = await load()
+    a.identify({ id: 'member-0003', role: 'MEMBER', type: 'STUDENT', hasProfile: false })
+    a.track('profile_start')
+    await a.analyticsReady()
+    expect(amp.track.mock.calls[0][1].user_state).toBe('no_profile')
+  })
+
+  it('reset() 뒤에는 사용자 ID가 없고 두 도구가 초기화돼요', async () => {
+    const a = await load()
+    a.identify(student)
+    expect(a.currentUserId()).toBe('member-0001')
+    a.reset()
+    await a.analyticsReady()
+    expect(a.currentUserId()).toBeNull()
+    expect(amp.reset).toHaveBeenCalledTimes(1)
+    expect(gtagCalls().some(c => c[0] === 'set' && (c[1] as { user_id?: unknown }).user_id === null)).toBe(true)
+    a.track('logout')
+    await a.analyticsReady()
+    expect(amp.track.mock.calls.pop()![1].user_state).toBe('guest')
+  })
+})

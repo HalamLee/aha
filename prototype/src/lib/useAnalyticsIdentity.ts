@@ -1,0 +1,25 @@
+// LiveStore에서 한 줄로 부르는 훅: 내 정보가 생기거나 바뀌면 identify, 로그아웃이면 reset (LIVE-PLAN 5.5절)
+// 화면 이동 page_view도 한 곳에서 보내도록 useAnalyticsPageView를 함께 둬요(N2에서 App에 붙여요).
+import { useEffect } from 'react'
+import { identify, pageView, reset, type AnalyticsMe } from './analytics'
+
+export function useAnalyticsIdentity(me: AnalyticsMe | null | undefined): void {
+  const id = me?.id
+  const type = me?.type
+  const role = me?.role
+  const hasProfile = me?.hasProfile
+  const consentedAt = me?.consentedAt
+  // 프로필을 고치면 수정 시각이 바뀌어요 → 사용자 속성을 다시 설정
+  const profileKey = me?.profile ? `${me.profile.registeredAt}|${me.profile.updatedAt}` : ''
+  useEffect(() => {
+    if (id && me) identify(me)
+    else reset()
+    // me 객체 전체가 아니라 위 값들이 바뀔 때만 (bootstrap을 60초마다 다시 불러도 같은 값이면 다시 보내지 않아요)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, type, role, hasProfile, consentedAt, profileKey])
+}
+
+/** 해시 주소(쿼리 포함)가 바뀔 때마다 page_view 1번. 탭 제목은 App이 정한 고정 문구를 써요 */
+export function useAnalyticsPageView(href: string): void {
+  useEffect(() => { pageView(href) }, [href])
+}
