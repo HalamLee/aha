@@ -35,3 +35,33 @@
 #### QA-BYPASS-07 다른 사이트에서 보낸 요청(CSRF)과 형식
 - 결과: 통과 · 환경: 로컬 · 계정: S1
 - 메모: 다른 Origin·Origin 없음 403 `bad_origin`, `text/plain` 403 `bad_content_type`, 200KB 413 `too_long`. `/api` 응답에 `Cache-Control: no-store`.
+
+## SEC (보안)
+
+#### QA-SEC-01 게시글 본문의 스크립트·위험 링크
+- 결과: 통과(데모) · 환경: 데모 · 계정: S1(데모 수강생)
+- 메모: `img onerror`·`javascript:` 링크·`style`·`class`·`script`가 든 HTML을 붙여 넣으면 편집기부터 `<p>앞</p><p>눌러</p><p>끝</p>`만 남아요. 저장 뒤 상세도 같고 경고창 0번. 로컬 실제는 SEC-02(서버 정리)로 확인했어요.
+
+#### QA-SEC-02 API로 직접 넣은 위험 HTML도 서버가 정리
+- 결과: 통과 · 환경: 로컬 · 계정: S1
+- 메모: `script`·`style`·`iframe`·`img`·`svg`·`onclick`·`data:`·`javascript:`·`//` 링크가 지워지고 `a`에 `target`/`rel`이 붙어요. 정리하면 0자인 본문은 400 `field: body`.
+
+#### QA-SEC-03 댓글·상태 메시지·채용 본문은 글자로만
+- 결과: 통과 · 환경: 데모(댓글·상태 메시지·채용 본문) · 로컬(댓글 저장값) · 계정: S1, AD
+- 메모: 셋 다 태그 글자가 그대로 보이고 실행·서식 적용이 없어요. 댓글의 `https://` 주소만 링크.
+
+#### QA-SEC-04 다른 사람 사진 주소
+- 결과: 통과 · 환경: 로컬 · 계정: G, S0, C, S1, AD
+- 메모: G 401, S0 403 `needs_profile`, C 403 `needs_consent`, S1 200(`private`, `nosniff`). 정지된 회원 사진은 S1 404, 관리자 200.
+
+#### QA-SEC-05 비로그인 bootstrap 응답에 개인정보가 없음
+- 결과: 통과 · 환경: 로컬 · 계정: G
+- 메모: `users`·`jobs`·`scraps` 비어 있고, 글은 본문·작성자 없음, 댓글은 개수용 껍데기만. `@`·이름·본문 단어 없음.
+
+#### QA-SEC-06 관리자 글의 실제 작성자는 남에게 숨김
+- 결과: 통과 · 환경: 로컬 · 계정: S1, AD, AD2
+- 메모: 공지·관리자 댓글의 `authorId`는 쓴 관리자에게만, S1과 다른 관리자에게는 `null`.
+
+#### QA-SEC-07 검색 엔진 차단
+- 결과: 통과(로컬) · 배포 응답 헤더는 확인 필요 · 환경: 로컬
+- 메모: `<meta name="robots" content="noindex, nofollow">`, `/robots.txt`는 `Disallow: /`. `X-Robots-Tag`는 `prototype/vercel.json`에만 있어 배포에서 확인해야 해요.
