@@ -31,7 +31,8 @@ export function useRoute(): Route {
 }
 
 export const navigate = (to: string) => { window.location.hash = to }
-export const replace = (to: string) => { window.location.replace(`#${to}`); window.dispatchEvent(new HashChangeEvent('hashchange')) }
+/** 화면이 스스로 보내는 이동(로그인이 끝남·권한이 바뀜). 나가기 확인 없이 가요. 막으면 폼이 이미 사라져 빈 화면이 돼요 */
+export const replace = (to: string) => { blocker = null; window.location.replace(`#${to}`); window.dispatchEvent(new HashChangeEvent('hashchange')) }
 export const currentHref = () => window.location.hash.replace(/^#/, '') || '/'
 
 /** "/board/:id" 같은 패턴과 맞추기 */

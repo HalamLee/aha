@@ -169,10 +169,10 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     switch (code) {
       case 'signed_out':
         show('로그인이 끝났어요. 다시 로그인해 주세요')
-        if (pathOf(here) !== '/login') navigate(`/login?next=${encodeURIComponent(here)}`)
+        if (pathOf(here) !== '/login') replace(`/login?next=${encodeURIComponent(here)}`)
         return
       case 'account_changed': return show('다른 창에서 계정이 바뀌어서 화면을 새로 불러왔어요')
-      case 'suspended': show('이용이 정지된 계정이에요. 관리자에게 문의해 주세요'); navigate('/'); return
+      case 'suspended': show('이용이 정지된 계정이에요. 관리자에게 문의해 주세요'); replace('/'); return
       case 'needs_consent': return // 다시 받은 bootstrap을 보고 가입 동의 화면으로 가요
       case 'needs_approval': return show('관리자 승인을 기다리고 있어요. 승인되면 쓸 수 있어요')
       case 'needs_profile':
@@ -189,7 +189,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       case 'too_many': return show('짧은 시간에 너무 많이 보냈어요. 잠시 후 다시 해 주세요')
       case 'too_long': return show('내용이 너무 길어요. 줄여서 다시 해 주세요')
       case 'bad_request': return show(`${what} 못했어요. 입력한 내용을 확인해 주세요`)
-      case 'network': case 'timeout': return show(`연결이 불안정해서 ${what} 못했어요. 잠시 후 다시 해 주세요`)
+      case 'network': case 'timeout': return show('연결이 불안정해요. 잠시 후 다시 시도해 주세요.')
       default: return show(`${what} 못했어요. 잠시 후 다시 해 주세요`)
     }
   }, [show])
@@ -216,8 +216,11 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         // 그사이 다른 변경이 없으면 바로 되돌리고, 어쨌든 서버 기준으로 다시 받아요
         if (after && before && liveRef.current?.db === after) editDb(() => before)
-        reloadQuietly()
-        handleError(e, what)
+        // 관리자 주소는 로그인이 끝나도 404로 답해요(서버 needAdmin). 404면 다시 받아 보고, 로그인이 끝났으면 401처럼 알려요
+        const notFound = !!meId && e instanceof ApiError && e.code === 'not_found'
+        if (notFound) await load().catch(() => { /* 아래에서 원래 오류로 알려요 */ })
+        else reloadQuietly()
+        handleError(notFound && !liveRef.current?.sessionId ? new ApiError('signed_out', 401) : e, what)
         throw e
       }
     })()
