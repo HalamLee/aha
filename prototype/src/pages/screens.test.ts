@@ -45,11 +45,18 @@ describe('채용', () => {
     expect(h.ui.toast).not.toHaveBeenCalled()
   })
 
-  it('비로그인·승인 대기에게는 책갈피가 없어요', async () => {
+  it('비로그인·승인 대기도 목록·상세를 보고 스크랩은 로그인·승인 안내를 받아요', async () => {
     for (const state of ['guest', 'pending']) {
       useAs(state)
       await show(createElement(Jobs, { key: state }))
-      expect(box.querySelector('button[aria-label^="스크랩"]')).toBeNull()
+      expect(box.querySelector('a[href^="#/jobs/"]')).not.toBeNull()
+      await click(box.querySelector('button[aria-label^="스크랩"]'))
+      expect(h.ui.gate.mock.calls.at(-1)?.[0]).toBe(state === 'guest' ? 'login' : 'pending')
+      expect((h.store.act as { setScrap: unknown }).setScrap).not.toHaveBeenCalled()
+      const db = h.store.db as Db
+      await show(createElement(JobDetail, { id: db.jobs.find((j) => !j.hidden && !j.deletedAt)!.id, key: `${state}-detail` }))
+      expect(box.querySelector('h1')).not.toBeNull()
+      expect(box.textContent).toContain('원문에서 지원하기')
     }
   })
 

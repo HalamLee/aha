@@ -6,7 +6,7 @@
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BootstrapResponse } from '../../src/live/contract.js';
-import { cookiesOf } from '../../server/fakeGoogle.js';
+import { codeFor, cookiesOf } from '../../server/fakeGoogle.js';
 import { APP_URL, emptyTables, errorOf, openApp, openTestDb } from './helpers.js';
 
 let pool: Pool;
@@ -103,6 +103,24 @@ describe('로그인 주소', () => {
     const forged = await call(`/api/auth/callback/google?${new URLSearchParams({ code: 'x', state: 'forged' })}`);
     expect(forged.headers.get('location')).toBe('/?error=server_error');
     expect((await pool.query('select 1 from "user"')).rowCount).toBe(0);
+  });
+
+  it.each([undefined, 'off', 'invalid'])('로그인 성공과 취소는 시작 URL의 검수 여부(%s)를 유지한다', async (analytics) => {
+    const { call } = openApp(pool);
+    const start = async () => {
+      const response = await call('/api/auth/sign-in/social', {
+        method: 'POST', body: { provider: 'google', analytics, callbackURL: 'https://example.com/evil' },
+      });
+      expect(response.status).toBe(200);
+      const state = new URL(((await response.json()) as { url: string }).url).searchParams.get('state')!;
+      return { state, cookie: cookiesOf(response) };
+    };
+    const first = await start();
+    const success = await call(`/api/auth/callback/google?${new URLSearchParams({ state: first.state, code: codeFor({ email: 'qa@example.com' }) })}`, { cookie: first.cookie });
+    expect(success.headers.get('location')).toBe(analytics === 'off' ? '/?analytics=off#/login' : '/#/login');
+    const second = await start();
+    const cancel = await call(`/api/auth/callback/google?${new URLSearchParams({ state: second.state, error: 'access_denied' })}`, { cookie: second.cookie });
+    expect(cancel.headers.get('location')).toBe(analytics === 'off' ? '/?analytics=off&error=access_denied' : '/?error=access_denied');
   });
 
   it('같은 IP(교실 와이파이)에서 로그인 시작 20번 연속도 모두 200이고, 1분 60번을 넘으면 429다(SECURITY-REVIEW M2)', async () => {

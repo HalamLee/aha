@@ -1,6 +1,6 @@
 import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
-import { Dday, Empty, NewsTag, PendingLock } from '../components/bits'
+import { Dday, Empty, NewsTag } from '../components/bits'
 import { GoogleG, Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
 import DomainFilter from '../components/DomainFilter'
@@ -76,7 +76,7 @@ export function JobsLocked({ next = '/jobs', trigger = 'job_list' }: { next?: st
 const PAGE = 10
 
 export function Jobs() {
-  const { db, state } = useStore()
+  const { db } = useStore()
   // 고른 도메인과 쪽 번호는 주소에 남겨요(/jobs?domain=fintech,finance&page=2). 뒤로 가기로 보던 쪽에 돌아와요
   const { query } = useRoute()
   const domains = (query.get('domain') ?? '').split(',').filter((d) => DOMAIN_CHIPS.some(([c]) => c === d))
@@ -102,7 +102,7 @@ export function Jobs() {
   return (
     <div className="container page">
       <div className="page-head"><div><h1>채용</h1></div></div>
-      {state === 'guest' ? <JobsLocked /> : state === 'pending' ? <PendingLock trigger="job_list" /> : open.length + closed.length === 0 ? (
+      {open.length + closed.length === 0 ? (
         <Empty icon="briefcase" title="곧 공고를 모아 올게요" desc="매일 아침 7시와 11시에 새 공고를 확인해요. 좋은 공고를 보셨다면 게시판 ‘정보’에 나눠 주세요."
           action={<a className="btn btn-secondary" href="#/board?category=info">게시판 정보 글 보기</a>} />
       ) : (

@@ -205,11 +205,20 @@ describe('채용 등록·수정·숨김·삭제', () => {
 });
 
 describe('채용 목록·상세 공개 범위', () => {
-  it('비로그인은 채용이 없고(잠금) 상세는 401, 로그인하면 목록에 content가 없고 상세에는 있다', async () => {
+  it('비로그인도 채용 목록과 상세를 보며 목록에는 본문이 없고 스크랩은 로그인해야 한다', async () => {
     const { asAdmin, asMember, call, seerOf, member } = await setup();
     const id = await idOfBody(await asAdmin('/api/admin/jobs', 'POST', job({ deadline: '2099-01-01' })), 'job');
+    const guest = (await loadFeeds(pool, null)).jobs;
+    expect(guest).toHaveLength(1);
+    expect(guest[0]).not.toHaveProperty('content');
+    const response = await call(`/api/jobs/${id}`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ job: { id, content: '주요 업무: 정산 서비스 기획' } });
+    expect((await call('/api/scraps', { method: 'PUT', body: { targetType: 'job', targetId: id, on: true } })).status).toBe(401);
+    await asAdmin(`/api/admin/jobs/${id}/hidden`, 'PUT', { hidden: true });
     expect((await loadFeeds(pool, null)).jobs).toEqual([]);
-    expect((await call(`/api/jobs/${id}`)).status).toBe(401);
+    expect((await call(`/api/jobs/${id}`)).status).toBe(404);
+    await asAdmin(`/api/admin/jobs/${id}/hidden`, 'PUT', { hidden: false });
 
     const list = (await loadFeeds(pool, await seerOf(member.id))).jobs;
     expect(list).toHaveLength(1);
@@ -219,14 +228,14 @@ describe('채용 목록·상세 공개 범위', () => {
     expect(detail.job.content).toBe('주요 업무: 정산 서비스 기획');
   });
 
-  it('프로필 미등록 로그인 회원도 상세를 볼 수 있다. 동의 전에는 목록이 비어 있다', async () => {
+  it('프로필 미등록 로그인 회원도 상세를 볼 수 있다. 동의 전에도 공개 공고를 받는다', async () => {
     const { asAdmin, join, call } = await setup();
     const id = await idOfBody(await asAdmin('/api/admin/jobs', 'POST', job()), 'job');
     const fresh = await join('fresh@example.com', { profile: false });
     expect((await call(`/api/jobs/${id}`, { cookie: fresh.cookie })).status).toBe(200);
     const unconsented = await join('early@example.com', { consented: false, profile: false });
     const seer = { ...(await loadViewer(pool, unconsented.id))! };
-    expect((await loadFeeds(pool, seer)).jobs).toEqual([]);
+    expect((await loadFeeds(pool, seer)).jobs).toHaveLength(1);
   });
 
   it('마감 뒤 30일이 지난 공고는 일반 회원 목록에서 빠지고 ADMIN은 계속 본다', async () => {
@@ -335,18 +344,17 @@ describe('소식 등록·수정·숨김·삭제와 공개 범위', () => {
 describe('회원 관리: 상태(정지)', () => {
   it('정지하면 그 사람의 로그인이 끝나 다음 요청이 거절되고, 다시 로그인도 막힌다. 풀면 다시 들어온다', async () => {
     const { asAdmin, call, member, enter } = await setup();
-    const id = '00000000-0000-4000-8000-000000000001';
-    expect((await call(`/api/jobs/${id}`, { cookie: member.cookie })).status).toBe(404);
+    expect((await call('/api/posts/00000000-0000-4000-8000-000000000001/view', { method: 'POST', cookie: member.cookie })).status).toBe(404);
 
     const suspended = await asAdmin(`/api/admin/users/${member.id}`, 'PUT', { status: 'suspended' });
     expect(suspended.status).toBe(200);
     expect(((await suspended.json()) as { user: { status: string } }).user.status).toBe('suspended');
-    expect((await call(`/api/jobs/${id}`, { cookie: member.cookie })).status).toBe(401);
+    expect((await call('/api/posts/00000000-0000-4000-8000-000000000001/view', { method: 'POST', cookie: member.cookie })).status).toBe(401);
     await expect(enter('member@example.com')).rejects.toThrow();
 
     await asAdmin(`/api/admin/users/${member.id}`, 'PUT', { status: 'active' });
     const cookie = await enter('member@example.com');
-    expect((await call(`/api/jobs/${id}`, { cookie })).status).toBe(404);
+    expect((await call('/api/posts/00000000-0000-4000-8000-000000000001/view', { method: 'POST', cookie })).status).toBe(404);
   });
 
   it('ADMIN과 자기 자신은 정지할 수 없다(409). 없는 회원은 404', async () => {
@@ -472,7 +480,7 @@ describe('가입 승인', () => {
   it('[승인]하면 고른 구분 그대로 등록 회원 권한이 열린다', async () => {
     const o = await setup();
     const teacher = await waiting(o, 'teacher@example.com');
-    expect((await o.call('/api/jobs/00000000-0000-4000-8000-000000000001', { cookie: teacher.cookie })).status).toBe(403);
+    expect((await o.call('/api/jobs/00000000-0000-4000-8000-000000000001', { cookie: teacher.cookie })).status).toBe(404);
     const done = await o.asAdmin(`/api/admin/approvals/${teacher.id}`, 'POST', { decision: 'approve' });
     expect(((await done.json()) as { user: Record<string, unknown> }).user).toMatchObject({ approval: 'approved', type: 'INSTRUCTOR' });
     expect(await loadViewer(pool, teacher.id)).toMatchObject({ approval: 'approved', type: 'INSTRUCTOR', hasProfile: true });

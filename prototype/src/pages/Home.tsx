@@ -22,7 +22,7 @@ function Hero() {
         <h2>수강생이라면 바로 시작해요</h2>
         <p>구글 계정으로 들어와 1분이면 내 카드를 만들 수 있어요.</p>
         <a className="google-button" href="#/login" onClick={() => track('login_click', { entry_point: 'home_hero' })}><GoogleG />Google로 계속하기</a>
-        <p className="hero-login-note">로그인하면 수강생 카드, 게시판 글, 채용 공고를 모두 볼 수 있어요.</p>
+        <p className="hero-login-note">로그인하면 수강생 카드와 게시판 글을 볼 수 있어요. 채용 공고는 로그인 없이 볼 수 있어요.</p>
       </div>
     </div></section>
   )
@@ -57,27 +57,13 @@ function BoardCard() {
 }
 
 function JobCard() {
-  const { db, state } = useStore()
+  const { db } = useStore()
   const jobs = homeJobs(db)
   return (
     <section className="card home-card">
       <SectionHead icon="briefcase" title="채용 공고" to="/jobs" section="job_card" />
       <ul className="hl">
-        {state === 'guest' || state === 'pending' ? (
-          // 비로그인·승인 대기: 공고 자리를 흐린 빈 줄 5개로 채우고, 그 위 가운데에 잠금 안내를 얹어요(실제 공고 내용은 보이지 않아요)
-          <li className="hl-lock-wrap">
-            <ul className="hl-ghost" aria-hidden="true">
-              {[62, 48, 70, 55, 40].map((w, i) => (
-                <li key={i}><span className="g-co" /><span className="g-t" style={{ width: `${w}%` }} /><span className="g-dd" /></li>
-              ))}
-            </ul>
-            <div className="hl-lock">
-              <span className="lock-ic"><Icon name="lock" /></span>
-              <b>{state === 'pending' ? '승인되면 채용 공고를 볼 수 있어요' : '로그인하면 채용 공고를 볼 수 있어요'}</b>
-              <span>수강생에게 맞는 공고를 매일 아침 모아 와요.</span>
-            </div>
-          </li>
-        ) : jobs.length === 0 ? <li><span className="help">곧 공고를 모아 올게요</span></li> : jobs.map(({ job }) => (
+        {jobs.length === 0 ? <li><span className="help">곧 공고를 모아 올게요</span></li> : jobs.map(({ job }) => (
           <li key={job.id}>
             <a href={`#/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
             <Dday deadline={job.deadline} closed={job.recruitClosed} />

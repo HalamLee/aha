@@ -27,6 +27,8 @@ async function load(env: Record<string, string> = {}): Promise<A> {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  window.history.replaceState(null, '', '/')
   vi.clearAllMocks()
   amp.sets.length = 0
   document.head.innerHTML = ''
@@ -60,6 +62,24 @@ describe('켜기 조건', () => {
       expect(amp.reset).not.toHaveBeenCalled()
     })
   }
+
+  it('검수 URL에서는 SDK를 불러오지 않고 같은 브라우저의 일반 URL에서는 수집해요', async () => {
+    window.history.replaceState(null, '', '/?analytics=off')
+    let a = await load()
+    a.pageView('/jobs')
+    a.identify({ id: 'qa-user', role: 'MEMBER', type: 'STUDENT', hasProfile: true })
+    await a.analyticsReady()
+    expect(scripts()).toBe(0)
+    expect(amp.init).not.toHaveBeenCalled()
+    expect(gtagCalls()).toEqual([])
+    window.history.replaceState(null, '', '/')
+    a = await load()
+    expect(a.analyticsEnabled()).toBe(true)
+    localStorage.setItem('aha:analytics-disabled', '1')
+    window.history.replaceState(null, '', '/?analytics=on')
+    a = await load()
+    expect(a.analyticsEnabled()).toBe(true)
+  })
 
   it('셋 다 맞으면 gtag.js를 불러오고 두 도구를 설정해요(자동 page_view 끔, IP 수집 끔, 클릭·폼 자동 수집 끔)', async () => {
     const a = await load()

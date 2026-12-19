@@ -27,10 +27,10 @@ function useMenuClick() {
       e.preventDefault()
       ui.gate('profile', '/members', undefined, 'member_list')
     }
-    // 승인 대기 중에는 수강생·채용이 막혀 있어요
-    if ((to === '/members' || to === '/jobs') && state === 'pending') {
+    // 승인 대기 중에는 수강생 목록이 막혀 있어요
+    if (to === '/members' && state === 'pending') {
       e.preventDefault()
-      ui.gate('pending', to, undefined, to === '/members' ? 'member_list' : 'job_list')
+      ui.gate('pending', to, undefined, 'member_list')
     }
   }
 }
@@ -97,8 +97,8 @@ export function Header({ path }: { path: string }) {
             {/* 승인 대기는 종은 보이되 알림이 비어 있어요(2.6절 변경 상자 10번 ④) */}
             {state !== 'guest' && <NotificationCenter path={path} />}
             {state === 'guest'
-              // 화면 안에 로그인 입구가 있는 곳(홈 로그인 카드, 게시판 안내 띠, 채용 잠금 화면, 로그인 화면)에서는 숨기고, 나머지(소식 등)에서만 보여요
-              ? (signingUp(path) || ['/', '/board', '/jobs', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`} onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
+              // 화면 안에 로그인 입구가 있는 곳(홈 로그인 카드, 게시판 안내 띠, 로그인 화면)에서는 숨기고, 나머지(소식 등)에서만 보여요
+              ? (signingUp(path) || ['/', '/board', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`} onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
               : (
                 <div className="me-wrap">
                   <a className="me-button" href="#/me" onClick={onMe} aria-haspopup="menu" aria-expanded={menu} aria-label={`내 메뉴: 마이페이지${state === 'admin' ? ', 관리자' : ''}, 로그아웃`}>

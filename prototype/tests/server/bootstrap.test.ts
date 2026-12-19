@@ -164,7 +164,7 @@ describe('승인 대기(2.6절 변경 상자 9번)', () => {
     expect((await call(`/api/photos/${waiting.id}`, { cookie: admin.cookie })).status).toBe(200);
   });
 
-  it('승인 대기인 사람 자신은 미등록 회원과 같은 범위: 이름만, 채용·스크랩 없음, 다른 사람 사진과 쓰기는 403 needs_approval', async () => {
+  it('승인 대기인 사람 자신은 미등록 회원과 같은 범위: 이름만, 공개 채용 열람 가능·스크랩 없음, 다른 사람 사진과 쓰기는 403 needs_approval', async () => {
     const { boot, byId, waiting, student, call } = await crowd();
     await pool.query(
       `insert into job (platform, company, title, url, url_key) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'a.example.com/1')`,
@@ -172,7 +172,8 @@ describe('승인 대기(2.6절 변경 상자 9번)', () => {
     const { body } = await boot(waiting.cookie);
     expect(body.me).toMatchObject({ id: waiting.id, approval: 'pending', hasProfile: true, type: 'INSTRUCTOR' });
     expect(byId(body.db.users)[student.id]).toEqual({ id: student.id, isAdmin: false, name: '김수강' });
-    expect(body.db.jobs).toEqual([]);
+    expect(body.db.jobs).toHaveLength(1);
+    expect(body.db.jobs[0]).toMatchObject({ title: '공고 제목' });
     expect(body.db.scraps).toEqual([]);
     const errorCodeOf = async (r: Response) => ((await r.json()) as { error: { code: string } }).error.code;
     expect(await errorCodeOf(await call(`/api/photos/${student.id}`, { cookie: waiting.cookie }))).toBe('needs_approval');

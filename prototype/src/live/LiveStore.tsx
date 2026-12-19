@@ -41,7 +41,7 @@ function moveSignInError() {
   if (code === null) return
   const error = SIGN_IN_ERRORS.find((c) => c === code) ?? 'server_error'
   const next = sessionStorage.getItem(NEXT_KEY) ?? '/'
-  window.history.replaceState(null, '', `${window.location.pathname}#/login?${new URLSearchParams({ error, next })}`)
+  window.history.replaceState(null, '', `${window.location.pathname}${new URLSearchParams(window.location.search).get('analytics') === 'off' ? '?analytics=off' : ''}#/login?${new URLSearchParams({ error, next })}`)
 }
 
 const pathOf = (href: string) => href.split('?')[0] || '/'
@@ -237,7 +237,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         sessionStorage.setItem(NEXT_KEY, next)
         sessionStorage.setItem(LOGIN_FLAG, '1')
         try {
-          const { url } = await run('로그인을 시작하지', () => api<{ url: string }>('POST', '/api/auth/sign-in/social', { provider: 'google' }), none)
+          const { url } = await run('로그인을 시작하지', () => api<{ url: string }>('POST', '/api/auth/sign-in/social', { provider: 'google', analytics: new URLSearchParams(window.location.search).get('analytics') === 'off' ? 'off' : undefined }), none)
           window.location.assign(url)
         } catch (e) { sessionStorage.removeItem(LOGIN_FLAG); throw e }
       },

@@ -1,6 +1,6 @@
 /**
  * bootstrap의 jobs·news·sources와 채용·소식 한 건의 응답(LIVE-PLAN 4.3·4.4절). 담당: W3.
- * 규칙: 비로그인에게 채용 없음(잠금), 목록에는 content 없음, 숨김은 ADMIN에게만, 지운 것은 누구에게도 없음.
+ * 규칙: 채용 목록·상세는 공개, 목록에는 content 없음, 숨김은 ADMIN에게만, 지운 것은 누구에게도 없음.
  * 소식은 발행일 기준 30일(긱뉴스는 7일)이 지나면 ADMIN이 아닌 사람에게 내려간다(SPEC NEWS-01·03 "보관").
  */
 import type { LiveJob, LiveNews, LiveSource, SavedJob, SavedNews } from '../../src/live/contract.js';
@@ -105,16 +105,13 @@ const isAdmin = (seer: Seer): boolean => seer?.role === 'ADMIN';
 
 export async function loadFeeds(db: Queryable, seer: Seer): Promise<Feeds> {
   const admin = isAdmin(seer);
-  // 채용은 동의를 마치고 가입 승인된 회원만(비로그인·승인 대기는 잠금). 소식은 누구나.
-  const jobs = seer?.consented && seer.approval === 'approved'
-    ? (
-        await db.query<JobRow>(
-          `select ${JOB_COLUMNS('j', false)} from job j
-           where ${admin ? 'j.deleted_at is null' : JOB_VISIBLE('j')}
-           order by j.posted_at desc, j.id`,
-        )
-      ).rows.map(toJob)
-    : [];
+  const jobs = (
+    await db.query<JobRow>(
+      `select ${JOB_COLUMNS('j', false)} from job j
+       where ${admin ? 'j.deleted_at is null' : JOB_VISIBLE('j')}
+       order by j.posted_at desc, j.id`,
+    )
+  ).rows.map(toJob);
   const news = (
     await db.query<NewsRow>(
       `select ${NEWS_COLUMNS('n', false)} from news n

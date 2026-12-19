@@ -35,10 +35,15 @@ export function authRoutes(auth: Auth, appUrl: string): Hono {
   const app = new Hono();
 
   app.post('/sign-in/social', async (c) => {
-    if ((await readBody(c))?.provider !== 'google') {
+    const body = await readBody(c);
+    if (body?.provider !== 'google') {
       return fail(c, 400, 'bad_request', 'provider must be google');
     }
-    const response = await send(c, '/sign-in/social', 'POST', SIGN_IN);
+    // 임의의 돌아갈 주소는 받지 않고, 검수 여부로 같은 사이트의 고정 주소만 정한다.
+    const target = body.analytics === 'off'
+      ? { ...SIGN_IN, callbackURL: '/?analytics=off#/login', errorCallbackURL: '/?analytics=off' }
+      : SIGN_IN;
+    const response = await send(c, '/sign-in/social', 'POST', target);
     return response.ok ? response : refuse(c, response);
   });
 
@@ -55,8 +60,10 @@ export function authRoutes(auth: Auth, appUrl: string): Hono {
     const to = new URL(response.headers.get('location') ?? '/?error=server_error', appUrl);
     const reason = to.searchParams.get('error');
     const error = SIGN_IN_ERRORS.find((code) => code === reason) ?? 'server_error';
+    const qa = to.origin === new URL(appUrl).origin && to.searchParams.get('analytics') === 'off';
+    const query = new URLSearchParams(qa ? { analytics: 'off', error } : { error });
     const headers = new Headers({
-      Location: reason === null ? SIGN_IN.callbackURL : `/?${new URLSearchParams({ error })}`,
+      Location: reason === null ? (qa ? '/?analytics=off#/login' : SIGN_IN.callbackURL) : `/?${query}`,
     });
     for (const cookie of response.headers.getSetCookie()) headers.append('Set-Cookie', cookie);
     return new Response(null, { status: 302, headers });

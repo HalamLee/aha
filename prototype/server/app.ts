@@ -43,10 +43,10 @@ const BODY_LIMITS: Record<string, number> = {
 };
 
 /** 가입 동의 전에도 되는 주소(2.4절 끝). 로그아웃은 /api/auth라 이 검사 앞에서 끝난다. */
-const BEFORE_CONSENT = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/news/:id', 'HEAD /api/news/:id', 'POST /api/me/consent'];
+const BEFORE_CONSENT = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/news/:id', 'HEAD /api/news/:id', 'GET /api/jobs/:id', 'HEAD /api/jobs/:id', 'POST /api/me/consent'];
 
 /** 로그인 없이 부를 수 있는 읽기 주소. 세션이 없으면 IP마다 센다(6번). 두 주소가 한 통을 함께 쓴다. */
-const GUEST_LIMITED = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/news/:id', 'HEAD /api/news/:id'];
+const GUEST_LIMITED = ['GET /api/bootstrap', 'HEAD /api/bootstrap', 'GET /api/news/:id', 'HEAD /api/news/:id', 'GET /api/jobs/:id', 'HEAD /api/jobs/:id'];
 export const GUEST_LIMIT = { max: 120, windowSeconds: 60 };
 /** 로그인한 사람(가입 동의 전 포함)은 IP가 아니라 사람마다 센다(SECURITY-REVIEW R-1). 화면은 1분에 한 번쯤 불러서 넉넉하다. */
 export const USER_LIMIT = { max: 60, windowSeconds: 60 };

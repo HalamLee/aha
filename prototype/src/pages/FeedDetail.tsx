@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { sourceOf, track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
-import { Dday, Empty, Linkify, NewsTag, PendingLock } from '../components/bits'
+import { Dday, Empty, Linkify, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
@@ -10,7 +10,6 @@ import { clipRaw, parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { isScrapped } from '../store/selectors'
-import { JobsLocked } from './Feeds'
 
 // SCR-JOB-02 채용 공고 상세 · SCR-NEWS-02 소식 상세 — 관리자가 붙여 넣은 "원문 본문"을 그대로 보여 줘요.
 // 관리자 등록 화면의 미리보기도 JobArticle·NewsArticle을 그대로 써요(preview).
@@ -121,12 +120,10 @@ export function JobDetail({ id }: { id: string }) {
   const { db, me, state, act } = useStore()
   const [loaded, setLoaded] = useState(false)
   // 실제 모드: 목록에는 원문 본문이 없어서 상세를 열 때 받아요(데모는 아무것도 안 해요). 본문이 왔는지(has_body)를 알려면 받은 뒤에 job_view를 보내요
-  useEffect(() => { if (state !== 'guest' && state !== 'pending') void act.loadJob(id).then(() => setLoaded(true)) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void act.loadJob(id).then(() => setLoaded(true)) }, [id, state]) // eslint-disable-line react-hooks/exhaustive-deps
   const job = db.jobs.find((j) => j.id === id)
   const visible = !!job && !job.hidden && !job.deletedAt
   useTrackOnce(loaded && visible ? `job:${id}` : null, () => track('job_view', { ...jobProps(job!), has_body: !!job!.content.trim(), source: sourceOf() }))
-  if (state === 'guest') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><JobsLocked next={`/jobs/${id}`} trigger="job_detail" /></div>
-  if (state === 'pending') return <div className="container page"><a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a><PendingLock trigger="job_detail" /></div>
   if (!job || job.deletedAt || (job.hidden && !me?.isAdmin)) return <Missing kind="job" />
   return (
     <div className="container container-narrow page">
