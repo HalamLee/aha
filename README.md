@@ -9,7 +9,7 @@ SeSAC 영등포 핀테크 기획자 과정의 수강생이<br/>
 
 [데모 체험](https://aha-prototype-zeta.vercel.app/#/) · [검수 환경](https://aha-sesac-qa.vercel.app/#/) · [운영 서비스](https://aha-sesac.vercel.app/#/)
 
-[전체 화면 시안](design/index.html) · [디자인 규칙](DESIGN.md) · [기획서](docs/PRD.md)
+[전체 화면 시안](design/index.html) · [디자인 규칙](DESIGN.md) · [기획서](docs/PRD.md) · [기획 문서 사이트](https://aha-docs-ten.vercel.app/site/)
 
 `React 19` · `TypeScript` · `Vite 8` · `Hono` · `PostgreSQL`
 
