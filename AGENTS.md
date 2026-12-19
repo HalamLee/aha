@@ -1,0 +1,23 @@
+# 아하 작업 완료와 자동 배포
+
+## GitHub 반영
+
+- 사용자가 별도로 보류하라고 하지 않는 한, 요청받은 수정은 검증 후 범위에 맞게 커밋하고 현재 작업 브랜치에 push한다. 기본 작업 브랜치는 `main`이다. 다른 브랜치를 임의로 main에 병합하지 않는다.
+- 로컬 수정이나 Vercel 수동 배포만으로 완료했다고 보고하지 않는다. push 후 원격 커밋 일치 여부를 확인한다.
+- 작업 범위 밖의 기존 변경과 `.bkit/` 같은 사용자 미추적 파일은 커밋하지 않는다.
+- 코드 변경은 `prototype/`에서 타입 검사와 관련 테스트를 실행한다. 문서 변경은 링크·서식 등 적절한 검사만 실행한다.
+
+## 배포
+
+- `HalamLee/aha`의 `main` push가 세 Vercel 프로젝트의 자동 배포를 시작한다. 모두 Root Directory는 `prototype`이다.
+- 데모: `aha-prototype` → `https://aha-prototype-zeta.vercel.app`, demo 모드·분석 꺼짐·실제 DB 없음.
+- 검수: `aha-sesac-qa` → `https://aha-sesac-qa.vercel.app`, live 모드·별도 검수 DB·분석 꺼짐.
+- 운영: `aha-sesac` → `https://aha-sesac.vercel.app`, live 모드·운영 DB·정식 운영 호스트에서만 분석 수집.
+- `prototype/vercel.json`의 빌드는 타입 검사 → 테스트 → 해당 환경 마이그레이션 → 화면 빌드 순서다. 실패하면 원인을 해결하고 다시 push한다. 검증을 건너뛰어 배포하지 않는다.
+- push 후 세 프로젝트의 해당 커밋 배포 상태를 확인하고 결과를 보고한다.
+- 일반 수정은 Git 연결로 배포한다. 로컬 `.vercel/project.json`은 데모 연결이므로 운영·검수용으로 덮어쓰지 않는다. 수동 배포가 꼭 필요하면 프로젝트 및 Root Directory를 확인한 뒤 수행한다.
+- 운영·검수 DB 연결과 인증 비밀 키는 Vercel에만 둔다. `.env.local`, `.local-data/`, `.vercel/`을 커밋하거나 배포에 포함하지 않는다.
+
+## 브라우저
+
+브라우저 열람·QA는 `ego-browser` 스킬을 읽고 ego lite로 진행한다. 사용자가 지정하지 않은 Chrome·Playwright·내장 브라우저로 대체하지 않는다.

@@ -22,7 +22,9 @@ const ENABLED = import.meta.env.VITE_APP_MODE === 'live' && ENV.flag === 'true' 
 
 // 해시 앞 ?analytics=off가 있는 URL에서만 수집 중지. 브라우저 저장값은 사용하지 않아요.
 const QA_URL = new URLSearchParams(window.location.search).get('analytics') === 'off'
-export const analyticsEnabled = (): boolean => ENABLED && !QA_URL
+// 운영 분석은 정식 주소에서만 보내고, 별도 배포 주소·별칭에서는 보내지 않아요.
+export const analyticsEnabled = (): boolean => ENABLED && !QA_URL &&
+  (ENV.appEnv !== 'production' || window.location.hostname === 'aha-sesac.vercel.app')
 
 // ── 속성 허용 목록 (ANALYTICS 3·4·5절) ───────────────────
 // 이름·이메일·구글 ID·사진 주소·상태 메시지·성별·거주지·글 제목·본문·댓글·알림 문구·검색어는 여기에 없어요.

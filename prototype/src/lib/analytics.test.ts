@@ -35,7 +35,7 @@ beforeEach(() => {
   delete (window as unknown as { dataLayer?: unknown }).dataLayer
   delete (window as unknown as { gtag?: unknown }).gtag
 })
-afterEach(() => vi.unstubAllEnvs())
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 describe('켜기 조건', () => {
   const off: Array<[string, Record<string, string>]> = [
@@ -62,6 +62,30 @@ describe('켜기 조건', () => {
       expect(amp.reset).not.toHaveBeenCalled()
     })
   }
+
+  it.each([
+    ['aha-sesac.vercel.app', true],
+    ['aha-sesac-abc-halamlees-projects.vercel.app', false],
+    ['aha-sesac-halamlees-projects.vercel.app', false],
+    ['aha-sesac-qa.vercel.app', false],
+    ['aha-prototype-zeta.vercel.app', false],
+  ])('운영 키는 %s에서 수집 여부가 %s예요', async (hostname, allowed) => {
+    const actualWindow = window
+    vi.stubGlobal('window', {
+      location: new URL(`https://${hostname}/`),
+      addEventListener: actualWindow.addEventListener.bind(actualWindow),
+    })
+    const a = await load({ VITE_APP_ENV: 'production' })
+    expect(a.analyticsEnabled()).toBe(allowed)
+    a.pageView('/jobs')
+    a.identify({ id: 'member-0001', role: 'MEMBER', type: 'STUDENT', hasProfile: true })
+    await a.analyticsReady()
+    expect(scripts()).toBe(allowed ? 1 : 0)
+    expect(amp.init).toHaveBeenCalledTimes(allowed ? 1 : 0)
+    expect(amp.track).toHaveBeenCalledTimes(allowed ? 1 : 0)
+    expect(amp.identify).toHaveBeenCalledTimes(allowed ? 1 : 0)
+    if (!allowed) expect(gtagCalls()).toEqual([])
+  })
 
   it('검수 URL에서는 SDK를 불러오지 않고 같은 브라우저의 일반 URL에서는 수집해요', async () => {
     window.history.replaceState(null, '', '/?analytics=off')
@@ -136,6 +160,11 @@ describe('속성 허용 목록', () => {
   })
 
   it('공통 속성(screen_id, user_state, app_env)이 붙어요', async () => {
+    const actualWindow = window
+    vi.stubGlobal('window', {
+      location: new URL('https://aha-sesac.vercel.app/'),
+      addEventListener: actualWindow.addEventListener.bind(actualWindow),
+    })
     const a = await load({ VITE_APP_ENV: 'production' })
     a.pageView('/board/p14?x=1', '게시글 | 아하')
     await a.analyticsReady()

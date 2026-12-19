@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "pnpm migrate --deploy && pnpm build",
+  "buildCommand": "pnpm typecheck && pnpm run test --maxWorkers=2 && pnpm migrate --deploy && pnpm build",
   "fluid": true,
   "regions": ["sin1"],
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }],
