@@ -30,7 +30,7 @@
 | 속성 | 값 | 설명 |
 |---|---|---|
 | `screen_id` | IA의 화면 ID(예: `SCR-BOARD-02`) | 어느 화면에서 일어났는지 |
-| `user_state` | `guest` / `no_profile` / `pending` / `member` | 이벤트 시점의 사용자 상태(SPEC 2.1절). `pending`은 강사·매니저 승인 대기. 관리자도 `member`예요. (프로토타입 코드는 아직 `pending`을 보내지 않아요 — 승인 흐름을 구현할 때 함께 더해요) |
+| `user_state` | `guest` / `no_profile` / `pending` / `member` | 이벤트 시점의 사용자 상태(SPEC 2.1절). `pending`은 강사·매니저 승인 대기. 관리자도 `member`예요. |
 | `app_env` | `production` / `preview` | 실제 배포(`production`)와 그 밖의 것을 걸러내요. **미리보기 배포는 데모로 빌드돼 분석이 꺼져 있어서** `preview` 값은 사실상 쓰이지 않아요(LIVE-PLAN 5.2절) |
 
 **`screen_id`에 새로 생긴 화면 ID** [사용자 결정, 2026-12-19, IA 3절에서 정했어요]: `SCR-ADMIN-07` = 공지 등록·관리(`/admin/notices`), `SCR-ADMIN-08` = 가입 승인(`/admin/approvals`). 공지 등록 글쓰기(`/board/new?as=admin`)는 글쓰기 화면과 같은 `SCR-BOARD-03`이에요. 프로토타입 코드(`src/lib/analytics.ts`)는 이 두 화면을 아직 `SCR-ADMIN-NA`로 보내요 — 코드에서 `SCR-ADMIN-07`·`SCR-ADMIN-08`로 바꿔야 해요(문서만 고쳤어요).
