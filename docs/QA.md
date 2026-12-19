@@ -91,7 +91,7 @@ O = 할 수 있음 · X = 막힘(괄호 안은 막혔을 때 나오는 것) · �
 ### 3.2 실제 — 로컬 (가짜 구글)
 
 ```text
-cd prototype
+cd app
 pnpm dev:server   # 서버 8797 + 로컬 DB(PGlite) 8798, 마이그레이션 자동, 가짜 구글
 pnpm dev:live     # 화면 5192 (VITE_APP_MODE=live), /api는 8797로 넘김
 pnpm dev:reset    # 로컬 DB를 처음부터(직접 폴더를 지우지 말고 이 스크립트로)
