@@ -1,0 +1,147 @@
+import { act as settle, createElement, type ReactElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Avatar, Linkify } from '../components/bits'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
+import { createSeed, ME_ID, type Db, type User } from '../mock'
+import { JobDetail } from './FeedDetail'
+import { Jobs } from './Feeds'
+import Home from './Home'
+import { Members } from './Members'
+
+const h = vi.hoisted(() => ({
+  store: {} as Record<string, unknown>,
+  ui: { toast: vi.fn(), gate: vi.fn(), confirm: vi.fn(), openMember: vi.fn() },
+}))
+vi.mock('../store/AppStore', () => ({ useStore: () => h.store, SIGNUP_KEY: 'aha:signup' }))
+vi.mock('../components/Ui', () => ({ useUi: () => h.ui }))
+
+let root: Root
+let box: HTMLElement
+const show = (el: ReactElement) => settle(async () => root.render(el))
+const click = (el: Element | null) => settle(async () => { (el as HTMLElement).click() })
+
+function useAs(state: string, me: Partial<User> = {}, db: Db = createSeed()) {
+  const user = { ...db.users.find((u) => u.id === ME_ID)!, ...me }
+  h.store = { db, state, me: state === 'guest' ? undefined : user, act: { setScrap: vi.fn(async () => {}), loadJob: vi.fn(async () => {}) } }
+  return db
+}
+
+beforeAll(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, IntersectionObserver: class { observe() {} disconnect() {} } })
+  window.scrollTo = () => {}
+  Element.prototype.scrollIntoView = () => {}
+})
+beforeEach(() => { box = document.body.appendChild(document.createElement('div')); root = createRoot(box); window.location.hash = '#/' })
+afterEach(async () => { await settle(async () => root.unmount()); box.remove(); vi.clearAllMocks() })
+
+describe('채용', () => {
+  it('프로필 미등록의 목록 책갈피는 저장하지 않고 등록 안내 창을 띄워요', async () => {
+    useAs('noprofile')
+    await show(createElement(Jobs))
+    await click(box.querySelector('button[aria-label^="스크랩"]'))
+    expect(h.ui.gate.mock.calls[0][0]).toBe('profile')
+    expect((h.store.act as { setScrap: unknown }).setScrap).not.toHaveBeenCalled()
+    expect(h.ui.toast).not.toHaveBeenCalled()
+  })
+
+  it('비로그인·승인 대기에게는 책갈피가 없어요', async () => {
+    for (const state of ['guest', 'pending']) {
+      useAs(state)
+      await show(createElement(Jobs, { key: state }))
+      expect(box.querySelector('button[aria-label^="스크랩"]')).toBeNull()
+    }
+  })
+
+  it('쪽 번호는 주소(?page=)에서 읽고, 쪽 링크에도 남겨요', async () => {
+    useAs('approved')
+    window.location.hash = '#/jobs?page=2'
+    await show(createElement(Jobs))
+    expect(box.querySelector('.pager [aria-current="page"]')!.textContent).toBe('2')
+    expect(box.querySelector('.pager a[aria-label="이전"]')!.getAttribute('href')).toBe('#/jobs')
+    expect([...box.querySelectorAll('.pager a')].map((a) => a.getAttribute('href'))).toContain('#/jobs?page=2')
+  })
+
+  it('없는 공고는 "찾을 수 없는", 숨긴 공고는 관리자에게만 "숨김 상태" 띠와 함께 열려요', async () => {
+    const db = createSeed()
+    db.jobs[0] = { ...db.jobs[0], hidden: true }
+    useAs('approved', { isAdmin: false }, db)
+    await show(createElement(JobDetail, { id: db.jobs[0].id }))
+    expect(box.textContent).toContain('찾을 수 없는 공고예요')
+    useAs('admin', { isAdmin: true }, db)
+    await show(createElement(JobDetail, { id: db.jobs[0].id, key: 'admin' }))
+    expect(box.textContent).toContain('숨김 상태')
+    expect(box.querySelector('h1')!.textContent).toBe(db.jobs[0].title)
+  })
+
+  it('3,000자를 넘는 본문은 접고 [더 보기]로 펼쳐요', async () => {
+    const db = createSeed()
+    db.jobs[0] = { ...db.jobs[0], content: `${'가'.repeat(3000)}끝글` }
+    useAs('approved', {}, db)
+    await show(createElement(JobDetail, { id: db.jobs[0].id }))
+    expect(box.textContent).not.toContain('끝글')
+    await click([...box.querySelectorAll('button')].find((b) => b.textContent === '더 보기')!)
+    expect(box.textContent).toContain('끝글')
+  })
+})
+
+describe('홈', () => {
+  const me = (db: Db) => ({ profile: { ...db.users.find((u) => u.id === ME_ID)!.profile!, name: '가상강사' } })
+
+  it('인사말은 이름을 자르지 않아요', async () => {
+    const db = createSeed()
+    useAs('approved', me(db), db)
+    await show(createElement(Home))
+    expect(box.querySelector('.greet h1')!.textContent).toMatch(/^가상강사님,/)
+    expect(box.querySelector('.greet')!.textContent).toContain('글쓰기')
+  })
+
+  it('승인 대기 홈에는 [글쓰기]가 없어요', async () => {
+    useAs('pending')
+    await show(createElement(Home))
+    expect(box.querySelector('.greet')!.textContent).not.toContain('글쓰기')
+  })
+})
+
+describe('수강생 ?focus=', () => {
+  it('목록에 없는 사람이면 토스트로 알리고, 있는 사람이면 알리지 않아요', async () => {
+    useAs('approved')
+    await show(createElement(Members, { route: { path: '/members', query: new URLSearchParams('focus=nobody'), href: '/members?focus=nobody' } }))
+    expect(h.ui.toast).toHaveBeenCalledWith('찾을 수 없는 수강생이에요')
+    h.ui.toast.mockClear()
+    await show(createElement(Members, { key: 'me', route: { path: '/members', query: new URLSearchParams(`focus=${ME_ID}`), href: `/members?focus=${ME_ID}` } }))
+    expect(h.ui.toast).not.toHaveBeenCalled()
+  })
+})
+
+it('사진 없는 아바타는 이름 첫 글자예요', async () => {
+  const user = { ...createSeed().users[0], profile: undefined, googleName: '가상강사' }
+  await show(createElement(Avatar, { user }))
+  expect(box.textContent).toBe('가')
+})
+
+it('댓글 등 일반 글의 링크에는 nofollow를 함께 붙여요', async () => {
+  await show(createElement(Linkify, { text: '보기 https://example.com' }))
+  expect(box.querySelector('a')!.getAttribute('rel')).toBe('noopener noreferrer nofollow')
+})
+
+it('입력 중에 다른 주소로 가면 주소를 되돌리고 먼저 물어요', async () => {
+  const ask = vi.fn<(go: () => void) => void>()
+  function Form() { useLeaveGuard(true, ask); return null }
+  const hop = () => settle(async () => { await new Promise((r) => setTimeout(r, 20)) })
+  window.location.hash = '#/onboarding/profile'
+  await hop()
+  await show(createElement(Form))
+  const screen = vi.fn() // 화면 라우터처럼 주소 변경을 듣는 리스너: 막힌 이동은 받지 않아야 해요
+  window.addEventListener('hashchange', screen)
+  window.location.hash = '#/board'
+  await hop()
+  expect(window.location.hash).toBe('#/onboarding/profile')
+  expect(ask).toHaveBeenCalledTimes(1)
+  expect(screen).not.toHaveBeenCalled()
+  window.removeEventListener('hashchange', screen)
+  ask.mock.calls[0][0]() // [나가기]
+  await hop()
+  expect(window.location.hash).toBe('#/board')
+  expect(ask).toHaveBeenCalledTimes(1)
+})

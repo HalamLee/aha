@@ -4,6 +4,7 @@ import { useTrackOnce } from '../lib/useTrackOnce'
 import { PendingLock } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { MemberCard } from '../components/MemberCard'
+import { useUi } from '../components/Ui'
 import { replace, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { memberList } from '../store/selectors'
@@ -51,6 +52,9 @@ export function Members({ route }: { route: Route }) {
   const focusAt = focus ? list.findIndex((u) => u.id === focus) : -1
   useEffect(() => { if (focusAt >= shown) setShown(focusAt + 1) }, [focusAt]) // eslint-disable-line react-hooks/exhaustive-deps
   const focusReady = focusAt >= 0 && focusAt < shown
+  // 목록에 없는 사람(정지·탈퇴·없는 번호)이면 강조 없이 맨 위에서 알려요(SPEC MEM-03)
+  const ui = useUi()
+  useEffect(() => { if (ready && focus && focusAt < 0) ui.toast('찾을 수 없는 수강생이에요') }, [ready, focus]) // eslint-disable-line react-hooks/exhaustive-deps
   // 목록이 열릴 때 1번. 누구 카드인지는 보내지 않고 이름을 눌러 왔는지(is_focus)만 봐요
   useTrackOnce(ready ? 'members' : null, () => track('member_list_view', { entry: memberEntryOf(), is_focus: !!focus }))
   // 카드 목록의 50%·100% 지점을 처음 지나갈 때(한 방문에 각 1번). 아래로 내리면 카드가 더 붙어서 100%는 끝까지 불러온 뒤에만 세요

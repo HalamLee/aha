@@ -3,7 +3,7 @@ import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { CATEGORY_NAME, CATEGORY_TAG, NEWS_CATEGORY_NAME, NEWS_CATEGORY_TAG, type Category, type NewsCategory, type User } from '../mock'
 import { deadlineOf } from '../lib/time'
-import { displayName, initialOf } from '../store/selectors'
+import { displayName } from '../store/selectors'
 import { Icon, type IconName } from './Icon'
 
 // 작은 공통 조각: CMP-AVATAR · CMP-TAG · CMP-DEADLINE · CMP-STAFF-BADGE · CMP-EMPTY · CMP-PROFILE-CARD
@@ -17,7 +17,7 @@ export function Avatar({ user, size = 'md' }: { user?: User; size?: AvatarSize }
   const photo = user?.profile?.photo
   const cls = ['avatar', size !== 'md' ? `avatar-${size}` : '', photo ? 'has-photo' : tone].filter(Boolean).join(' ')
   // 프로필 사진이 있으면 사진으로, 없으면(탈퇴·가입 전) 이름 첫 글자로 보여요
-  return <span className={cls} aria-hidden="true">{photo ? <img src={photo} alt="" /> : user ? initialOf(name) : '?'}</span>
+  return <span className={cls} aria-hidden="true">{photo ? <img src={photo} alt="" /> : user ? [...name][0] ?? '?' : '?'}</span>
 }
 
 export const CatTag = ({ c }: { c: Category }) => <span className={`tag ${CATEGORY_TAG[c]}`}>{CATEGORY_NAME[c]}</span>

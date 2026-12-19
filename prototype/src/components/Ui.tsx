@@ -87,7 +87,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
         <Dialog onClose={closeGate} labelId="gp-t">
           <span className="dlg-mark"><Icon name="idcard" size="lg" /></span>
           <h2 id="gp-t">프로필을 등록하면 함께할 수 있어요</h2>
-          <p>서로 알아야 교류가 시작돼요. 필수 항목 네 가지만 채우면 바로 글쓰기·댓글·좋아요가 열려요.</p>
+          <p>서로 알아야 교류가 시작돼요.</p>
           <div className="dlg-actions">
             <button className="btn btn-strong btn-lg" onClick={() => { cta(); hintEntry('gate'); go(`/onboarding/profile?next=${encodeURIComponent(gate.next)}`) }}>프로필 등록하기</button>
             <button className="btn btn-ghost" onClick={closeGate}>다음에 할게요</button>
