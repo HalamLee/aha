@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { CatTag, Dday, Empty, NewsTag } from '../components/bits'
+import { Avatar, CatTag, Dday, Empty, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useLogout } from '../components/Layout'
 import { MemberCard } from '../components/MemberCard'
@@ -14,6 +14,7 @@ import { authorName } from '../store/selectors'
 
 type Tab = 'posts' | 'jobs' | 'news' | 'mine'
 
+const TAB_LABEL: Record<Tab, string> = { posts: '스크랩한 글', jobs: '스크랩한 채용 공고', news: '스크랩한 소식', mine: '내가 쓴 글·댓글' }
 const TAB_PATH: Record<Tab, string> = { posts: '/me/scraps', jobs: '/me/scraps/jobs', news: '/me/scraps/news', mine: '/me/activity' }
 
 export default function MyPage({ path }: { path: string }) {
@@ -49,8 +50,18 @@ export default function MyPage({ path }: { path: string }) {
   )
 
   return (
-    <div className="container page">
-      <div className="page-head"><div><h1>마이페이지</h1></div></div>
+    <div className={`container page my-page ${path === '/me' ? 'my-root' : 'my-sub'}${path === '/me/profile' ? ' my-profile' : ''}`}>
+      {path !== '/me' && <a className="my-back" href="#/me"><Icon name="chevron-left" size="sm" />마이페이지</a>}
+      <div className="page-head"><div><h1 className="my-desktop-title">마이페이지</h1><h1 className="my-mobile-title">{path === '/me' ? '마이페이지' : path === '/me/profile' ? '내 프로필' : TAB_LABEL[tab]}</h1></div></div>
+      {path === '/me' && <div className="my-mobile-home">
+        <div className="my-summary"><Avatar user={me} size="lg" /><div><strong>{me.profile.name}</strong><a href="#/me/profile">내 프로필 보기<Icon name="chevron-right" size="sm" /></a></div></div>
+        {state === 'pending' && <p className="my-pending">관리자 승인을 기다리고 있어요. 프로필은 미리 고쳐 둘 수 있어요.</p>}
+        <nav className="my-menu" aria-label="마이페이지 메뉴">
+          <a href="#/me/profile/edit"><Icon name="pen" size="sm" /><span>프로필 수정</span><Icon name="chevron-right" size="sm" /></a>
+          {state !== 'pending' && (['posts', 'jobs', 'news', 'mine'] as Tab[]).map((t) => <a key={t} href={`#${TAB_PATH[t]}`}><Icon name={t === 'jobs' ? 'briefcase' : t === 'news' ? 'news' : t === 'mine' ? 'message' : 'bookmark'} size="sm" /><span>{TAB_LABEL[t]}</span><span className="cnt">{t === 'posts' ? postScraps.length : t === 'jobs' ? jobScraps.length : t === 'news' ? newsScraps.length : myPosts.length + myComments.length}</span><Icon name="chevron-right" size="sm" /></a>)}
+        </nav>
+        <button className="btn btn-ghost my-mobile-logout" onClick={logout}><Icon name="logout" size="sm" />로그아웃</button>
+      </div>}
       <div className="my">
         <aside className="my-side">
           <MemberCard user={me} mine />
@@ -61,13 +72,13 @@ export default function MyPage({ path }: { path: string }) {
           </div>
         </aside>
         {state === 'pending' ? (
-          <section>
+          <section className="my-content">
             <div className="prompt-banner">
               <span className="pb-icon"><Icon name="lock" /></span>
               <div className="pb-text"><strong>관리자 승인을 기다리고 있어요</strong><span>승인되면 글쓰기·댓글·수강생·채용이 열려요. 그동안 프로필은 미리 고쳐 둘 수 있어요.</span></div>
             </div>
           </section>
-        ) : <section>
+        ) : <section className="my-content">
           <nav className="tabs" aria-label="마이페이지 탭">
             {tabLink('posts', '스크랩한 글', <span className="cnt">{postScraps.length}</span>)}
             {tabLink('jobs', '스크랩한 채용 공고', <span className="cnt">{jobScraps.length}</span>)}

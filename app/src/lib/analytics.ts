@@ -112,6 +112,7 @@ const SCREENS: ReadonlyArray<readonly [string, string]> = [
   ['/news', 'SCR-NEWS-01'],
   ['/news/:id', 'SCR-NEWS-02'],
   ['/me', 'SCR-MY-01'],
+  ['/me/profile', 'SCR-MY-01'],
   ['/me/scraps', 'SCR-MY-01'],
   ['/me/scraps/jobs', 'SCR-MY-01'],
   ['/me/scraps/news', 'SCR-MY-01'],

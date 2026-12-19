@@ -204,6 +204,25 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .my-side .cap { font-size: var(--text-sm); color: var(--color-text-sub); margin: 12px 0; display: flex; gap: 6px; }
 .my-side .btn { width: 100%; }
 .my-side .side-actions { display: grid; gap: 8px; margin-top: 12px; }
+.my-mobile-home, .my-mobile-title { display: none; }
+.my-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 16px; color: var(--color-text-sub); min-height: 44px; }
+.my-profile .my-content { display: none; }
+.my-profile .my { grid-template-columns: minmax(0, 420px); }
+@media (max-width: 767px) {
+  .my-desktop-title { display: none; }
+  .my-mobile-title, .my-mobile-home { display: block; }
+  .my-root .my, .my-sub:not(.my-profile) .my-side, .my-content .tabs { display: none; }
+  .my-summary { display: flex; align-items: center; gap: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: #fff; }
+  .my-summary strong { font-size: var(--text-lg); }
+  .my-summary a { display: flex; align-items: center; gap: 4px; min-height: 44px; color: var(--color-text-sub); font-size: var(--text-sm); }
+  .my-menu { margin-top: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: #fff; overflow: hidden; }
+  .my-menu a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; color: var(--color-text); border-top: 1px solid var(--color-border); }
+  .my-menu a:first-child { border-top: 0; }
+  .my-menu a > span:first-of-type { flex: 1; }
+  .my-menu .cnt { color: var(--color-text-muted); font-size: var(--text-sm); }
+  .my-mobile-logout { margin-top: 16px; width: 100%; }
+  .my-pending { margin-top: 16px; color: var(--color-text-sub); }
+}
 .scrap-list { background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); margin-top: 16px; }
 .scrap-list li { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--color-border); }
 .scrap-list li:first-child { border-top: 0; }

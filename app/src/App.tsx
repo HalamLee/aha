@@ -43,7 +43,7 @@ function resolve(route: Route, isAdmin: boolean): Screen {
   if (path === '/news') return { title: '소식', el: <News route={route} /> }
   if ((x = m('/news/:id'))) return { title: '소식', el: <NewsDetail key={x.id} id={x.id} /> }
   if (path === '/me/profile/edit') return { title: '프로필 수정', el: <ProfileForm route={route} mode="edit" /> }
-  if (['/me', '/me/scraps', '/me/scraps/jobs', '/me/scraps/news', '/me/activity'].includes(path)) return { title: '마이페이지', el: <MyPage path={path} /> }
+  if (['/me', '/me/profile', '/me/scraps', '/me/scraps/jobs', '/me/scraps/news', '/me/activity'].includes(path)) return { title: '마이페이지', el: <MyPage path={path} /> }
   if (path === '/privacy') return { title: '개인정보 처리방침', el: <Privacy /> }
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
   if (path === '/admin' || path.startsWith('/admin/')) {

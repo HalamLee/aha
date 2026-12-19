@@ -59,13 +59,17 @@ function upgradeDemoData(saved: Saved): Saved {
     if (profile && !staff) {
       const { useGooglePhoto: _g, ...p } = profile as typeof profile & { useGooglePhoto?: boolean }
       const gender = (p.gender as string) === 'none' || !p.gender ? sp?.gender ?? 'f' : p.gender
-      profile = { ...p, gender, photo: p.photo || sp?.photo || makeAvatar(u.id.length + u.joinedAt.length, gender), prevDomains: mapDomains(p.prevDomains ?? []), wantDomains: mapDomains(p.wantDomains ?? []) }
+      // 예전 데모에 빠졌던 거주지만 채워요. 직접 입력한 지역과 다른 수정 내용은 보존해요.
+      const region = !p.sido && !p.sigungu && sp?.sido && sp.sigungu ? { sido: sp.sido, sigungu: sp.sigungu } : {}
+      profile = { ...p, ...region, gender, photo: p.photo || sp?.photo || makeAvatar(u.id.length + u.joinedAt.length, gender), prevDomains: mapDomains(p.prevDomains ?? []), wantDomains: mapDomains(p.wantDomains ?? []) }
     }
     if (!adminDone && u.id === 's01' && su?.profile && profile) profile = { ...profile, name: su.profile.name, status: su.profile.status }
     // 유형이 없던 프로필 등록 회원은 수강생이에요(프로필 미등록 회원은 등록할 때 정해져요)
     const type = !typeDone && !u.type && profile ? 'STUDENT' as const : u.type
     const approval = approvalDone ? {} : { approval: u.approval ?? 'approved' as const, ...(type && !u.requestedType ? { requestedType: type } : {}) }
-    return { ...rest, role, isAdmin: role === 'ADMIN', type, ...approval, ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), profile }
+    // 직접 쓴 옛 프로필의 필수 지역이 빠졌으면 내용을 보관하고 등록 화면에서 이어 쓰게 해요.
+    const needsRegion = (type ?? 'STUDENT') === 'STUDENT' && profile && (!profile.sido || !profile.sigungu)
+    return { ...rest, role, isAdmin: role === 'ADMIN', type, ...approval, ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), ...(needsRegion ? { profile: undefined, draft: profile } : { profile }) }
   })
   // 승인 대기 강사 더미가 없으면 넣어요
   if (!approvalDone) for (const su of seed.users) if (su.approval === 'pending' && !users.some((x) => x.id === su.id)) users.push(su)
