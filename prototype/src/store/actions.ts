@@ -161,7 +161,7 @@ export function saveNews(db: Db, input: NewsInput, id?: string): Db {
 }
 export const deleteNews = (db: Db, id: string): Db => ({ ...db, news: mapById(db.news, id, (n) => ({ ...n, deletedAt: nowIso() })) })
 
-/** SRC-04 지금 모으기(흉내): GeekNews 피드를 다시 읽어 성공으로 바꿔요 */
+/** SRC-04 지금 읽기(흉내): GeekNews 피드를 다시 읽어 성공으로 바꿔요 */
 export function collectNow(db: Db): Db {
   const now = nowIso()
   return {

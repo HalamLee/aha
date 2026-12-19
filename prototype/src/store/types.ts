@@ -53,7 +53,7 @@ export interface DemoActions {
   loginAs(userId: string): void
   loginAsNewcomer(): void
   resetAll(): void
-  /** 관리자 화면 "지금 모으기" 흉내 */
+  /** 관리자 화면 "지금 읽기" 흉내 */
   collectNow(): void
 }
 

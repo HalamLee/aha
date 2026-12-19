@@ -85,7 +85,7 @@ function Collect() {
   const run = () => {
     const last = db.lastCollectAt ? new Date(db.lastCollectAt).getTime() : 0
     const wait = Math.ceil((COOLDOWN_MS - (Date.now() - last)) / 60_000)
-    if (wait > 0) return ui.toast(`지금 모으기는 10분에 한 번 쓸 수 있어요. ${wait}분 뒤에 다시 눌러 주세요`)
+    if (wait > 0) return ui.toast(`지금 읽기는 10분에 한 번 쓸 수 있어요. ${wait}분 뒤에 다시 눌러 주세요`)
     demo?.collectNow()
     ui.toast('GeekNews 피드를 다시 읽었어요 (프로토타입은 결과를 흉내만 내요)')
   }
@@ -113,8 +113,8 @@ function Collect() {
       <section className="plat-block">
         <h2>GeekNews 자동 수집</h2>
         <div className="collect-bar">
-          <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 모으기는 10분에 한 번 쓸 수 있어요.</p>
-          <button className="btn btn-strong" onClick={run}><Icon name="refresh" size="sm" />지금 모으기</button>
+          <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
+          <button className="btn btn-strong" onClick={run}><Icon name="refresh" size="sm" />지금 읽기</button>
         </div>
         <div className="table-scroll"><table className="data-table">
           <thead><tr><th>피드</th><th>상태</th><th>마지막 성공</th><th>마지막 시도</th><th>읽은 건수</th><th>실패 이유</th></tr></thead>
