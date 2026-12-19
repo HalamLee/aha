@@ -1,3 +1,7 @@
+> **2026-12-19 환경 분리:** 운영 `aha-sesac`과 검수 `aha-sesac-qa`는 별도 Vercel 프로젝트·Neon DB·OAuth 클라이언트·인증 비밀 키를 사용해요. 검수는 분석 꺼짐·운영 키 없음, `VITE_APP_ENV=preview`로 검수 띠 표시. 각 프로젝트 Production 슬롯에만 해당 DB 연결. 기존 운영 검수 쿼리는 새 검수 주소로 이동. 아래의 과거 "검수 URL도 운영 DB 공유" 설명은 이 결정으로 대체해요.
+
+> **2026-12-19 사용자 결정 변경:** 채용공고 홈 카드·목록·상세는 비로그인과 승인 대기도 열람할 수 있어요. 숨김·삭제 공고는 공개하지 않으며 스크랩은 기존 로그인·프로필·승인 권한을 유지해요. 아래의 과거 채용 잠금 규칙보다 이 결정이 우선해요.
+
 STATUS: APPROVED (2026-12-19 02:10, 사용자 승인 — 11.3절 남은 결정 2·3·4·5·10번은 추천안으로 확정. 9·10번은 2.6절 맨 위 변경 상자로 대체: 메뉴 "수강생" 유지, 유형은 관리자가 미리 등록한 이메일로 정함)
 
 # 아하 실제 버전(구글 로그인 + PostgreSQL) 구현 계획서
@@ -697,9 +701,30 @@ pnpm dev          # 지금처럼 데모 모드(5190)
 
 값(비밀 키·이메일·측정 ID 값)은 이 문서와 저장소에 쓰지 않아요. 아래 `<새 주소>`는 `https://aha-sesac.vercel.app`이에요(끝에 `/` 없음. 이름이 이미 쓰여 다른 이름이 되면 그 주소).
 
+### 현재 환경 구성 (2026-12-19)
+
+| 항목 | 운영 | 검수 |
+|---|---|---|
+| Vercel 프로젝트 | `aha-sesac` | `aha-sesac-qa` |
+| 주소 | `https://aha-sesac.vercel.app` | `https://aha-sesac-qa.vercel.app` |
+| Neon DB | `aha-sesac-db` | `aha-sesac-qa-db` |
+| 빌드 | `VITE_APP_MODE=live` | `VITE_APP_MODE=live` |
+| 환경 표시 | `VITE_APP_ENV=production` | `VITE_APP_ENV=preview`(검수 띠) |
+| 이용 통계 | 켜짐, 운영 GA4·`aha-prod` 키 | 꺼짐, 두 분석 키 없음 |
+| 인증 | 운영 OAuth 클라이언트·인증 비밀 키 | 별도 OAuth 클라이언트·별도 인증 비밀 키 |
+| DB·서버 변수 적용 범위 | 해당 프로젝트 Production | 해당 프로젝트 Production |
+
+Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻이에요. 검수 프로젝트의 Production도 별도 검수 DB를 사용해요. 각 프로젝트의 Preview 슬롯에는 실제 DB를 연결하지 않아요.
+
+운영에만 `VITE_QA_URL=https://aha-sesac-qa.vercel.app`을 넣어요. 기존 운영 `?analytics=off` 링크는 새 검수 주소로 이동하며, 검수 프로젝트에는 이 변수를 넣지 않아요.
+
+사용자가 가입한 첫 계정은 두 DB에 각각 `ADMIN`으로 지정했어요. 검수에는 그 계정의 `user`·Google `account` 연결·`member` 역할만 준비했고, 토큰·비밀번호는 복사하지 않았어요. 세션·글·댓글·프로필·사진도 복사하지 않았으므로 검수에서는 별도로 로그인하고 프로필을 등록해요. 이후의 회원 가입·권한 변경·콘텐츠 편집은 환경별로 독립적이에요.
+
+아래 체크리스트는 환경을 다시 구성할 때 참고하는 절차예요. 실제 상태 확인은 [QA의 환경 분리 검수](QA.md#55-운영검수-환경-분리-검수)를 따릅니다.
+
 **① Vercel 새 프로젝트(주소부터 정해야 구글 설정을 할 수 있어요)**
 - [ ] 이름: **`aha-sesac`** 확정 → `https://aha-sesac.vercel.app` [사용자 결정, 2026-12-19]. 이미 쓰이고 있으면 코디네이터가 비슷한 이름을 사용자에게 제안하고, 정해진 실제 주소를 아래 값에 써요.
-- [ ] 같은 팀(지금 `aha-prototype`과 같은 계정)에 만들기. Framework: Vite. 배포는 지금 데모처럼 CLI로 `prototype/` 폴더를 올려요(11.3절 6번 결정). **이 폴더의 `.vercel/project.json`은 `aha-prototype`을 가리키므로**, 새 프로젝트로 올릴 때는 `VERCEL_ORG_ID`·`VERCEL_PROJECT_ID`를 새 프로젝트 값으로 주고 실행하는 방식을 쓰고(확인 필요), 데모 연결 파일을 덮어쓰지 않게 해요. `.vercel/`은 커밋하지 않아요. 대안: 비공개 깃허브 저장소를 새 프로젝트에 연결하고 Root Directory를 `prototype`으로(이제 단계마다 push하므로 가능해요. 이 경우 push할 때마다 미리보기가 생기는데, Preview에는 값이 없어 데모로 빌드돼요).
+- [ ] 같은 팀(지금 `aha-prototype`과 같은 계정)에 만들기. Framework: Vite. 배포는 지금 데모처럼 CLI로 `prototype/` 폴더를 올려요(11.3절 6번 결정). **이 폴더의 `.vercel/project.json`은 `aha-prototype`을 가리키므로**, 새 프로젝트로 올릴 때는 `vercel deploy --project <프로젝트명> --scope halamlees-projects --prod`로 대상 프로젝트를 명시하고, 데모 연결 파일을 덮어쓰지 않게 해요. `.vercel/`은 커밋하지 않아요. 대안: 비공개 깃허브 저장소를 새 프로젝트에 연결하고 Root Directory를 `prototype`으로(이제 단계마다 push하므로 가능해요. 이 경우 push할 때마다 미리보기가 생기는데, Preview에는 값이 없어 데모로 빌드돼요).
 - [ ] Settings → Functions 지역이 `sin1`(vercel.json에도 적음), Node.js 24.x.
 - [ ] Build Command는 `vercel.json`의 `pnpm migrate --deploy && pnpm build`(운영 배포이면서 `VITE_APP_MODE=live`일 때만 마이그레이션, 실패하면 배포 중단·이전 버전 유지).
 - [ ] (가능하면) Firewall에 `/api` IP당 1분 300번 규칙(Hobby 가능 여부 확인 필요).
@@ -726,13 +751,13 @@ pnpm dev          # 지금처럼 데모 모드(5190)
 | `APP_URL` | `<새 주소>` 글자 그대로(끝 `/` 없음, https) | 아님 |
 | `BETTER_AUTH_SECRET` | 32자 이상 무작위(`openssl rand -base64 32`) | **비밀** |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | ③에서 발급 | 비밀(ID는 덜 민감) |
-| `ADMIN_EMAILS` | 관리자 구글 이메일(쉼표로 여러 개). 처음 가입 때 role 지정용(2.5절) | 개인정보 |
 | `DATABASE_URL` / `DATABASE_URL_UNPOOLED` | ②에서 자동 | **비밀** |
 | (P1) `CRON_SECRET` | 긱뉴스 크론용 | 비밀 |
 | `VITE_GA4_ID` | ⑥의 GA4 측정 ID(`G-`로 시작) [사용자 결정, 2026-12-19] | 공개 값(브라우저에 보임) |
 | `VITE_AMPLITUDE_KEY` | ⑦의 Amplitude **`aha-prod`** 프로젝트 API Key | 공개 값. **Secret Key는 절대 넣지 않음** |
-| `VITE_ANALYTICS_ENABLED` | `true` | 아님 |
-| `VITE_APP_ENV` | `production` (공통 속성 `app_env`) | 아님 |
+| `VITE_ANALYTICS_ENABLED` | 운영은 `true`, 검수는 `false` | 아님 |
+| `VITE_APP_ENV` | 운영은 `production`, 검수는 `preview` | 아님 |
+| `VITE_QA_URL` | 운영에만 검수 주소 지정. 검수에는 넣지 않음 | 아님 |
 
 - [ ] 데모 프로젝트 `aha-prototype`에는 `VITE_APP_MODE=demo`만(또는 비움). 서버 변수도, **분석 변수도 넣지 않아요**(넣어도 데모 모드에서는 코드가 꺼 둬요, 5.5절).
 - [ ] 새 프로젝트의 **Preview에는 아무 값도 넣지 않아요**(미리보기는 데모로 빌드되고 실제 DB·분석 데이터를 건드리지 않게).
@@ -740,7 +765,7 @@ pnpm dev          # 지금처럼 데모 모드(5190)
 
 **⑤ 첫 배포 뒤**
 - [ ] `<새 주소>/api/health` 200, `<새 주소>/api/a/b` JSON 404.
-- [ ] 관리자 이메일로 처음 로그인 → 프로필 등록에서 본인 유형 고르기 → 회원 관리에 관리자 표시 확인(역할이 ADMIN으로 만들어졌는지). 대안 방식이면 이때 SQL로 지정.
+- [ ] 구글로 처음 가입 → 해당 DB에서 `member.role=ADMIN` 직접 지정 → 화면을 새로고침해 관리자 표시 확인. `ADMIN_EMAILS`는 사용하지 않아요. 운영과 검수에서 각각 확인해요.
 - [ ] 되돌리기 방법 확인: Vercel Instant Rollback(Hobby는 바로 전 배포로만). DB는 함께 안 돌아가요.
 - [ ] GA4 실시간 보고서와 Amplitude `aha-prod` 사용자 조회에 내 방문이 보이는지(8.3의 10).
 
@@ -824,3 +849,11 @@ pnpm dev          # 지금처럼 데모 모드(5190)
 | ANALYTICS 1절 4번 | "수강생/관리자 역할 구분은 없어요(운영은 관리자 계정 하나)" | 유형·역할 분리(2.5·2.6절)에 맞춰 문장 고침 |
 | ANALYTICS 9.2절 3번·9.3절 표 [사용자 결정, 2026-12-19] | Preview·로컬에 `aha-dev` 키 | 미리보기는 데모로 빌드돼 분석이 꺼지므로 `aha-dev`는 **로컬 확인용만**. `VITE_APP_ENV`의 `preview` 값은 쓰이지 않음 |
 | ANALYTICS 9절 머리말 | "관리자이 함께 쓰는" (오타) | "관리자가 함께 쓰는" |
+
+### 2026-12-19 첫 운영 배포 기록
+
+- 운영 프로젝트 `aha-sesac`, Node24/Vite, DB 마이그레이션 001~007 적용.
+- Vercel 실행 환경은 CommonJS에서 ESM 모듈을 불러오는 기능이 기본 비활성이라 `sanitize-html` → `htmlparser2` 로딩이 실패했어요. Production의 `NODE_OPTIONS=--experimental-require-module`로 해결. 라이브러리·정리 규칙은 그대로예요.
+- 배포 입력에 로컬 DB·비밀 파일이 포함되지 않도록 `.vercelignore` 추가. 데모 `.vercel/project.json` 연결 유지, CLI `--project aha-sesac`로 배포.
+- QA 브라우저는 `?analytics=off`로 열어 수집 중지. 상세 사용법은 ANALYTICS.md 마지막 절.
+- 테스트 334개·타입 검사 통과. 운영 홈/health/bootstrap 200, 비로그인 잘못된 공고 404, robots/noindex, OAuth 시작 200 및 Google 콜백 주소 확인. 실제 Google 계정으로 가입과 관리자 지정은 사용자 로그인 후 확인 필요.
