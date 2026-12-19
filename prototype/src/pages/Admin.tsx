@@ -46,9 +46,9 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
   )
 }
 
-type Row = { platform: string; platformEtc?: string; collectedAt: string; deletedAt?: string }
+type Row = { platform: string; platformEtc?: string; collectedAt: string; hidden: boolean; deletedAt?: string }
 
-/** 플랫폼별 등록 현황: 전체 수 · 최근 7일 등록 수 · 마지막 등록 시각 */
+/** 플랫폼별 등록 현황: 게시 중 건수(숨긴 것 빼고) · 최근 7일 등록 수 · 마지막 등록 시각(SPEC ADMIN-05) */
 function PlatformTable({ title, list, items, name }: { title: string; list: [string, string][]; items: Row[]; name: (c: string) => string }) {
   const live = items.filter((x) => !x.deletedAt)
   const since = Date.now() - WEEK_MS
@@ -56,15 +56,16 @@ function PlatformTable({ title, list, items, name }: { title: string; list: [str
     <section className="plat-block">
       <h2>{title}</h2>
       <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>플랫폼</th><th>전체</th><th>최근 7일 등록</th><th>마지막 등록</th></tr></thead>
+        <thead><tr><th>플랫폼</th><th>게시 중</th><th>최근 7일 등록</th><th>마지막 등록</th></tr></thead>
         <tbody>{list.map(([code]) => {
           const mine = live.filter((x) => x.platform === code)
           const last = mine.map((x) => x.collectedAt).sort().at(-1)
           const recent = mine.filter((x) => new Date(x.collectedAt).getTime() >= since).length
+          const on = mine.filter((x) => !x.hidden).length
           return (
             <tr key={code}>
               <td className="t">{name(code)}</td>
-              <td>{mine.length ? `${mine.length}건` : <span className="muted">-</span>}</td>
+              <td>{mine.length ? `${on}건` : <span className="muted">-</span>}</td>
               <td>{recent ? `${recent}건` : <span className="muted">-</span>}</td>
               <td className="muted">{last ? short(last) : '아직 없어요'}</td>
             </tr>
@@ -302,7 +303,7 @@ function UsersAdmin() {
             <tr key={u.id} className={active ? '' : 'hidden-row'}>
               <td className="t"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar user={u} size="xs" />{name}</span></td>
               <td>{u.type
-                ? <select className="select sel-sm" aria-label={`${name} 회원 구분`} value={u.type} onChange={(e) => changeType(u.id, name, e.target.value as UserType, u.profile)}>
+                ? <select className="select sel-sm" aria-label={`${name} 회원 구분`} value={u.type} disabled={!u.profile} onChange={(e) => changeType(u.id, name, e.target.value as UserType, u.profile)}>
                     {TYPES.map((t) => <option key={t} value={t}>{USER_TYPE_NAME[t]}</option>)}
                   </select>
                 : <span className="muted">-</span>}</td>

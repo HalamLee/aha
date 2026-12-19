@@ -185,7 +185,8 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       editDb((d) => {
         let db = d
         if (c.status) db = A.setUserStatus(db, id, c.status)
-        if (c.type) db = A.setUserType(db, id, c.type)
+        // 서버와 같아요: 회원 구분은 프로필을 등록한 회원만 바꿔요
+        if (c.type && db.users.find((u) => u.id === id)?.profile) db = A.setUserType(db, id, c.type)
         if (c.role) db = A.setUserRole(db, id, c.role)
         return db
       })
