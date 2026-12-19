@@ -44,8 +44,6 @@ export const authorName = (db: Db, item: { authorId: string; asAdmin?: boolean }
 /** 수정 권한: 내 이름으로 쓴 글은 쓴 사람만, 관리자 모드로 쓴 글·댓글은 관리자 누구나 */
 export const canEdit = (me: User | undefined, item: { authorId: string; asAdmin?: boolean }) =>
   !!me && (item.asAdmin ? me.isAdmin : me.id === item.authorId)
-/** 아바타 글자: 성을 뺀 이름의 첫 글자("송유진" → "유") */
-export const initialOf = (name: string) => (name.length >= 3 ? name[1] : name[0] ?? '?')
 
 /** 최신순, 삭제 제외 */
 export const visiblePosts = (db: Db): Post[] =>

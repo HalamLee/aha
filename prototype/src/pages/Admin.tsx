@@ -356,7 +356,8 @@ function ApprovalsAdmin() {
           const t = u.requestedType ?? typeOf(u)
           return (
             <li key={u.id} className="card">
-              <Avatar user={u} size="sm" />
+              {/* 프로필 전이면 구글 계정 이름의 첫 글자도 보이지 않게 "?"로 둬요 */}
+              <Avatar user={u.profile ? u : undefined} size="sm" />
               <div className="who">
                 <b style={u.profile ? undefined : { color: 'var(--color-text-muted)' }}>{name}</b>
                 <span><span className={`tag ${USER_TYPE_TAG[t]}`}>{USER_TYPE_NAME[t]}</span>{u.requestedAt ? `신청 ${short(u.requestedAt)}` : ''}</span>

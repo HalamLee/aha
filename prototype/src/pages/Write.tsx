@@ -8,6 +8,7 @@ import { CATEGORY_HELP, type Category } from '../mock'
 import { navigate, replace, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { canEdit } from '../store/selectors'
+import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR } from '../lib/textRules'
 
 // 편집기(Tiptap)는 글쓰기·수정 화면에서만 쓰니까 그때 내려받아요(첫 화면이 무거워지지 않게)
@@ -62,11 +63,8 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   }
 
   const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) || (adminMode && pinned !== !!editing.pinned) : !!((!adminMode && cat) || title.trim() || hasText || pinned)
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => { if (dirty) e.preventDefault() }
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  // 작성 중에 메뉴·링크·뒤로 가기로 나가려 하면 확인을 받아요(SPEC 3절). 새로고침·탭 닫기는 브라우저 확인 창이에요
+  const allowLeave = useLeaveGuard(dirty, (go) => ui.confirm({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: go }))
 
   if (!ok) return null
   if (editId && (!editing || !canEdit(me, editing))) {
@@ -81,11 +79,8 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   const valid = !errs.cat && !errs.title && !errs.body
   const backTo = editing ? `/board/${editing.id}` : adminMode ? '/admin/notices' : '/board'
 
-  const leave = (e: MouseEvent) => {
-    e.preventDefault()
-    if (!dirty) return navigate(backTo)
-    ui.confirm({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: () => navigate(backTo) })
-  }
+  // [취소]·돌아가기도 주소가 바뀌니 작성 중이면 위의 나가기 확인이 물어요
+  const leave = (e: MouseEvent) => { e.preventDefault(); navigate(backTo) }
   const submit = async (e?: FormEvent) => {
     e?.preventDefault()
     setTried(true)
@@ -100,6 +95,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
       // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 둬요(QA-ERR-02)
       try { await act.updatePost(editing.id, input) } catch { return }
       track('post_update', { post_id: editing.id, post_category: cat })
+      allowLeave()
       navigate(`/board/${editing.id}`)
       ui.toast('저장했어요')
     } else {
@@ -107,6 +103,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
       try { newId = await act.createPost({ ...input, asAdmin: adminMode }) } catch { return }
       // 서버가 저장을 마친 뒤에만 보내요(실패하면 위에서 멈춰요). 제목·본문은 길이만 보내요
       track('post_create', { post_id: newId, post_category: cat, title_length: tLen, body_length: bLen, has_link: /<a[\s>]/i.test(input.body), as_admin: adminMode })
+      allowLeave()
       navigate(`/board/${newId}`)
       ui.toast(adminMode ? '공지를 등록했어요' : '글을 올렸어요')
     }
