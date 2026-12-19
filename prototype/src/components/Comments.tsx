@@ -3,7 +3,8 @@ import type { Comment, Post } from '../mock'
 import { track } from '../lib/analytics'
 import { focusComment } from '../lib/notifications'
 import { useRoute } from '../lib/router'
-import { relTime } from '../lib/time'
+import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR } from '../lib/textRules'
+import { fullTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { ADMIN_NAME, authorLabel, authorName, authorOf, canEdit, displayName, heartsOf, threadsOf } from '../store/selectors'
 import { Avatar, charLen, Linkify } from './bits'
@@ -34,6 +35,7 @@ function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel =
   const [v, setV] = useState(initial)
   const [asAdmin, setAsAdmin] = useState(asChoice?.defaultAdmin ?? false)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
   const n = charLen(v)
   // 처음 열릴 때 커서를 글 끝(@이름 뒤)에 둬요
@@ -48,11 +50,23 @@ function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel =
     const chars = [...raw]
     if (chars.length > MAX) { setV(chars.slice(0, MAX).join('')); ui.toast(`댓글은 ${MAX.toLocaleString()}자까지만 쓸 수 있어서 넘는 부분은 잘랐어요`) }
     else setV(raw)
+    setError('')
+  }
+  const send = async () => {
+    // 붙여 넣을 때 섞인 해가 없는 숨은 글자는 지우고 보내요. 지우고 나면 비거나, 방향 뒤집기 같은 글자가 남으면 보내지 않고 알려요(SECURITY-REVIEW 재검증 2)
+    const body = cleanText(v)
+    if (!body) { setError('필수 항목이에요'); ref.current?.focus(); return }
+    if (hasHiddenChar(body)) { setError(HIDDEN_CHAR_ERROR); ref.current?.focus(); return }
+    // 서버가 받은 뒤에만 입력을 비워요. 실패하면 쓴 글을 그대로 둬요(QA-ERR-02)
+    setBusy(true)
+    const ok = await onSubmit(body, asAdmin).finally(() => setBusy(false))
+    if (ok) setV('')
   }
   return (
     <div className="box">
-      <textarea ref={ref} aria-label="댓글 입력" placeholder={placeholder} value={v}
+      <textarea ref={ref} aria-label="댓글 입력" placeholder={placeholder} value={v} aria-invalid={!!error}
         onChange={(e) => change(e.target.value)} />
+      {error && <p className="field-error" role="alert"><Icon name="alert" size="sm" />{error}</p>}
       <div className="bar">
         <span className="bar-left">
           {asChoice && <AsSelect myName={asChoice.myName} value={asAdmin} onChange={setAsAdmin} />}
@@ -60,12 +74,7 @@ function Composer({ initial = '', placeholder, onSubmit, onCancel, submitLabel =
         </span>
         <span style={{ display: 'flex', gap: 6 }}>
           {onCancel && <button className="btn btn-ghost btn-sm" onClick={onCancel}>취소</button>}
-          <button className="btn btn-primary btn-sm" disabled={n === 0 || busy} onClick={async () => {
-            // 서버가 받은 뒤에만 입력을 비워요. 실패하면 쓴 글을 그대로 둬요(QA-ERR-02)
-            setBusy(true)
-            const ok = await onSubmit(v.trim(), asAdmin).finally(() => setBusy(false))
-            if (ok) setV('')
-          }}>{submitLabel}</button>
+          <button className="btn btn-primary btn-sm" disabled={n === 0 || busy} onClick={send}>{submitLabel}</button>
         </span>
       </div>
     </div>
@@ -105,8 +114,11 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
     onOk: () => {
       const by = mine ? 'author' : 'admin'
       const hasReplies = db.comments.some((x) => x.parentId === c.id)
-      act.deleteComment(c.id, by).then(() => track('comment_delete', { post_id: post.id, is_reply: !!c.parentId, deleted_by: by, has_replies: hasReplies }), () => {})
-      ui.toast('삭제했어요')
+      // 서버가 지운 뒤에만 토스트해요. 실패하면 저장소가 실패 토스트 하나만 띄워요
+      act.deleteComment(c.id, by).then(() => {
+        track('comment_delete', { post_id: post.id, is_reply: !!c.parentId, deleted_by: by, has_replies: hasReplies })
+        ui.toast('삭제했어요')
+      }, () => {})
     },
   })
 
@@ -119,7 +131,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
         <div className="head">
           {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, c.authorId)}</span>}
           {c.authorId === post.authorId && !!c.asAdmin === !!post.asAdmin && <span className="badge-author">작성자</span>}
-          <time dateTime={c.createdAt}>{relTime(c.createdAt)}</time>
+          <time dateTime={c.createdAt}>{fullTime(c.createdAt)}</time>
           {c.updatedAt && <span className="edited">(수정됨)</span>}
           {(editable || state === 'admin') && !editing && (
             <span className="more-wrap-c">

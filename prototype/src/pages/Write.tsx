@@ -8,6 +8,7 @@ import { CATEGORY_HELP, type Category } from '../mock'
 import { navigate, replace, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { canEdit } from '../store/selectors'
+import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR } from '../lib/textRules'
 
 // 편집기(Tiptap)는 글쓰기·수정 화면에서만 쓰니까 그때 내려받아요(첫 화면이 무거워지지 않게)
 const RichEditor = lazy(() => import('../components/RichEditor'))
@@ -16,6 +17,8 @@ const RichEditor = lazy(() => import('../components/RichEditor'))
 // 관리자 모드(?as=admin, 관리자 화면의 [공지 등록]): 카테고리는 공지로 정해지고 "관리자"로 올라가요. 일반 글쓰기에서는 공지를 고를 수 없어요.
 
 const CATS: Category[] = ['free', 'meetup', 'info', 'ask']
+/** 필수 칸 오류 문구(SPEC 3절 "필수 칸 검증", QA-BOARD-07) */
+const REQUIRED = '필수 항목이에요'
 
 /** 로그인·프로필이 없으면 거쳐 갈 곳으로 보내요 (AUTH-04) */
 export function useNeedProfile(next: string) {
@@ -71,7 +74,10 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   }
 
   const tLen = charLen(title)
-  const errs = { cat: !cat, title: tLen < 2, body: !hasText }
+  // 붙여 넣을 때 섞인 해가 없는 숨은 글자는 지우고 봐요. 방향 뒤집기 같은 글자는 저장 전에 알려요(SECURITY-REVIEW 재검증 2)
+  const cleanTitle = cleanText(title)
+  const titleError = !cleanTitle ? REQUIRED : charLen(cleanTitle) < 2 ? '제목은 2자 이상 적어 주세요' : hasHiddenChar(cleanTitle) ? HIDDEN_CHAR_ERROR : ''
+  const errs = { cat: !cat, title: !!titleError, body: !hasText }
   const valid = !errs.cat && !errs.title && !errs.body
   const backTo = editing ? `/board/${editing.id}` : adminMode ? '/admin/notices' : '/board'
 
@@ -89,7 +95,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
       document.querySelector<HTMLElement>(first)?.focus()
       return
     }
-    const input = { category: cat, title: title.trim(), body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
+    const input = { category: cat, title: cleanTitle, body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
     if (editing) {
       // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 둬요(QA-ERR-02)
       try { await act.updatePost(editing.id, input) } catch { return }
@@ -134,14 +140,14 @@ export default function Write({ route, editId }: { route: Route; editId?: string
               </label>
             ))}
           </div>
-          {tried && errs.cat && <p className="field-error"><Icon name="alert" size="sm" />카테고리를 골라 주세요</p>}
+          {tried && errs.cat && <p className="field-error"><Icon name="alert" size="sm" />{REQUIRED}</p>}
         </fieldset>
         )}
         <div className="field">
           <label className="label" htmlFor="tt">제목<span className="req">*</span></label>
           <input className="input" id="tt" value={title} aria-invalid={tried && errs.title} placeholder="무엇에 대한 글인지 한 줄로 적어 주세요"
             onChange={(e) => setTitle(clip(e.target.value.replace(/\n/g, ''), 100, '제목은 100자까지만 쓸 수 있어요'))} />
-          {tried && errs.title && <p className="field-error"><Icon name="alert" size="sm" />제목은 2자 이상 적어 주세요</p>}
+          {tried && errs.title && <p className="field-error"><Icon name="alert" size="sm" />{titleError}</p>}
           <p className={`count${tLen >= 100 ? ' over' : ''}`}>{tLen} / 100</p>
         </div>
         <div className="field">
@@ -150,7 +156,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
             <RichEditor id="bd" initialHtml={initialBody} invalid={tried && errs.body} notify={(m) => ui.toast(m)} onReady={setBaseBody}
               onChange={(html, n, text) => { setBody(html); setBLen(n); setHasText(text) }} />
           </Suspense>
-          {tried && errs.body && <p className="field-error"><Icon name="alert" size="sm" />본문을 적어 주세요</p>}
+          {tried && errs.body && <p className="field-error"><Icon name="alert" size="sm" />{REQUIRED}</p>}
           <p className={`count${bLen >= BODY_LIMIT ? ' over' : ''}`} aria-live="polite">{bLen.toLocaleString()} / 5,000</p>
         </div>
       </form>

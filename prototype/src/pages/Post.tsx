@@ -75,8 +75,11 @@ export default function PostPage({ id }: { id: string }) {
     onOk: () => {
       const by = mine ? 'author' : 'admin'
       const comments = db.comments.filter((c) => c.postId === post.id && !c.deletedAt).length
-      act.deletePost(post.id, by).then(() => track('post_delete', { post_id: post.id, post_category: post.category, deleted_by: by, comment_count: comments }), () => {})
-      navigate('/board'); ui.toast('삭제했어요')
+      // 서버가 지운 뒤에만 이동·토스트해요. 실패하면 이 글에 그대로 있고 저장소가 실패 토스트 하나만 띄워요
+      act.deletePost(post.id, by).then(() => {
+        track('post_delete', { post_id: post.id, post_category: post.category, deleted_by: by, comment_count: comments })
+        navigate('/board'); ui.toast('삭제했어요')
+      }, () => {})
     },
   })
 

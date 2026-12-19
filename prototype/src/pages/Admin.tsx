@@ -329,17 +329,18 @@ function ApprovalsAdmin() {
   const ui = useUi()
   const after = useAfter()
   const rows = pendingUsers(db)
-  const decide = (id: string, name: string, decision: ApprovalDecision) => {
+  /** who는 "김하늘님"처럼 토스트·확인 창에 들어가는 말 */
+  const decide = (id: string, who: string, decision: ApprovalDecision) => {
     const u = rows.find((r) => r.id === id)
     // 처리가 서버에서 끝난 뒤에만. 누구인지는 보내지 않고 결과와 신청한 구분만 보내요(ANALYTICS 4.1 approval_resolved)
     const sent = (work: Promise<unknown>, result: string) => work.then(() => track('approval_resolved', { result, requested_type: (u?.requestedType ?? u?.type ?? '').toLowerCase() }), () => {})
-    const done = { approve: `${name}님을 승인했어요`, student: `${name}님을 수강생으로 바꿔 승인했어요`, reject: `${name}님의 신청을 거절했어요` }[decision]
+    const done = { approve: `${who}을 승인했어요`, student: `${who}을 수강생으로 바꿔 승인했어요`, reject: `${who}의 신청을 거절했어요` }[decision]
     if (decision !== 'reject') {
       const work = act.decideApproval(id, decision)
       sent(work, decision === 'student' ? 'approve_as_student' : 'approve')
       return after(work, done)
     }
-    ui.confirm({ title: `${name}님의 신청을 거절할까요?`, desc: '거절하면 본인이 회원 구분을 다시 골라요. 수강생을 고르면 바로 가입돼요.', ok: '거절', onOk: () => { const work = act.decideApproval(id, 'reject'); sent(work, 'reject'); after(work, done) } })
+    ui.confirm({ title: `${who}의 신청을 거절할까요?`, desc: '거절하면 본인이 회원 구분을 다시 골라요. 수강생을 고르면 바로 가입돼요.', ok: '거절', onOk: () => { const work = act.decideApproval(id, 'reject'); sent(work, 'reject'); after(work, done) } })
   }
   return (
     <>
@@ -348,19 +349,23 @@ function ApprovalsAdmin() {
         <Empty icon="idcard" title="승인을 기다리는 사람이 없어요" desc="강사·매니저로 가입 신청이 오면 여기에 보여요." />
       ) : (
         <ul className="approval-list">{rows.map((u) => {
-          const name = displayName(u)
+          // 프로필을 아직 안 만든 대기자는 구글 계정 이름 대신 "프로필 등록 전"이에요(SPEC ADMIN 가입 승인 표)
+          const name = u.profile ? displayName(u) : '프로필 등록 전'
+          const who = u.profile ? `${name}님` : '프로필 등록 전 회원'
+          const status = u.profile?.status.trim()
           const t = u.requestedType ?? typeOf(u)
           return (
             <li key={u.id} className="card">
               <Avatar user={u} size="sm" />
               <div className="who">
-                <b>{name}</b>
+                <b style={u.profile ? undefined : { color: 'var(--color-text-muted)' }}>{name}</b>
                 <span><span className={`tag ${USER_TYPE_TAG[t]}`}>{USER_TYPE_NAME[t]}</span>{u.requestedAt ? `신청 ${short(u.requestedAt)}` : ''}</span>
+                {status && <span>{status}</span>}
               </div>
               <div className="acts">
-                <button className="btn btn-primary btn-sm" onClick={() => decide(u.id, name, 'approve')}>승인</button>
-                <button className="btn btn-secondary btn-sm" onClick={() => decide(u.id, name, 'student')}>수강생으로 바꿔 승인</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => decide(u.id, name, 'reject')}>거절</button>
+                <button className="btn btn-primary btn-sm" onClick={() => decide(u.id, who, 'approve')}>승인</button>
+                <button className="btn btn-secondary btn-sm" onClick={() => decide(u.id, who, 'student')}>수강생으로 바꿔 승인</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => decide(u.id, who, 'reject')}>거절</button>
               </div>
             </li>
           )

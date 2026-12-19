@@ -29,9 +29,6 @@ export function fullTime(iso: string): string {
   return `${yymmdd(a)} ${clock(a)}`
 }
 
-/** Comments.tsx가 쓰는 이름이에요. 댓글은 상세 화면이라 날짜와 시각을 모두 보여요(SPEC 3절) */
-export const relTime = fullTime
-
 /** "26.12.18" */
 export const dateOnly = (iso: string) => yymmdd(parts(new Date(iso)))
 
