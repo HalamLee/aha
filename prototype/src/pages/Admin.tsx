@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Avatar, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
 import { track } from '../lib/analytics'
-import { dateOnly, deadlineOf, stampTime } from '../lib/time'
+import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
-import { displayName, failedSources, pendingUsers, typeOf, visiblePosts } from '../store/selectors'
+import { displayName, failedSources, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
 
@@ -76,6 +76,38 @@ function PlatformTable({ title, list, items, name }: { title: string; list: [str
   )
 }
 
+/** 최근 7일 새 가입자: 수강생은 승인 없이 들어와서, 모르는 사람은 회원 관리로 넘어가 정지해요. 이메일은 보이지 않아요 */
+function NewMembers() {
+  const { db } = useStore()
+  const rows = recentSignups(db)
+  return (
+    <section className="card new-members" aria-labelledby="new-members-title">
+      <h2 id="new-members-title">최근 7일 새 가입자 <span>{rows.length}명</span></h2>
+      {rows.length === 0 ? <p className="help">최근 7일 동안 새로 가입한 사람이 없어요</p> : (
+        <ul>{rows.map((u) => {
+          const type = typeOf(u)
+          const status = memberStatusName(u)
+          // 프로필 전이면 구글 계정 이름도, 그 첫 글자도 보이지 않게 해요(가입 승인 목록과 같아요)
+          return (
+            <li key={u.id}>
+              <Avatar user={u.profile ? u : undefined} size="sm" />
+              <div className="who">
+                <b>{u.profile ? displayName(u) : '프로필 등록 전'}</b>
+                <span>
+                  <span className={`tag ${USER_TYPE_TAG[type]}`}>{USER_TYPE_NAME[type]}</span>
+                  {status !== '이용 중' && <span className="status stop">{status}</span>}
+                  가입 {fullTime(u.consentedAt!)}
+                </span>
+              </div>
+              <a className="btn btn-secondary btn-sm" href={`#/admin/users?focus=${u.id}`}>회원 관리에서 보기</a>
+            </li>
+          )
+        })}</ul>
+      )}
+    </section>
+  )
+}
+
 function Collect() {
   const { db, demo } = useStore()
   const ui = useUi()
@@ -109,6 +141,7 @@ function Collect() {
           ))}</ul>
         </div>
       )}
+      <NewMembers />
       <PlatformTable title="채용 공고 · 플랫폼별 등록" list={JOB_PLATFORMS} items={db.jobs} name={(c) => jobPlatformName(c)} />
       <PlatformTable title="소식 · 플랫폼별 등록" list={NEWS_PLATFORMS} items={db.news} name={(c) => newsPlatformName(c)} />
       <section className="plat-block">
@@ -268,11 +301,18 @@ function NoticesAdmin() {
 
 const TYPES: UserType[] = ['STUDENT', 'INSTRUCTOR', 'MANAGER']
 
-function UsersAdmin() {
+function UsersAdmin({ focus }: { focus?: string }) {
   const { db, me, act } = useStore()
   const ui = useUi()
   const after = useAfter()
   const rows = db.users.filter((u) => u.consentedAt).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+  // 첫 화면 새 가입자에서 넘어오면 그 줄로 이동해요(강조는 CSS tr.is-focus)
+  const found = rows.some((u) => u.id === focus)
+  useEffect(() => {
+    if (!found) return
+    const raf = requestAnimationFrame(() => document.getElementById(`user-${focus}`)?.scrollIntoView?.({ block: 'center' }))
+    return () => cancelAnimationFrame(raf)
+  }, [focus, found])
   const toggle = (id: string, name: string, active: boolean) => {
     if (!active) return after(act.updateUser(id, { status: 'active' }), `${name}님의 정지를 풀었어요`)
     ui.confirm({ title: `${name}님을 정지할까요?`, desc: '정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요.', ok: '정지', onOk: () => after(act.updateUser(id, { status: 'suspended' }), '정지했어요') })
@@ -300,7 +340,7 @@ function UsersAdmin() {
           const self = u.id === me?.id
           const name = displayName(u)
           return (
-            <tr key={u.id} className={active ? '' : 'hidden-row'}>
+            <tr key={u.id} id={`user-${u.id}`} className={[active ? '' : 'hidden-row', u.id === focus ? 'is-focus' : ''].join(' ').trim()}>
               <td className="t"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar user={u} size="xs" />{name}</span></td>
               <td>{u.type
                 ? <select className="select sel-sm" aria-label={`${name} 회원 구분`} value={u.type} disabled={!u.profile} onChange={(e) => changeType(u.id, name, e.target.value as UserType, u.profile)}>
@@ -310,7 +350,7 @@ function UsersAdmin() {
               <td>{u.isAdmin ? <span className="tag tag-outline">관리자</span> : <span className="muted">일반</span>}</td>
               <td className="muted">{dateOnly(u.joinedAt)}</td>
               <td>{u.profile ? '등록' : <span className="muted">미등록</span>}</td>
-              <td><span className={`status${active && u.approval !== 'rejected' ? '' : ' stop'}`}>{!active ? '정지' : u.approval === 'pending' ? '승인 대기' : u.approval === 'rejected' ? '거절' : '이용 중'}</span></td>
+              <td><span className={`status${active && u.approval !== 'rejected' ? '' : ' stop'}`}>{memberStatusName(u)}</span></td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 {!self && <button className="btn btn-ghost btn-sm" onClick={() => changeRole(u.id, name, u.isAdmin)}>{u.isAdmin ? '관리자 해제' : '관리자 지정'}</button>}
                 {!self && !u.isAdmin && <button className={`btn ${active ? 'btn-danger' : 'btn-secondary'} btn-sm`} onClick={() => toggle(u.id, name, active)}>{active ? '정지' : '정지 풀기'}</button>}
@@ -377,7 +417,7 @@ function ApprovalsAdmin() {
   )
 }
 
-export default function Admin({ path, id }: { path: string; id?: string }) {
+export default function Admin({ path, id, focus }: { path: string; id?: string; focus?: string }) {
   let body: ReactNode
   if (path === '/admin') body = <Collect />
   else if (path === '/admin/jobs') body = <JobsAdmin />
@@ -386,6 +426,6 @@ export default function Admin({ path, id }: { path: string; id?: string }) {
   else if (path === '/admin/approvals') body = <ApprovalsAdmin />
   else if (path === '/admin/news') body = <NewsAdmin />
   else if (path === '/admin/news/new' || (id && path.startsWith('/admin/news/'))) body = <NewsForm key={path} id={id} />
-  else body = <UsersAdmin />
+  else body = <UsersAdmin focus={focus} />
   return <AdminShell path={path}>{body}</AdminShell>
 }

@@ -60,16 +60,23 @@ export const ADMIN_ID = 's01' // 데모 "관리자" 상태
 export const NEWBIE_ID = 'n01' // 데모 "프로필 미등록" 상태
 export const PENDING_ID = 'i02' // 데모 "승인 대기" 상태
 
+// 관리자 첫 화면 "최근 7일 새 가입자"에 언제 열어도 몇 명이 보이게, 이 더미들의 가입 시각은 며칠 전(오늘 기준)이에요
+const RECENT_DAYS: Record<string, number> = { i02: 1, u20: 2, u19: 4 }
+const joined = (r: { id: string; reg: string }) => {
+  const days = RECENT_DAYS[r.id]
+  return days ? new Date(Date.now() - days * 86_400_000).toISOString() : iso(r.reg)
+}
+
 export const seedUsers = (): User[] => [
   ...rows.map((r, i) => ({
     id: r.id, googleName: r.name, email: `member${String(i + 1).padStart(2, '0')}@example.com`,
-    role: r.admin ? 'ADMIN' as const : 'MEMBER' as const, type: 'STUDENT' as const, approval: 'approved' as const, requestedType: 'STUDENT' as const, isAdmin: !!r.admin, status: 'active' as const, consentedAt: iso(r.reg),
-    joinedAt: iso(r.reg), tone: r.tone, profile: toProfile(r, i),
+    role: r.admin ? 'ADMIN' as const : 'MEMBER' as const, type: 'STUDENT' as const, approval: 'approved' as const, requestedType: 'STUDENT' as const, isAdmin: !!r.admin, status: 'active' as const, consentedAt: joined(r),
+    joinedAt: joined(r), tone: r.tone, profile: toProfile(r, i),
   })),
   ...staffRows.map((r, k) => ({
     id: r.id, googleName: r.name, email: r.email, role: 'MEMBER' as const, type: r.type, isAdmin: false, status: 'active' as const,
-    approval: r.pending ? 'pending' as const : 'approved' as const, requestedType: r.type, ...(r.pending ? { requestedAt: iso(r.reg) } : {}),
-    consentedAt: iso(r.reg), joinedAt: iso(r.reg), tone: r.tone,
+    approval: r.pending ? 'pending' as const : 'approved' as const, requestedType: r.type, ...(r.pending ? { requestedAt: joined(r) } : {}),
+    consentedAt: joined(r), joinedAt: joined(r), tone: r.tone,
     profile: { name: r.name, status: r.status, photo: makeAvatar(rows.length + k, r.gender), registeredAt: iso(r.reg), updatedAt: iso(r.reg) } satisfies Profile,
   })),
   { id: NEWBIE_ID, googleName: '김하윤', email: 'newbie@example.com', role: 'MEMBER' as const, isAdmin: false, status: 'active' as const, joinedAt: iso('2026-12-18T08:30'), tone: 5 },

@@ -20,6 +20,15 @@ export const typeOf = (u?: User): UserType => u?.type ?? 'STUDENT'
 /** 관리자 화면 가입 승인 목록: 승인 대기인 사람, 신청 오래된 순 */
 export const pendingUsers = (db: Db): User[] =>
   db.users.filter((u) => u.approval === 'pending').sort((a, b) => (a.requestedAt ?? '').localeCompare(b.requestedAt ?? ''))
+/** 가입 동의를 마친 지 7일이 안 된 회원, 최신순. 관리자 첫 화면(SECURITY-REVIEW M1: 모르는 사람을 빨리 찾아 정지) */
+export function recentSignups(db: Db): User[] {
+  const since = Date.now() - 7 * 86_400_000
+  const at = (u: User) => Date.parse(u.consentedAt ?? '')
+  return db.users.filter((u) => at(u) >= since).sort((a, b) => at(b) - at(a))
+}
+/** 관리자 화면의 회원 상태 */
+export const memberStatusName = (u: User) =>
+  u.status !== 'active' ? '정지' : u.approval === 'pending' ? '승인 대기' : u.approval === 'rejected' ? '거절' : '이용 중'
 /** 강사·매니저로 신청했는데 관리자가 [수강생으로 바꿔 승인]해서, 아직 수강생 프로필을 채우지 않은 사람 */
 export const isConvertedToStudent = (u?: User) =>
   !!u && u.approval !== 'pending' && u.approval !== 'rejected' && typeOf(u) === 'STUDENT' && !!u.requestedType && u.requestedType !== 'STUDENT' && !u.profile

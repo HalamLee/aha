@@ -95,6 +95,15 @@ describe('보는 사람별 users', () => {
     }
   });
 
+  it('가입 시각(joinedAt·consentedAt)은 ADMIN에게만 내려간다(SECURITY-REVIEW M1)', async () => {
+    const { boot, student, manager, instructor, fresh, before, waiting } = await crowd();
+    for (const [who, person] of Object.entries({ student, manager, instructor, fresh, before, waiting })) {
+      const { body } = await boot(person.cookie);
+      for (const key of ['joinedAt', 'consentedAt']) expect(JSON.stringify(body.db), who).not.toContain(`"${key}"`);
+    }
+    expect((await boot()).body.db.users).toEqual([]);
+  });
+
   it('ADMIN 계정도 자기 유형(수강생)으로 회원 목록에 들어 있다', async () => {
     const { boot, byId, student, admin } = await crowd();
     const user = byId((await boot(student.cookie)).body.db.users)[admin.id];

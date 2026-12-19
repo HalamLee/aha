@@ -1,6 +1,6 @@
 import { act as settle } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { UiProvider } from '../components/Ui'
 import { JOB_PLATFORMS, jobPlatformName } from '../mock'
 import { useStore } from '../store/context'
@@ -8,13 +8,13 @@ import { DemoStoreProvider } from '../store/DemoStore'
 import type { Store } from '../store/types'
 import Admin from './Admin'
 
-// QA-ADMIN-07(수집 현황은 게시 중 건수) · QA-ADMIN-16(프로필 미등록 회원의 구분은 못 바꿔요)
+// QA-ADMIN-07(수집 현황은 게시 중 건수) · QA-ADMIN-16(프로필 미등록 회원의 구분은 못 바꿔요) · QA-ADMIN-20(최근 7일 새 가입자)
 let root: Root
 let box: HTMLElement
 let store: Store
 
 function Spy() { store = useStore(); return null }
-const open = (path: string) => settle(async () => root.render(<DemoStoreProvider><UiProvider><Spy /><Admin path={path} /></UiProvider></DemoStoreProvider>))
+const open = (path: string, focus?: string) => settle(async () => root.render(<DemoStoreProvider><UiProvider><Spy /><Admin path={path} focus={focus} /></UiProvider></DemoStoreProvider>))
 
 beforeAll(() => { Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }) })
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); box = document.body.appendChild(document.createElement('div')); root = createRoot(box) })
@@ -42,4 +42,50 @@ it('프로필 미등록 회원은 구분 고르기가 꺼져 있고, 데모 저�
   expect(select(bare.googleName).disabled).toBe(true)
   await settle(async () => { await store.act.updateUser(bare.id, { type: 'INSTRUCTOR' }) })
   expect(store.db.users.find((u) => u.id === bare.id)!.type).toBe('STUDENT')
+})
+
+const newcomers = () => box.querySelector('.new-members')!
+
+it('첫 화면 새 가입자는 가입 동의를 마친 최근 7일만 최신순으로 보이고, 이메일은 없어요', async () => {
+  await open('/admin')
+  const since = Date.now() - 7 * 86_400_000
+  const expected = store.db.users.filter((u) => u.consentedAt && Date.parse(u.consentedAt) >= since)
+    .sort((a, b) => Date.parse(b.consentedAt!) - Date.parse(a.consentedAt!))
+  expect(expected.length).toBeGreaterThanOrEqual(3) // 데모 더미 몇 명은 언제 열어도 7일 안이에요
+  const rows = [...newcomers().querySelectorAll('li')]
+  expect(rows.map((li) => li.querySelector('a')!.getAttribute('href'))).toEqual(expected.map((u) => `#/admin/users?focus=${u.id}`))
+  expect(rows.map((li) => li.querySelector('b')!.textContent)).toEqual(expected.map((u) => u.profile?.name ?? '프로필 등록 전'))
+  expect(rows[0]!.textContent).toMatch(/가입 \d{2}\.\d{2}\.\d{2} (오전|오후) \d{1,2}:\d{2}/)
+  expect(newcomers().querySelector('h2')!.textContent).toContain(`${expected.length}명`)
+  expect(newcomers().textContent).not.toContain('@')
+})
+
+it('프로필 전인 새 가입자는 구글 이름 대신 "프로필 등록 전"이에요', async () => {
+  await open('/admin')
+  await settle(async () => store.demo!.setDemo('noprofile')) // 지금 막 동의한 것으로 돼요
+  const bare = store.me!
+  const first = newcomers().querySelector('li')!
+  expect(first.querySelector('b')!.textContent).toBe('프로필 등록 전')
+  expect(first.querySelector('.avatar')!.textContent).toBe('?')
+  expect(first.textContent).not.toContain(bare.googleName)
+})
+
+it('최근 7일 가입자가 없으면 0명과 안내 문구가 보여요', async () => {
+  localStorage.clear()
+  await open('/admin')
+  const later = Date.now() + 30 * 86_400_000
+  const now = vi.spyOn(Date, 'now').mockReturnValue(later)
+  await open('/admin') // 30일 뒤에 다시 그려요
+  expect(newcomers().textContent).toContain('0명')
+  expect(newcomers().textContent).toContain('최근 7일 동안 새로 가입한 사람이 없어요')
+  expect(newcomers().querySelector('li')).toBeNull()
+  now.mockRestore()
+})
+
+it('회원 관리로 넘어오면 그 사람 줄이 강조되고, 거기서 정지할 수 있어요', async () => {
+  await open('/admin/users', 'u20')
+  const lit = box.querySelectorAll('tr.is-focus')
+  expect(lit).toHaveLength(1)
+  expect(lit[0]!.id).toBe('user-u20')
+  expect([...lit[0]!.querySelectorAll('button')].map((b) => b.textContent)).toContain('정지')
 })

@@ -50,7 +50,7 @@ function resolve(route: Route, isAdmin: boolean): Screen {
     // 관리자가 아니면 관리자 화면이 있다는 것도 드러내지 않아요 → 404
     const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/notices', '/admin/approvals', '/admin/users'].includes(path)
     const edit = m('/admin/jobs/:id/edit') ?? m('/admin/news/:id/edit')
-    if (isAdmin && (known || edit)) return { title: '관리자', el: <Admin path={path} id={edit?.id} /> }
+    if (isAdmin && (known || edit)) return { title: '관리자', el: <Admin path={path} id={edit?.id} focus={route.query.get('focus') ?? undefined} /> }
   }
   return { title: '페이지를 찾을 수 없어요', el: <NotFound /> }
 }

@@ -1337,3 +1337,13 @@ a.profile-card:hover, a.info-card:hover, .quick-links a:hover { border-color: va
   .notif-panel { animation: none; }
   .comment.notif-focus { animation: none; background: var(--lime-100); box-shadow: 0 0 0 8px var(--lime-100); }
 }
+
+/* 관리자 첫 화면 "최근 7일 새 가입자" */
+.new-members { padding: 16px 20px; margin-bottom: 28px; }
+.new-members h2 { font-size: var(--text-body-lg, 1.125rem); margin-bottom: 8px; }
+.new-members h2 span { font-weight: 600; color: var(--color-text-muted); }
+.new-members li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--color-border); }
+.new-members li:last-child { padding-bottom: 0; }
+.new-members .who { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.new-members .who > span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--color-text-muted); }
+@media (max-width: 767px) { .new-members li { flex-wrap: wrap; } .new-members li > .btn { width: 100%; } }
