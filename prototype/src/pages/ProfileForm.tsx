@@ -232,6 +232,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               <label className="label" htmlFor="nm">이름<span className="req">*</span></label>
               <input className="input" id="nm" value={d.name} aria-invalid={tried && !!errs.name} onChange={(e) => { if ([...e.target.value].length <= 20) set('name', e.target.value) }} />
               {err('name')}
+              <p className={`count${[...d.name].length >= 20 ? ' over' : ''}`}>{charLen(d.name)} / 20</p>
               <p className="help">구글 계정 이름을 미리 넣었어요. 바꿔도 돼요.</p>
             </div>
             {!student && (
@@ -270,7 +271,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               <label className="label" htmlFor="st">상태 메시지<span className="opt">선택</span></label>
               <input className="input" id="st" value={d.status} placeholder="예: 포트폴리오 같이 봐요" aria-invalid={tried && !!errs.status} onChange={(e) => { if ([...e.target.value].length <= 50) set('status', e.target.value) }} />
               {err('status')}
-              <p className="count">{charLen(d.status)} / 50</p>
+              <p className={`count${[...d.status].length >= 50 ? ' over' : ''}`}>{charLen(d.status)} / 50</p>
             </div>
           </section>
           {student && <>
