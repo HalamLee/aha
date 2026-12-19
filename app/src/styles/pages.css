@@ -456,7 +456,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
   .doc-actions .btn { flex: 1 1 100%; }
 }
 
-.filter-empty { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 24px 0; }
+.filter-empty { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; min-height: clamp(220px, 35svh, 340px); padding: 32px 16px; text-align: center; }
 .p1 { display: none; }
 
 /* 채용 카드: 카드 아무 곳이나 누르면 상세로 가요(제목 링크를 카드 전체로 넓힘). 스크랩 버튼은 그 위에 따로 눌려요 */
@@ -617,3 +617,9 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 tr.is-focus td { animation: row-focus 2.8s ease-out; }
 @keyframes row-focus { 0%, 70% { background: var(--lime-100); } }
 @media (prefers-reduced-motion: reduce) { tr.is-focus td { animation: none; background: var(--lime-100); } }
+
+/* 카드·관리 표의 빈 상태는 각 영역 안에서 가운데에 놓아요. */
+.empty-inline { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 144px; padding: 24px 16px; text-align: center; color: var(--color-text-sub); }
+.home-card > .empty-inline { flex: 1; }
+.home-card .hl > .empty-inline { min-height: 144px; justify-content: center; }
+.data-table td.empty-inline-cell { padding: 0; white-space: normal; }

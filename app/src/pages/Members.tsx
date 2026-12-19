@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { hintEntry, memberEntryOf, track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
-import { PendingLock } from '../components/bits'
+import { Empty, PendingLock } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { MemberCard } from '../components/MemberCard'
 import { useUi } from '../components/Ui'
@@ -101,7 +101,7 @@ export function Members({ route }: { route: Route }) {
       {state === 'pending' ? <PendingLock grid="profile-grid" trigger="member_list" /> : state === 'noprofile' ? <LockedGrid next={route.href} /> : (
         <>
           <p className="result">수강생 {list.length}명</p>
-          <div className="member-grid" ref={grid}>{list.slice(0, shown).map((u) => <MemberCard key={u.id} user={u} mine={u.id === me?.id} highlight={lit === u.id} />)}</div>
+          {list.length === 0 ? <Empty icon="users" title="아직 등록된 수강생이 없어요" desc="프로필을 등록한 수강생이 여기에 보여요." /> : <div className="member-grid" ref={grid}>{list.slice(0, shown).map((u) => <MemberCard key={u.id} user={u} mine={u.id === me?.id} highlight={lit === u.id} />)}</div>}
           {shown < list.length && <div ref={more} className="grid-more" aria-hidden="true" />}
         </>
       )}

@@ -2,7 +2,8 @@ import { act as settle } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { UiProvider } from '../components/Ui'
-import { JOB_PLATFORMS, jobPlatformName } from '../mock'
+import { LiveStoreProvider } from '../live/LiveStore'
+import { ADMIN_ID, createSeed, JOB_PLATFORMS, jobPlatformName } from '../mock'
 import { useStore } from '../store/context'
 import { DemoStoreProvider } from '../store/DemoStore'
 import type { Store } from '../store/types'
@@ -88,4 +89,43 @@ it('회원 관리로 넘어오면 그 사람 줄이 강조되고, 거기서 정�
   expect(lit).toHaveLength(1)
   expect(lit[0]!.id).toBe('user-u20')
   expect([...lit[0]!.querySelectorAll('button')].map((b) => b.textContent)).toContain('정지')
+})
+
+
+it.each([['/admin/jobs', 'jobs', '채용 공고'], ['/admin/news', 'news', '소식']])('관리 목록 %s이 비어 있으면 등록 안내를 보여요', async (path, list, label) => {
+  const db = createSeed()
+  if (list === 'jobs') db.jobs = []
+  else db.news = []
+  localStorage.setItem('aha-prototype:v1', JSON.stringify({ db, userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))
+  await open(path)
+  const cell = box.querySelector('tbody .empty-inline-cell')!
+  expect(cell.getAttribute('colspan')).toBe('7')
+  expect(cell.textContent).toContain(`아직 등록한 ${label}`)
+})
+
+/** 원티드에 게시 중 1건 + 숨김 1건 */
+function oneShownOneHidden() {
+  const db = createSeed()
+  const base = db.jobs.find((j) => j.platform === 'wanted' && !j.deletedAt)!
+  db.jobs = [{ ...base, id: 'shown', hidden: false }, { ...base, id: 'hid', hidden: true }]
+  return db
+}
+const wantedCount = () => [...box.querySelectorAll<HTMLTableRowElement>('.plat-block tbody tr')].find((r) => r.cells[0]!.textContent === jobPlatformName('wanted'))!.cells[1]!.textContent
+const jobsLink = () => box.querySelector('a[href="#/admin/jobs"] span')!.textContent
+
+it('데모: 플랫폼 표의 게시 중 건수는 숨긴 글을 빼고, 아래 줄의 게시 중·숨김과 맞아요', async () => {
+  localStorage.setItem('aha-prototype:v1', JSON.stringify({ db: oneShownOneHidden(), userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))
+  await open('/admin')
+  expect(wantedCount()).toBe('1건')
+  expect(jobsLink()).toBe('게시 중 1 · 숨김 1')
+})
+
+it('실제 모드: 서버가 관리자에게 주는 숨긴 글도 게시 중 건수에서 빠져요', async () => {
+  const { jobs } = oneShownOneHidden()
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ me: null, db: { users: [], posts: [], comments: [], hearts: {}, scraps: [], jobs, news: [], sources: [] } })))
+  await settle(async () => root.render(<LiveStoreProvider><UiProvider><Admin path="/admin" /></UiProvider></LiveStoreProvider>))
+  await settle(async () => { await new Promise((r) => setTimeout(r, 30)) })
+  expect(wantedCount()).toBe('1건')
+  expect(jobsLink()).toBe('게시 중 1 · 숨김 1')
+  vi.unstubAllGlobals()
 })

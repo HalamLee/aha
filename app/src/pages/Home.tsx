@@ -42,7 +42,7 @@ function BoardCard() {
   return (
     <section className="card home-card">
       <SectionHead icon="message" title="게시판 최신 글" to="/board" section="board_card" />
-      {posts.length === 0 ? <p className="help" style={{ padding: '12px 0 16px' }}>첫 글을 남겨 주세요</p> : (
+      {posts.length === 0 ? <p className="help empty-inline">첫 글을 남겨 주세요</p> : (
         <ul className="hl">
           {posts.map((p) => (
             <li key={p.id}>
@@ -63,7 +63,7 @@ function JobCard() {
     <section className="card home-card">
       <SectionHead icon="briefcase" title="채용 공고" to="/jobs" section="job_card" />
       <ul className="hl">
-        {jobs.length === 0 ? <li><span className="help">곧 공고를 모아 올게요</span></li> : jobs.map(({ job }) => (
+        {jobs.length === 0 ? <li className="empty-inline"><span className="help">곧 공고를 모아 올게요</span></li> : jobs.map(({ job }) => (
           <li key={job.id}>
             <a href={`#/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
             <Dday deadline={job.deadline} closed={job.recruitClosed} />
@@ -81,7 +81,7 @@ function NewsCard() {
     <section className="card home-card">
       <SectionHead icon="news" title="소식" to="/news" section="news_card" />
       <ul className="hl">
-        {news.length === 0 ? <li><span className="help">곧 소식을 모아 올게요</span></li> : news.map((n) => (
+        {news.length === 0 ? <li className="empty-inline"><span className="help">곧 소식을 모아 올게요</span></li> : news.map((n) => (
           <li key={n.id}>
             <a href={`#/news/${n.id}`} onClick={homeClick('news_card', 'item')}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
           </li>

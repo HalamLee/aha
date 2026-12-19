@@ -152,3 +152,12 @@ it('입력 중에 다른 주소로 가면 주소를 되돌리고 먼저 물어�
   expect(window.location.hash).toBe('#/board')
   expect(ask).toHaveBeenCalledTimes(1)
 })
+
+it('등록한 수강생이 없으면 빈 격자 대신 안내를 보여요', async () => {
+  const db = createSeed()
+  db.users = db.users.map((u) => ({ ...u, status: 'suspended' as const }))
+  useAs('member', {}, db)
+  await show(createElement(Members, { route: { path: '/members', query: new URLSearchParams(), href: '/members' } }))
+  expect(box.querySelector('.empty')!.textContent).toContain('아직 등록된 수강생이 없어요')
+  expect(box.querySelector('.member-grid')).toBeNull()
+})

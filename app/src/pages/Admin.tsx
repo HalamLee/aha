@@ -83,7 +83,7 @@ function NewMembers() {
   return (
     <section className="card new-members" aria-labelledby="new-members-title">
       <h2 id="new-members-title">최근 7일 새 가입자 <span>{rows.length}명</span></h2>
-      {rows.length === 0 ? <p className="help">최근 7일 동안 새로 가입한 사람이 없어요</p> : (
+      {rows.length === 0 ? <p className="help empty-inline">최근 7일 동안 새로 가입한 사람이 없어요</p> : (
         <ul>{rows.map((u) => {
           const type = typeOf(u)
           const status = memberStatusName(u)
@@ -200,7 +200,7 @@ function JobsAdmin() {
       <Head title="채용 공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="#/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><th>등록 시각</th><th /></tr></thead>
-        <tbody>{rows.map((j) => {
+        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용 공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
           return (
             <tr key={j.id} className={j.hidden ? 'hidden-row' : ''}>
@@ -233,7 +233,7 @@ function NewsAdmin() {
       <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="#/admin/news/new"><Icon name="plus" />새 소식</a>} />
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행일</th><th>플랫폼</th><th>상태</th><th /></tr></thead>
-        <tbody>{rows.map((n) => (
+        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
           <tr key={n.id} className={n.hidden ? 'hidden-row' : ''}>
             <td className="t">{n.title}</td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
             <td>{dateOnly(n.publishedAt)}</td>
@@ -277,7 +277,7 @@ function NoticesAdmin() {
           <ul><li><span>게시판 맨 위가 공지로 가득 차지 않게 {PIN_LIMIT}개 이하로 두는 걸 권해요. 오래된 공지의 고정을 풀어 주세요.</span></li></ul>
         </div>
       )}
-      {rows.length === 0 ? <p className="help">아직 등록한 공지가 없어요. [공지 등록]으로 첫 공지를 올려 보세요.</p> : (
+      {rows.length === 0 ? <p className="help empty-inline">아직 등록한 공지가 없어요. [공지 등록]으로 첫 공지를 올려 보세요.</p> : (
         <div className="table-scroll"><table className="data-table">
           <thead><tr><th>제목</th><th>작성일</th><th>고정</th><th /></tr></thead>
           <tbody>{rows.map((p) => (
@@ -335,7 +335,7 @@ function UsersAdmin({ focus }: { focus?: string }) {
       <Head title="회원 관리" desc="회원 구분과 관리자 역할을 바꾸고, 정지할 수 있어요. 정지하면 바로 로그아웃되고 다시 로그인할 수 없어요. 쓴 글은 남아요." />
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>이름</th><th>회원 구분</th><th>역할</th><th>가입일</th><th>프로필</th><th>상태</th><th /></tr></thead>
-        <tbody>{rows.map((u) => {
+        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 가입한 회원이 없어요.</p></td></tr>}{rows.map((u) => {
           const active = u.status === 'active'
           const self = u.id === me?.id
           const name = displayName(u)

@@ -73,7 +73,7 @@
 .notif-dot { position: absolute; top: 18px; right: var(--space-4); width: 8px; height: 8px; border-radius: 50%; background: var(--lime-600); }
 
 /* 빈 상태 */
-.notif-empty { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-12) var(--space-6); text-align: center; }
+.notif-empty { display: grid; align-content: center; min-height: 240px; justify-items: center; gap: var(--space-2); padding: var(--space-12) var(--space-6); text-align: center; }
 .notif-empty .mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--gray-100); color: var(--gray-600); margin-bottom: var(--space-1); }
 .notif-empty b { font-size: var(--text-body); }
 .notif-empty p { margin: 0; color: var(--color-text-sub); font-size: var(--text-sm); line-height: var(--leading-normal); max-width: 28ch; }
