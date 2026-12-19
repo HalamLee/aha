@@ -14,7 +14,7 @@ vi.mock('../components/RichEditor', () => ({
 }))
 
 /** 서버의 지금 상태. signedIn을 끄면 다른 곳에서 로그아웃한 것과 같아요 */
-let server: { signedIn: boolean; role: 'MEMBER' | 'ADMIN'; write: 'ok' | 'offline' | 'not_found' }
+let server: { signedIn: boolean; role: 'MEMBER' | 'ADMIN'; write: 'ok' | 'offline' | 'not_found'; slow?: number }
 let root: Root
 let box: HTMLElement
 const at = '2026-12-01T00:00:00.000Z'
@@ -23,6 +23,8 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const fail = (status: number, code: string) => json(status, { error: { code } })
 async function fakeFetch(path: string): Promise<Response> {
   if (path === '/api/bootstrap') {
+    // slow: 실제 서버처럼 다시 받기가 늦게 오는 경우(ms)
+    if (server.slow) await new Promise((r) => setTimeout(r, server.slow))
     const me = server.signedIn
       ? {
         id: 'u1', googleName: '가상', role: server.role, type: 'STUDENT', approval: 'approved', status: 'active', consentedAt: at, tone: 1, hasProfile: true,
@@ -89,6 +91,22 @@ it('쓰던 중에 다시 받은 정보가 로그아웃이어도 빈 화면이 �
   await settle(async () => { document.dispatchEvent(new Event('visibilitychange')) })
   await hop()
   expect(window.location.hash).toBe('#/login?next=%2Fboard%2Fnew')
+  expect($('#main').textContent).toContain('Google')
+})
+
+it('다시 받기가 늦게 와도 [등록] 뒤 글쓰기로 되돌아가지 않고 로그인 화면에 머물러요', async () => {
+  await writePost()
+  server.signedIn = false
+  server.slow = 80 // 실제 서버처럼 다시 받기가 늦으면, 로그인 화면이 남은 옛 세션을 보고 원래 주소로 돌려보내던 문제
+  const seen: string[] = []
+  const rec = () => seen.push(window.location.hash)
+  window.addEventListener('hashchange', rec)
+  await click(button('등록'))
+  for (let i = 0; i < 6; i++) await hop()
+  window.removeEventListener('hashchange', rec)
+  expect(seen).not.toContain('#/board/new')
+  expect(window.location.hash).toBe('#/login?next=%2Fboard%2Fnew')
+  expect(box.querySelector('[role="alertdialog"]')).toBeNull()
   expect($('#main').textContent).toContain('Google')
 })
 

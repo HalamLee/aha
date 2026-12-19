@@ -169,6 +169,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     switch (code) {
       case 'signed_out':
         show('로그인이 끝났어요. 다시 로그인해 주세요')
+        // 다시 받기를 기다리지 않고 화면의 로그인도 바로 끝내요. 남겨 두면 로그인 화면이 옛 세션을 보고 원래 주소로 돌려보내요
+        if (liveRef.current?.sessionId) commit({ ...liveRef.current, sessionId: null })
         if (pathOf(here) !== '/login') replace(`/login?next=${encodeURIComponent(here)}`)
         return
       case 'account_changed': return show('다른 창에서 계정이 바뀌어서 화면을 새로 불러왔어요')
@@ -192,7 +194,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       case 'network': case 'timeout': return show('연결이 불안정해요. 잠시 후 다시 시도해 주세요.')
       default: return show(`${what} 못했어요. 잠시 후 다시 해 주세요`)
     }
-  }, [show])
+  }, [commit, show])
 
   /**
    * 서버 쓰기 하나. 화면을 먼저 바꾸고(local) → 서버 → 성공하면 응답 반영·다시 받기, 실패하면 되돌리고 토스트.
