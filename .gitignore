@@ -9,4 +9,4 @@ dist
 
 # 개발 도구가 생성하는 캐시
 .vite/
-.impeccable/hook.cache.json
+**/.impeccable/hook.cache.json
