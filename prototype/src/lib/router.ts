@@ -11,6 +11,15 @@ function parse(): Route {
   return { path: path || '/', query: new URLSearchParams(qs), href: raw }
 }
 
+// 나가기 확인은 화면보다 먼저 들어야 해요. 크롬은 window 리스너를 capture여도 붙인 순서대로 돌려서,
+// 화면 리스너가 먼저 돌면 폼이 사라지며 가드도 떨어져요. 그래서 이 모듈을 읽을 때 한 번 붙여 둬요.
+let blocker: ((e: Event) => void) | null = null
+window.addEventListener('hashchange', (e) => blocker?.(e))
+export function blockRoute(fn: (e: Event) => void): () => void {
+  blocker = fn
+  return () => { if (blocker === fn) blocker = null }
+}
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse)
   useEffect(() => {
