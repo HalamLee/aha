@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasHiddenChar, nameProblem, NAME_NOT_ALLOWED } from './textRules'
+import { cleanText, hasHiddenChar, nameProblem, NAME_NOT_ALLOWED } from './textRules'
 
 // SECURITY-REVIEW L4: 서버와 화면(ProfileForm)이 같이 쓰는 규칙
 describe('nameProblem', () => {
@@ -52,5 +52,25 @@ describe('R-2 보이지 않는 글자 우회', () => {
     expect(hasHiddenChar('❤\ufe0f 하트')).toBe(false)
     expect(hasHiddenChar('👩\u200d💻')).toBe(false)
     expect(hasHiddenChar('가\ufe0e나')).toBe(true) // 글자 모양 선택자 FE0E는 막아요
+  })
+})
+
+// SECURITY-REVIEW 재검증 2: 붙여 넣은 글의 해가 없는 숨은 글자는 지우고, 사칭용 글자는 남겨 거절해요
+describe('cleanText', () => {
+  it('폭 없는 빈칸·BOM·보이지 않는 줄바꿈 표시·단어 잇기를 지우고 앞뒤 빈칸을 떼요', () => {
+    expect(cleanText(' 모임\u200b공지 ')).toBe('모임공지')
+    expect(cleanText('\ufeff가\u00ad나\u2060다\u200c라')).toBe('가나다라')
+    expect(cleanText('첫 줄\n둘째 줄')).toBe('첫 줄\n둘째 줄')
+  })
+  it('ZWJ·U+FE0F·빈칸만 남으면 빈 글이에요. 이모지 안의 ZWJ·FE0F는 그대로예요', () => {
+    for (const text of ['\u200d', '\ufe0f\ufe0f', ' \u200d \u200b ', '\u200b']) expect(cleanText(text), JSON.stringify(text)).toBe('')
+    expect(cleanText('👩\u200d💻')).toBe('👩\u200d💻')
+    expect(cleanText('❤\ufe0f')).toBe('❤\ufe0f')
+  })
+  it('방향 뒤집기·한글 채움은 지우지 않아서 hasHiddenChar가 거절해요', () => {
+    for (const text of ['공지\u202e요세하', '빈\u3164칸', '공지\u2800']) {
+      expect(cleanText(text)).toBe(text)
+      expect(hasHiddenChar(cleanText(text))).toBe(true)
+    }
   })
 })

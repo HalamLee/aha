@@ -144,18 +144,41 @@ describe('L4 이름 사칭과 숨은 글자', () => {
     expect((await save('관리자님')).status).toBe(200);
   });
 
-  it('글 제목에 글자 방향 뒤집기·폭 없는 글자는 400, 이모지(ZWJ로 이은 것 포함)는 된다', async () => {
+  it('글 제목에 글자 방향 뒤집기는 400, 폭 없는 빈칸·BOM은 지우고 저장, 이모지(ZWJ로 이은 것 포함)는 된다', async () => {
     const app = openApp(pool);
     const { cookie } = await app.join('writer01@example.com');
     const write = (title: string) =>
       app.call('/api/posts', { method: 'POST', cookie, body: { category: 'free', title, body: `<p>${title.length}</p>` } });
+    const titleOf = async (response: Response) => ((await response.json()) as { post: { title: string } }).post.title;
     expect((await write('공지\u202e요세하')).status).toBe(400);
-    expect((await write('보이지\u200b않는 글자')).status).toBe(400);
-    expect((await write('가운데\ufeff글자')).status).toBe(400);
+    // 붙여 넣을 때 섞이는 해가 없는 글자는 조용히 지운다(SECURITY-REVIEW 재검증 2)
+    const zwsp = await write('보이지\u200b않는 글자');
+    expect(zwsp.status).toBe(200);
+    expect(await titleOf(zwsp)).toBe('보이지않는 글자');
+    expect(await titleOf(await write('가운데\ufeff글자\u00ad'))).toBe('가운데글자');
     expect((await write('개발자 👩‍💻 모임')).status).toBe(200);
   });
 
-  it('댓글은 줄바꿈이 되고, 글자 방향 뒤집기·폭 없는 글자·제어 문자는 400이다', async () => {
+  it('지우고 나서 비거나 ZWJ·U+FE0F만 남은 제목·댓글은 400(field title·body)이다', async () => {
+    const app = openApp(pool);
+    const { cookie } = await app.join('writer01@example.com');
+    const write = (title: string) =>
+      app.call('/api/posts', { method: 'POST', cookie, body: { category: 'free', title, body: '<p>가상 본문</p>' } });
+    for (const title of ['\u200b\u200b\u200b', '\u200d\u200d', '\ufe0f\ufe0f', ' \u200d\ufe0f ', '가\u200b']) {
+      const response = await write(title);
+      expect(response.status, JSON.stringify(title)).toBe(400);
+      expect(((await response.json()) as { error: { field?: string } }).error.field).toBe('title');
+    }
+    const postId = await writePostAndComment(app, cookie);
+    const comment = (body: string) => app.call(`/api/posts/${postId}/comments`, { method: 'POST', cookie, body: { body } });
+    for (const body of ['\u200b', '\u200d', '\ufe0f', '\u2060\u200d']) {
+      const response = await comment(body);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+      expect(((await response.json()) as { error: { field?: string } }).error.field).toBe('body');
+    }
+  });
+
+  it('댓글은 줄바꿈이 되고, 글자 방향 뒤집기·제어 문자는 400, 단어 잇기(U+2060)는 지우고 저장한다', async () => {
     const app = openApp(pool);
     const { cookie } = await app.join('writer01@example.com');
     const postId = await writePostAndComment(app, cookie);
@@ -163,7 +186,9 @@ describe('L4 이름 사칭과 숨은 글자', () => {
     expect((await comment('첫 줄\n둘째 줄\r\n셋째 줄')).status).toBe(200);
     expect((await comment('👩‍💻 반가워요')).status).toBe(200);
     expect((await comment('방향\u202e뒤집기')).status).toBe(400);
-    expect((await comment('폭\u2060없음')).status).toBe(400);
+    const joined = await comment('폭\u2060없음');
+    expect(joined.status).toBe(200);
+    expect(((await joined.json()) as { comment: { body: string } }).comment.body).toBe('폭없음');
     expect((await comment('널\u0000글자')).status).toBe(400);
   });
 });
@@ -213,11 +238,17 @@ describe('R-3 상태 메시지·기타 직접 입력의 숨은 글자', () => {
     0x12, 0x34, 0xff, 0xd9,
   ]).toString('base64')}`;
 
-  it('상태 메시지에 글자 방향 뒤집기·채움 문자가 있으면 400(field status)이고, 이모지(ZWJ·FE0F)는 된다', async () => {
+  it('상태 메시지에 글자 방향 뒤집기·채움 문자가 있으면 400(field status)이고, 이모지(ZWJ·FE0F)는 되고, 폭 없는 빈칸은 지운다', async () => {
     const app = openApp(pool);
     const { cookie } = await app.join('instructor01@example.com', { type: 'INSTRUCTOR', profile: false });
     const save = (status: string) => app.call('/api/me/profile', { method: 'PUT', cookie, body: { name: '가상강사', status, photo: PHOTO } });
-    for (const status of ['\u202e요세하녕안', '안녕\u3164', '안녕\u200b', '안녕\u2800']) {
+    const statusOf = async (response: Response) => ((await response.json()) as { me: { profile?: { status: string } } }).me.profile?.status;
+    const zwsp = await save('안녕\u200b');
+    expect(zwsp.status).toBe(200);
+    expect(await statusOf(zwsp)).toBe('안녕');
+    // ZWJ만 남으면 빈 상태 메시지로 본다
+    expect(await statusOf(await save('\u200d\u200b'))).toBe('');
+    for (const status of ['\u202e요세하녕안', '안녕\u3164', '안녕\u2800']) {
       const response = await save(status);
       expect(response.status, JSON.stringify(status)).toBe(400);
       expect(((await response.json()) as { error: { field?: string } }).error.field).toBe('status');
@@ -232,11 +263,13 @@ describe('R-3 상태 메시지·기타 직접 입력의 숨은 글자', () => {
     const save = (extra: Record<string, unknown>) => app.call('/api/me/profile', { method: 'PUT', cookie, body: { ...fields, prevJobEtc: '기획', wantJobEtc: '개발', ...extra } });
     const ok = await save({});
     expect(ok.status, await ok.clone().text()).toBe(200);
-    for (const [field, text] of [['prevJobEtc', '기획\u202e'], ['wantJobEtc', '\u3164개발']] as const) {
+    // 사칭용 숨은 글자, 그리고 지우고 나면 비는 '기타'(필수 칸)는 400
+    for (const [field, text] of [['prevJobEtc', '기획\u202e'], ['wantJobEtc', '\u3164개발'], ['prevJobEtc', '\u200b\u200d']] as const) {
       const response = await save({ [field]: text });
-      expect(response.status, field).toBe(400);
+      expect(response.status, `${field} ${JSON.stringify(text)}`).toBe(400);
       expect(((await response.json()) as { error: { field?: string } }).error.field).toBe(field);
     }
+    expect((await save({ wantJobEtc: '개\u200b발' })).status).toBe(200);
   });
 });
 

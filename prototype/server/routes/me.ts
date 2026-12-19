@@ -15,7 +15,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { MeResponse, UserType } from '../../src/live/contract.js';
-import { hasHiddenChar, nameProblem } from '../../src/lib/textRules.js';
+import { cleanText, hasHiddenChar, nameProblem } from '../../src/lib/textRules.js';
 import { DOMAINS, JOBS, MAJORS, REGIONS } from '../../src/mock/codes.js';
 import { needConsent, needLogin, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
@@ -50,7 +50,8 @@ const codeList = (allowed: string[], min = 0) =>
 /** '기타'를 골랐을 때 직접 적는 칸(0~20자) */
 const etcText = z
   .string()
-  .trim()
+  // 해가 없는 숨은 글자는 조용히 지우고, ZWJ·U+FE0F만이면 빈 칸으로 본다(SECURITY-REVIEW 재검증 2)
+  .overwrite(cleanText)
   .refine((text) => chars(text) <= 20 && !NEWLINE.test(text), 'too long')
   // 글자 방향 뒤집기·보이지 않는 글자(SECURITY-REVIEW R-3)
   .refine((text) => !hasHiddenChar(text), 'hidden char')
@@ -65,7 +66,7 @@ const staffShape = {
     .refine((text) => nameProblem(text) === null, 'name is not allowed'),
   status: z
     .string()
-    .trim()
+    .overwrite(cleanText)
     .refine((text) => chars(text) <= 50 && !NEWLINE.test(text), 'status must be 0~50 chars')
     // 카드에 보이는 글이라 이름과 같은 규칙으로 숨은 글자를 막는다(SECURITY-REVIEW R-3)
     .refine((text) => !hasHiddenChar(text), 'status has a hidden char'),

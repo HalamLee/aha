@@ -5,7 +5,7 @@
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { hasHiddenChar } from '../../src/lib/textRules.js';
+import { cleanText, hasHiddenChar } from '../../src/lib/textRules.js';
 import { needConsent, needProfile, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadPost } from '../load/board.js';
@@ -38,7 +38,8 @@ export async function parseBody<S extends z.ZodType>(c: Context<AppEnv>, schema:
 
 const title = z
   .string()
-  .trim()
+  // 붙여 넣을 때 섞이는 해가 없는 숨은 글자는 조용히 지운다. ZWJ·U+FE0F만이면 빈 제목이다(SECURITY-REVIEW 재검증 2)
+  .overwrite(cleanText)
   .min(2)
   .max(100)
   .refine((text) => !/[\r\n]/.test(text))

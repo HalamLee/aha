@@ -32,3 +32,25 @@ export const NAME_NOT_ALLOWED = '이 이름은 쓸 수 없어요.'
  * 이모지를 잇는 글자(ZWJ U+200D, 예: 👩‍💻)와 이모지 모양 선택자 U+FE0F(예: ❤️)는 막지 않아요.
  */
 export const hasHiddenChar = (text: string): boolean => /[^\P{Cc}\t\n\r]|(?![\u200d\ufe0f])[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text)
+
+/**
+ * 붙여 넣은 글에 흔히 섞이는, 해가 없는 보이지 않는 글자(SECURITY-REVIEW 재검증 2 R2-2):
+ * 폭 없는 빈칸 U+200B, 폭 없는 비결합자 U+200C, 보이지 않는 줄바꿈 표시 U+00AD, 단어 잇기 U+2060, BOM U+FEFF.
+ * 방향 뒤집기(U+202E 등)·한글 채움(U+3164 등)처럼 사칭에 쓰이는 글자는 여기에 넣지 않아요(hasHiddenChar로 거절해요).
+ */
+const HARMLESS = /[\u00ad\u200b\u200c\u2060\ufeff]/gu
+/** 이모지를 잇는 글자(ZWJ)·이모지 모양 선택자(U+FE0F)와 빈칸뿐이면 빈 글처럼 보여요 */
+const ONLY_JOINERS = /^[\s\u200d\ufe0f]*$/u
+
+/**
+ * 제목·댓글·상태 메시지·'기타' 칸을 저장하기 전에 정리해요(서버와 화면이 같이 써요).
+ * 해가 없는 보이지 않는 글자는 조용히 지우고 앞뒤 빈칸을 떼요. ZWJ·U+FE0F만 남으면 빈 글('')로 봐요.
+ * 남은 숨은 글자(방향 뒤집기 등)는 지우지 않아요: 그대로 두어 hasHiddenChar가 거절하게 해요.
+ */
+export function cleanText(text: string): string {
+  const cleaned = text.replace(HARMLESS, '').trim()
+  return ONLY_JOINERS.test(cleaned) ? '' : cleaned
+}
+
+/** 화면에 보여 줄 숨은 글자 오류 문구 */
+export const HIDDEN_CHAR_ERROR = '보이지 않는 특수 글자가 섞여 있어요. 지우고 다시 적어 주세요'

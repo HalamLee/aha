@@ -6,7 +6,7 @@ import { useUi } from '../components/Ui'
 import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gender, type Goal, type Profile, type User } from '../mock'
 import { prevScreen, takeHint, track } from '../lib/analytics'
 import { MAX_PHOTO_BYTES, photoToDataUrl } from '../lib/photo'
-import { NAME_NOT_ALLOWED, nameProblem } from '../lib/textRules'
+import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR, NAME_NOT_ALLOWED, nameProblem } from '../lib/textRules'
 import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
@@ -20,10 +20,13 @@ import { isConvertedToStudent } from '../store/selectors'
 // 성별도 기본 선택 없이 시작해요(꼭 골라야 해요)
 type Draft = Omit<Profile, 'registeredAt' | 'updatedAt' | 'goal' | 'gender' | 'prevJobs' | 'prevDomains' | 'wantJobs' | 'wantDomains'>
   & { prevJobs: string[]; prevDomains: string[]; wantJobs: string[]; wantDomains: string[]; goal: Goal | null; gender: Gender | null }
-type ErrKey = 'photo' | 'name' | 'gender' | 'region' | 'goal' | 'prevJobs' | 'prevDomains' | 'wantJobs' | 'wantDomains'
+type ErrKey = 'photo' | 'name' | 'gender' | 'region' | 'status' | 'goal' | 'prevJobs' | 'prevDomains' | 'wantJobs' | 'wantDomains'
 // 이전 도메인(전공) = 도메인 14개 + 전공 계열 5개 + 기타(맨 끝). 여러 개 골라도 돼요(개수 제한 없음)
 const PREV_DOMAINS = [...DOMAINS.filter(([c]) => c !== 'etc'), ...MAJORS, ...DOMAINS.filter(([c]) => c === 'etc')]
-const etcMissing = (codes: string[], etc?: string) => codes.includes('etc') && !etc?.trim()
+// '기타' 칸은 저장할 때처럼 숨은 글자를 지우고 봐요(지우고 나면 비면 빠진 칸이에요, SECURITY-REVIEW 재검증 2)
+const etcMissing = (codes: string[], etc?: string) => codes.includes('etc') && !cleanText(etc ?? '')
+/** 고른 '기타' 칸에 방향 뒤집기 같은 숨은 글자가 남아 있는지 */
+const etcHidden = (codes: string[], etc?: string) => codes.includes('etc') && hasHiddenChar(cleanText(etc ?? ''))
 const WANT_JOBS = JOBS.filter(([c]) => c !== 'none')
 
 // 프로필 저장 이벤트용: 바뀐 항목의 "이름"만 모아요(값은 보내지 않아요, ANALYTICS 4.2 profile_update)
@@ -117,15 +120,22 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
   if (charLen(d.name) < 1) errs.name = '이름을 적어 주세요'
   else if (nameProblem(d.name.trim())) errs.name = NAME_NOT_ALLOWED
   if (student && !d.gender) errs.gender = '성별을 골라 주세요'
+  if (student && (!d.sido || !d.sigungu)) errs.region = '거주 지역을 시/도와 구·시·군까지 골라 주세요'
+  // 상태 메시지: 해가 없는 숨은 글자는 저장할 때 지우고, 방향 뒤집기 같은 글자는 미리 알려요(서버와 같은 규칙)
+  if (hasHiddenChar(cleanText(d.status))) errs.status = HIDDEN_CHAR_ERROR
   if (student) {
-    if (!d.sido || !d.sigungu) errs.region = '거주 지역을 시/도와 구·시·군까지 골라 주세요'
+    const ETC = '‘기타’를 골랐어요. 직접 입력해 주세요'
     if (!d.goal) errs.goal = '참여 목적을 하나 골라 주세요'
     if (d.prevJobs.length === 0) errs.prevJobs = '이전 직무를 하나 이상 골라 주세요'
-    else if (etcMissing(d.prevJobs, d.prevJobEtc)) errs.prevJobs = '‘기타’를 골랐어요. 직접 입력해 주세요'
-    if (etcMissing(d.prevDomains, d.prevDomainEtc)) errs.prevDomains = '‘기타’를 골랐어요. 직접 입력해 주세요'
+    else if (etcMissing(d.prevJobs, d.prevJobEtc)) errs.prevJobs = ETC
+    else if (etcHidden(d.prevJobs, d.prevJobEtc)) errs.prevJobs = HIDDEN_CHAR_ERROR
+    if (etcMissing(d.prevDomains, d.prevDomainEtc)) errs.prevDomains = ETC
+    else if (etcHidden(d.prevDomains, d.prevDomainEtc)) errs.prevDomains = HIDDEN_CHAR_ERROR
     if (d.wantJobs.length === 0) errs.wantJobs = '희망 직무를 하나 이상 골라 주세요'
-    else if (etcMissing(d.wantJobs, d.wantJobEtc)) errs.wantJobs = '‘기타’를 골랐어요. 직접 입력해 주세요'
-    if (etcMissing(d.wantDomains, d.wantDomainEtc)) errs.wantDomains = '‘기타’를 골랐어요. 직접 입력해 주세요'
+    else if (etcMissing(d.wantJobs, d.wantJobEtc)) errs.wantJobs = ETC
+    else if (etcHidden(d.wantJobs, d.wantJobEtc)) errs.wantJobs = HIDDEN_CHAR_ERROR
+    if (etcMissing(d.wantDomains, d.wantDomainEtc)) errs.wantDomains = ETC
+    else if (etcHidden(d.wantDomains, d.wantDomainEtc)) errs.wantDomains = HIDDEN_CHAR_ERROR
   }
   const firstErr = (Object.keys(errs) as ErrKey[])[0]
   const valid = !firstErr
@@ -145,8 +155,12 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     setSaved(true)
     // 매니저·강사는 사진·이름·상태 메시지만 저장해요
     const input = student
-      ? { ...d, goal: goal!, gender: gender!, name: d.name.trim(), status: d.status.trim() }
-      : { photo: d.photo, name: d.name.trim(), status: d.status.trim() }
+      ? {
+        ...d, goal: goal!, gender: gender!, name: d.name.trim(), status: cleanText(d.status),
+        // 붙여 넣을 때 섞인 해가 없는 숨은 글자는 지워서 보내요(서버도 같은 규칙으로 지워요)
+        ...Object.fromEntries((['prevJobEtc', 'prevDomainEtc', 'wantJobEtc', 'wantDomainEtc'] as const).filter((k) => d[k] !== undefined).map((k) => [k, cleanText(d[k] ?? '')])),
+      }
+      : { photo: d.photo, name: d.name.trim(), status: cleanText(d.status) }
     // 성공 토스트는 저장이 끝난 뒤에 띄워요(실패하면 저장소가 실패 토스트 하나만 띄우고, 이 화면에 그대로 있어요)
     const before = initialDraft(me)
     void act.saveProfile(input).then(() => {
@@ -181,7 +195,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     else ui.toast(r.reason)
   }
   const err = (k: ErrKey) => tried && errs[k] && <p className="field-error" role="alert"><Icon name="alert" size="sm" />{errs[k]}</p>
-  const etcBad = (k: ErrKey, codes: string[], etc?: string) => tried && !!errs[k] && etcMissing(codes, etc)
+  const etcBad = (k: ErrKey, codes: string[], etc?: string) => tried && !!errs[k] && (etcMissing(codes, etc) || etcHidden(codes, etc))
 
   return (
     <div className="container page">
@@ -252,9 +266,10 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               <p className="help">수강생 카드에 보여요.</p>
             </div>
             </>}
-            <div className="field">
+            <div className="field" id="ff-status">
               <label className="label" htmlFor="st">상태 메시지<span className="opt">선택</span></label>
-              <input className="input" id="st" value={d.status} placeholder="예: 포트폴리오 같이 봐요" onChange={(e) => { if ([...e.target.value].length <= 50) set('status', e.target.value) }} />
+              <input className="input" id="st" value={d.status} placeholder="예: 포트폴리오 같이 봐요" aria-invalid={tried && !!errs.status} onChange={(e) => { if ([...e.target.value].length <= 50) set('status', e.target.value) }} />
+              {err('status')}
               <p className="count">{charLen(d.status)} / 50</p>
             </div>
           </section>
