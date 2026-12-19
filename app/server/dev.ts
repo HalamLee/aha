@@ -1,6 +1,6 @@
 /**
  * 로컬 전용 서버(pnpm dev:server, LIVE-PLAN 8.1절). api/index.ts는 이 파일을 불러오지 않는다. 구글·Neon에 연결하지 않는다.
- * DB와 로그인 비밀 키는 prototype/.local-data에 남아 서버를 다시 켜도 그대로다(pnpm dev:reset으로 지운다).
+ * DB와 로그인 비밀 키는 app/.local-data에 남아 서버를 다시 켜도 그대로다(pnpm dev:reset으로 지운다).
  * 로그인 버튼을 누르면 구글 대신 "가짜 구글 로그인" 화면에서 이메일을 적는다. 그 뒤는 실제와 같은 길(Better Auth, 회원 행 생성)이다.
  * 관리자는 환경 변수로 정하지 않는다. 로그인한 뒤 pnpm set-role <이메일> ADMIN 으로 바꾼다.
  * 참고 구현 server/dev.ts에서 테스트 계정·메일·이미지·소식 부분을 뺐다.

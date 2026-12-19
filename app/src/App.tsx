@@ -80,7 +80,7 @@ export default function App() {
   const { me, mode } = useStore()
   useApprovalRedirect(route.path, route.href)
   const screen = resolve(route, !!me?.isAdmin)
-  const home = mode === 'live' ? '아하' : '아하 · 프로토타입' // 실제 모드는 "프로토타입"을 붙이지 않아요(LIVE-PLAN 5.2절)
+  const home = mode === 'live' ? '아하' : '아하 · 데모' // 실제 모드는 "데모"을 붙이지 않아요(LIVE-PLAN 5.2절)
   useLayoutEffect(() => { document.title = screen.title === '아하' ? home : `${screen.title} | 아하` }, [screen.title, home])
   useAnalyticsPageView(route.href) // 제목 갱신 뒤에 보내야 page_title이 맞아요(이용 통계, 실제 모드에서만 켜져요)
 

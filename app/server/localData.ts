@@ -1,5 +1,5 @@
 /**
- * 로컬 서버(pnpm dev:server)가 쓰는 폴더(DB, 로그인 비밀 키). prototype/.local-data이고 git이 무시한다.
+ * 로컬 서버(pnpm dev:server)가 쓰는 폴더(DB, 로그인 비밀 키). app/.local-data이고 git이 무시한다.
  * 서버 두 개가 같은 폴더를 열면 DB가 깨지므로, 켠 서버가 폴더에 이름표(server.lock)를 남긴다. (참고 구현 그대로, 이미지 폴더만 뺐다)
  */
 import { execFileSync } from 'node:child_process';

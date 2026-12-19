@@ -62,7 +62,7 @@ export function Login({ route }: { route: Route }) {
         <button className="google-button" onClick={google} disabled={busy} aria-busy={busy}><GoogleG />Google로 계속하기</button>
         <p className="fine">계속하면 <a href="#/terms">이용약관</a>과 <a href="#/privacy">개인정보 처리방침</a>을 확인한 것으로 봐요.</p>
         {demo && <div className="proto-note">
-          <b>프로토타입 안내</b>
+          <b>데모 안내</b>
           <span>위 버튼은 처음 온 사람으로 들어가 가입 동의 → 프로필 등록까지 이어져요.</span>
           <button className="btn btn-secondary btn-sm" onClick={asMember}>이미 가입한 수강생으로 들어가기</button>
           {!failed && <a href={`#/login?error=1&next=${encodeURIComponent(next)}`}>로그인 실패 화면 보기</a>}
@@ -160,7 +160,7 @@ export function Signup({ route }: { route: Route }) {
           <dl className="summary"><dt>모으는 것</dt><dd>구글 계정 이름·이메일, 프로필에 직접 적은 정보</dd><dt>쓰는 곳</dt><dd>로그인, 수강생 프로필과 게시판 운영</dd><dt>보관 기간</dt><dd>탈퇴할 때까지 (탈퇴하면 바로 지워요)</dd></dl>
         </div>
       </div>
-      <p className="analytics"><Icon name="alert" size="sm" /><span>서비스 개선을 위해 GA4·Amplitude로 이용 기록을 모아요. 이름·이메일은 보내지 않아요.{demo && ' (프로토타입에는 분석 도구가 없어요)'}</span></p>
+      <p className="analytics"><Icon name="alert" size="sm" /><span>서비스 개선을 위해 GA4·Amplitude로 이용 기록을 모아요. 이름·이메일은 보내지 않아요.{demo && ' (데모에는 분석 도구가 없어요)'}</span></p>
       {/* 버튼은 잠그지 않아요(2.6절 변경 상자 10번 ②): 누르면 빠진 첫 칸으로 초점이 가고 빨간 안내가 떠요 */}
       <button className="btn btn-primary btn-lg btn-block">동의하고 시작하기</button>
     </form></div>

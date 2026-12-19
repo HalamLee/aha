@@ -80,7 +80,7 @@ SeSAC 영등포 핀테크 기획자 과정의 수강생이<br/>
 | **로그인** | Google 로그인 없이 데모 전환 도구 사용 | Google 로그인 · 검수 전용 OAuth 클라이언트 | Google 로그인 · 운영 전용 OAuth 클라이언트 |
 | **데이터 저장** | 브라우저에 가상 데이터 저장 | 별도 Neon 검수 DB | Neon 운영 DB |
 | **GA4 · Amplitude** | 수집하지 않음 | 수집하지 않음 | 수집 |
-| **화면 표시** | 프로토타입 안내 · 데모 상태 전환 도구 | 상단 **검수 환경** 안내 | 실제 서비스 화면 |
+| **화면 표시** | 데모 안내 · 데모 상태 전환 도구 | 상단 **검수 환경** 안내 | 실제 서비스 화면 |
 | **운영 데이터에 영향** | 없음 | 없음 | 작성·수정·삭제가 실제 반영됨 |
 
 ### 데모 — 로그인 없이 화면을 체험하고 싶을 때
@@ -140,7 +140,7 @@ GA4와 Amplitude는 **정식 운영 호스트 `aha-sesac.vercel.app`에서만** 
 **Node.js 24.x · pnpm 10.14.0**을 사용합니다.
 
 ```bash
-cd prototype
+cd app
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -151,21 +151,21 @@ pnpm dev
 
 ```bash
 # 터미널 1: API + 로컬 DB
-cd prototype
+cd app
 pnpm dev:server
 ```
 
 ```bash
 # 터미널 2: 실제 API를 사용하는 화면
-cd prototype
+cd app
 pnpm dev:live
 ```
 
-화면은 `http://localhost:5192`입니다. 운영 환경 변수의 이름은 [`.env.example`](prototype/.env.example), 배포 절차는 [LIVE-PLAN](docs/LIVE-PLAN.md)을 참고하세요. 환경 변수 값과 로컬 DB는 저장소·배포 업로드에 포함하지 않습니다.
+화면은 `http://localhost:5192`입니다. 운영 환경 변수의 이름은 [`.env.example`](app/.env.example), 배포 절차는 [LIVE-PLAN](docs/LIVE-PLAN.md)을 참고하세요. 환경 변수 값과 로컬 DB는 저장소·배포 업로드에 포함하지 않습니다.
 
 ### 확인 명령
 
-`prototype/`에서 실행합니다.
+`app/`에서 실행합니다.
 
 ```bash
 pnpm typecheck             # 화면·서버 타입 검사
@@ -180,7 +180,7 @@ VITE_APP_MODE=live pnpm build  # 실제 모드 빌드
 
 ```text
 aha/
-├── prototype/    # React 앱, API, DB 마이그레이션, 테스트
+├── app/          # React 앱, API, DB 마이그레이션, 테스트
 ├── design/       # HTML 시안, 공통 컴포넌트, 디자인 토큰, 스크린샷
 ├── docs/         # 기획·기능·IA·분석·운영·QA 문서
 ├── site/         # 기획 문서를 브라우저에서 보는 뷰어

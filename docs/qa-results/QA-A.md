@@ -2,7 +2,7 @@
 
 검수일 2026-12-19 · 대상 `docs/QA.md` 4.1 AUTH, 4.2 APPR, 4.3 PROF, 4.8 MY, 4.14 MOB · 코드는 고치지 않았어요.
 
-환경: **데모**(`prototype/dist` 빌드, 127.0.0.1:4174 정적 서버) · **로컬**(화면 5192, 서버 8797, 가짜 구글). 계정은 모두 `qa-a-…@example.com` 가상 계정이에요. 스크린샷은 `/tmp/aha-qa/qa-a/`(저장소에는 없음).
+환경: **데모**(`app/dist` 빌드, 127.0.0.1:4174 정적 서버) · **로컬**(화면 5192, 서버 8797, 가짜 구글). 계정은 모두 `qa-a-…@example.com` 가상 계정이에요. 스크린샷은 `/tmp/aha-qa/qa-a/`(저장소에는 없음).
 
 ## 요약
 
@@ -243,7 +243,7 @@
 - **전체:** 겹침·잘림·가로 스크롤은 찾지 못했어요. 배치·문구·색은 시안과 같아요.
 - **시안과 다른 점:** 승인 대기 화면에서 앱 헤더에는 알림 종이 있고 시안에는 없어요. 앱이 LIVE-PLAN 2.6절 상자 10번 ④와 맞아요(시안이 옛것).
 - **시안 자체가 따라오지 못한 화면:** DESIGN.md 343줄대로 가입 동의의 회원 구분, 승인 대기 창, 간단 카드 등은 시안보다 `DESIGN.md`·프로토타입이 정본이에요.
-- **낮음 — 승인 대기 띠·안내 창 아이콘:** `DESIGN.md` 184·199줄은 **시계 아이콘**인데 앱은 둘 다 **자물쇠**예요(`prototype/src/components/Layout.tsx` `PendingStrip`, `components/Ui.tsx` pending 창, `components/Icon.tsx`에는 시계 아이콘이 없어요). 시안(`SCR-HOME-01-home-pending.html`)도 자물쇠라 문서끼리도 달라요.
+- **낮음 — 승인 대기 띠·안내 창 아이콘:** `DESIGN.md` 184·199줄은 **시계 아이콘**인데 앱은 둘 다 **자물쇠**예요(`app/src/components/Layout.tsx` `PendingStrip`, `components/Ui.tsx` pending 창, `components/Icon.tsx`에는 시계 아이콘이 없어요). 시안(`SCR-HOME-01-home-pending.html`)도 자물쇠라 문서끼리도 달라요.
 - **낮음 — 승인 대기 띠 버튼:** `DESIGN.md` 184줄은 "버튼도 닫기도 없어요"인데, 프로필이 없는 승인 대기 회원에게는 띠에 [프로필 미리 등록] 버튼이 있어요(`Layout.tsx` `PendingStrip`).
 - **낮음 — 모바일 터치 영역:** 375 홈 카드의 글·공고·소식 링크 높이가 23px, 헤더 로고 31px, "더 보기" 22px, 칩 36px예요(IA 374줄·DESIGN.md 220줄의 44px 기준 미달). 홈 카드 `.hl a`, `.chip`.
 - **낮음 — 구분 배지가 글자보다 넓게 늘어나요.** 마이페이지의 강사·매니저 간단 카드에서 배지가 이름 칸 폭만큼 늘어나 보여요(`live-my05-1280.png`, `live-appr06-me-1280.png`).
@@ -260,7 +260,7 @@
 
 ## 시나리오 밖에서 찾은 문제
 
-- **중간 — 홈 인사말에서 이름 첫 글자가 빠져요.** "가상강사"→"상강사님", "appr-instructor"→"ppr-instructor님". 이름이 3글자 이상이면 무조건 첫 글자를 성으로 보고 잘라요(`prototype/src/pages/Home.tsx` `const given = name.length >= 3 ? name.slice(1) : name`). 영문 구글 이름, 두 글자 성(남궁○○), 별명에서 틀려요. 아바타 글자(`store/selectors.ts` `initialOf`)도 같은 규칙이에요.
+- **중간 — 홈 인사말에서 이름 첫 글자가 빠져요.** "가상강사"→"상강사님", "appr-instructor"→"ppr-instructor님". 이름이 3글자 이상이면 무조건 첫 글자를 성으로 보고 잘라요(`app/src/pages/Home.tsx` `const given = name.length >= 3 ? name.slice(1) : name`). 영문 구글 이름, 두 글자 성(남궁○○), 별명에서 틀려요. 아바타 글자(`store/selectors.ts` `initialOf`)도 같은 규칙이에요.
 - **중간 — 프로필 미리보기가 고르지 않은 값을 보여 줘요.** 성별·참여 목적을 고르기 전에도 "여성", "교육 + 취업 둘 다"가 보여요(`ProfileForm.tsx` `goal: d.goal ?? 'both', gender: d.gender ?? 'f'`). 이미 골라진 줄 알고 넘어가거나 남성 수강생이 불쾌할 수 있어요.
 - **낮음 — 승인 대기 홈의 [글쓰기]** 버튼이 그대로 보여요(누르면 승인 대기 안내 창). 게시판에는 "승인 후 쓸 수 있어요" 안내가 있는데 홈에는 없어요(`Home.tsx`). 시안도 같아요.
 - **낮음 — 동의 전 화면 헤더의 [로그인] 버튼.** 구글 로그인을 마치고 동의 화면에 있는데 헤더에 [로그인]이 보여 헷갈려요(`components/Layout.tsx` Header: `/signup`이 숨김 목록에 없음). 시안도 같아요.

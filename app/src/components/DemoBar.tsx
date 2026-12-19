@@ -5,10 +5,10 @@ import type { DemoState } from '../store/selectors'
 import { Icon } from './Icon'
 import { useUi } from './Ui'
 
-// 프로토타입 전용: 맨 위 안내 띠 + 구석의 데모 상태 전환기. 실제 서비스에서는 지워요.
+// 데모 전용: 맨 위 안내 띠 + 구석의 데모 상태 전환기. 실제 서비스에서는 지워요.
 
 export const ProtoBand = () => (
-  <div className="proto-band" role="note">프로토타입 · 모든 데이터는 가짜예요 <span>변경 내용은 이 브라우저에만 저장돼요</span></div>
+  <div className="proto-band" role="note">데모 · 모든 데이터는 가짜예요 <span>변경 내용은 이 브라우저에만 저장돼요</span></div>
 )
 
 const STATES: [DemoState, string][] = [['guest', '비로그인'], ['pending', '승인 대기'], ['noprofile', '프로필 미등록'], ['member', '수강생'], ['admin', '관리자']]

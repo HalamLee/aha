@@ -6,7 +6,7 @@ STATUS: APPROVED (2026-12-19 02:10, 사용자 승인 — 11.3절 남은 결정 2
 
 # 아하 실제 버전(구글 로그인 + PostgreSQL) 구현 계획서
 
-작성: 2026-12-19(토) 02:00 KST, 같은 날 사용자 결정 반영(관리자 표시·회원 유형·프로젝트 이름·커밋·분석 도구) · 공개 목표: **2026-12-21(월) 09:00 KST** (남은 시간 약 55시간) · 대상: `prototype/` 코드
+작성: 2026-12-19(토) 02:00 KST, 같은 날 사용자 결정 반영(관리자 표시·회원 유형·프로젝트 이름·커밋·분석 도구) · 공개 목표: **2026-12-21(월) 09:00 KST** (남은 시간 약 55시간) · 대상: `app/` 코드
 
 관련 문서: 무엇을 왜 만드는지 [PRD.md](PRD.md), 기능 규칙 [SPEC.md](SPEC.md), 화면·주소 [IA.md](IA.md), 분석 [ANALYTICS.md](ANALYTICS.md), 채용·소식 등록 [CONTENT-SOURCES.md](CONTENT-SOURCES.md), 디자인 [../DESIGN.md](../DESIGN.md). 정본은 이 문서들과 프로토타입 동작이에요. 이 계획서는 **어떻게 만들지**를 정해요. 다만 2026-12-19 사용자 결정으로 화면 규칙이 두 가지 새로 생겼어요: **관리자 모드로 쓰기**(2.5절)와 **회원 유형**(2.6절). 이 두 가지 때문에 PRD·SPEC·IA·ANALYTICS에 고칠 곳은 11.4절 "문서 반영 필요"에 모아 뒀어요(이 계획서에서는 다른 문서를 고치지 않아요).
 
@@ -32,7 +32,7 @@ STATUS: APPROVED (2026-12-19 02:10, 사용자 승인 — 11.3절 남은 결정 2
 **두 배포 그림**
 
 ```text
-                 같은 저장소의 prototype/ 폴더 (화면 + 서버 코드)
+                 같은 저장소의 app/ 폴더 (화면 + 서버 코드)
                                   │
               ┌───────────────────┴────────────────────┐
      빌드 변수 VITE_APP_MODE=demo (또는 비움)      빌드 변수 VITE_APP_MODE=live
@@ -56,10 +56,10 @@ STATUS: APPROVED (2026-12-19 02:10, 사용자 승인 — 11.3절 남은 결정 2
 
 ### 2.1 폴더와 서버 함수 구조
 
-앱 뿌리는 지금처럼 `prototype/`이에요(두 Vercel 프로젝트 모두 이 폴더를 올려요). 폴더 이름을 바꾸면 지금 데모 배포 연결이 흔들려서 그대로 둬요.
+앱 뿌리는 `app/`이에요. 초기 `prototype/` 이름은 운영 서비스에 맞게 바꿨어요. 세 Vercel 프로젝트의 Root Directory도 `app`으로 함께 변경했고, main push로 자동 배포해요.
 
 ```text
-prototype/
+app/
   api/index.ts            Vercel 입구. 이 파일 하나 = 서버 함수 하나. 모드를 보고 실제 앱 또는 404 앱을 내보냄
   server/
     app.ts                Hono 앱 조립. 검사 순서(2.4절)를 한곳에서만 정함
@@ -103,7 +103,7 @@ prototype/
 | `@amplitude/analytics-browser` | **확인 필요**(참고 구현에 없음. ANALYTICS 10절의 Browser SDK 2, 설치 시점 최신 안정판) | Amplitude 이용 통계(5.5절) [사용자 결정, 2026-12-19]. GA4는 패키지 없이 gtag.js를 실행 중에 불러와요 |
 | Node / pnpm | `engines.node: "24.x"` / `packageManager: pnpm@10.14.0` | 참고 구현과 같게. 안 정하면 Vercel이 최신 Node를 고를 수 있어요 |
 
-화면 쪽(React 19, Vite 8, TipTap 3.35, DOMPurify 3.5)은 지금 `prototype/package.json` 그대로예요.
+화면 쪽(React 19, Vite 8, TipTap 3.35, DOMPurify 3.5)은 지금 `app/package.json` 그대로예요.
 
 ### 2.3 인증: 누가 들어올 수 있나
 
@@ -661,12 +661,12 @@ pnpm dev          # 지금처럼 데모 모드(5190)
                               F3 LiveStore·API 연결 ── N2 이벤트 넣기 ── V 로컬 통합 검증 ── D 배포 ── 공개
 ```
 
-**커밋·push 규칙** [사용자 결정, 2026-12-19]: 각 단계는 완료 조건을 통과하면 **그 단계가 건드린 파일만** 커밋하고 비공개 저장소로 push해요(기준점 `e8b56dd`는 이미 push됨). 동시에 도는 워커가 같은 작업 폴더를 쓰므로 `git add -A`·`git add .`는 쓰지 않고 파일 이름을 하나씩 적어요. **`.env`·`.env.*`(`.env.example` 빼고)·`.vercel/`·`.local-data/`·`.bkit/`은 절대 커밋하지 않아요.** 커밋 전에 `git status`와 `git diff --cached --name-only`로 이 파일들이 없는지 확인해요. 지금 루트 `.gitignore`는 `.env.*`·`.vercel`을 막고 있지만, `prototype/.gitignore`의 `.env*` 규칙은 `.env.example`까지 막아요 → S0에서 `prototype/.gitignore`에 `!.env.example`과 `.local-data/`를 더해요. 커밋 메시지는 한국어로, 단계 이름을 앞에 붙여요(예: `S0: 서버 기반과 마이그레이션 001~005`).
+**커밋·push 규칙** [사용자 결정, 2026-12-19]: 각 단계는 완료 조건을 통과하면 **그 단계가 건드린 파일만** 커밋하고 비공개 저장소로 push해요(기준점 `e8b56dd`는 이미 push됨). 동시에 도는 워커가 같은 작업 폴더를 쓰므로 `git add -A`·`git add .`는 쓰지 않고 파일 이름을 하나씩 적어요. **`.env`·`.env.*`(`.env.example` 빼고)·`.vercel/`·`.local-data/`·`.bkit/`은 절대 커밋하지 않아요.** 커밋 전에 `git status`와 `git diff --cached --name-only`로 이 파일들이 없는지 확인해요. 지금 루트 `.gitignore`는 `.env.*`·`.vercel`을 막고 있지만, `app/.gitignore`의 `.env*` 규칙은 `.env.example`까지 막아요 → S0에서 `app/.gitignore`에 `!.env.example`과 `.local-data/`를 더해요. 커밋 메시지는 한국어로, 단계 이름을 앞에 붙여요(예: `S0: 서버 기반과 마이그레이션 001~005`).
 
 | 단계 | 시간(KST, 목표) | 담당·병렬 | 건드리는 파일 | 완료 조건 |
 |---|---|---|---|---|
 | **A** 계정 작업 | 토 09:00~12:00(사용자 깨어 있는 시간에) | 코디네이터 ∥ 모든 개발 단계 | 없음(10절) | 구글 OAuth 클라이언트·Vercel `aha-sesac`·Neon(싱가포르) 연결·**GA4 속성·웹 스트림, Amplitude 프로젝트**·환경 변수 입력 완료(값은 사용자만 앎) |
-| **S0** 서버 기반 | 토 02:30~06:00 | 1명(순차, 다른 서버 단계·N1의 앞) | `package.json`(서버 의존성·`@amplitude/analytics-browser`·스크립트·engines — 이 파일은 S0만 고쳐요), `pnpm-lock.yaml`, `prototype/.gitignore`, `vercel.json`, `tsconfig.server.json`, `vite.config.ts`(proxy·포트), `.env.example`, `api/index.ts`, `server/{app,env,db,localDb,dev,fakeGoogle,http,guards,errorCode,transaction}.ts`, `server/load/*.ts`(빈 함수 모양), `server/routes/bootstrap.ts`(빈 조립), `scripts/*`, `migrations/001~005`(유형·역할·`student_profile`·`as_admin` 포함), `src/live/contract.ts`(API 응답 타입), `tests/server/{helpers,app,migrations}.test.ts`, `public/robots.txt` | `pnpm dev:server`로 `/api/health` 200 · 마이그레이션 두 번 OK · 데모 모드에서 `api/index.ts`가 설정 없이 404 앱 · `pnpm typecheck` · **커밋·push** |
+| **S0** 서버 기반 | 토 02:30~06:00 | 1명(순차, 다른 서버 단계·N1의 앞) | `package.json`(서버 의존성·`@amplitude/analytics-browser`·스크립트·engines — 이 파일은 S0만 고쳐요), `pnpm-lock.yaml`, `app/.gitignore`, `vercel.json`, `tsconfig.server.json`, `vite.config.ts`(proxy·포트), `.env.example`, `api/index.ts`, `server/{app,env,db,localDb,dev,fakeGoogle,http,guards,errorCode,transaction}.ts`, `server/load/*.ts`(빈 함수 모양), `server/routes/bootstrap.ts`(빈 조립), `scripts/*`, `migrations/001~005`(유형·역할·`student_profile`·`as_admin` 포함), `src/live/contract.ts`(API 응답 타입), `tests/server/{helpers,app,migrations}.test.ts`, `public/robots.txt` | `pnpm dev:server`로 `/api/health` 200 · 마이그레이션 두 번 OK · 데모 모드에서 `api/index.ts`가 설정 없이 404 앱 · `pnpm typecheck` · **커밋·push** |
 | **F1** 관리자 모드(데모) | 토 02:30~05:30 | 1명 ∥ S0 | `src/mock/{types,users,posts}.ts`, `src/store/{actions,selectors}.ts`, `src/store/AppStore.tsx`의 `upgradeDemoData`만, `src/lib/notifications.ts`, `src/pages/{Post,Write,Admin}.tsx`, `App.tsx` 라우트, `src/components/Comments.tsx`, CSS 소량 | 아래 "데모 데이터 이전" 1~5 완료 · 데모에서 관리자 모드 글 "관리자" 표시·카드 없음 · 관리자 화면 [관리자로 글쓰기] · 댓글 [내 이름 ▾ / 관리자] 선택(관리자 글에서 기본 관리자) · 이미 데모를 열어 본 브라우저도 깨지지 않음 · `pnpm build` · **커밋·push** |
 | **F1b** 회원 유형(데모) [사용자 결정, 2026-12-19] | 토 05:30~09:00 | 1명(F1 다음, 같은 타입·더미 파일이라 순차) | `src/mock/{types,users}.ts`, `src/store/{actions,selectors}.ts`(`memberSections`, `saveProfile` 유형별, `updateUser`), `upgradeDemoData`, `src/pages/{ProfileForm,Members,MyPage,Admin}.tsx`, `src/components/{MemberCard,Layout}.tsx`(메뉴 이름), CSS 소량 | 아래 "데모 데이터 이전" 6~9 완료 · 프로필 등록 첫 칸에서 유형 선택, 매니저·강사는 사진·이름·상태 메시지만 · 회원 목록 두 섹션 · 매니저·강사 간단 카드(유형 배지) · 회원 관리에서 유형·역할 바꾸기 · 수강생 등록·수정 화면이 전과 같음 · `pnpm build` · **커밋·push** |
 | **W1** 회원 서버 | 토 06:00~12:00 | 1명 ∥ W2·W3·N1 | `server/auth.ts`, `server/routes/{auth,me,photos,bootstrap}.ts`, `server/load/members.ts`, `server/photo.ts`, `tests/server/{auth,profile,bootstrap}.test.ts` | 8.2 해당 테스트 통과(유형별 프로필 검증·`type_locked` 포함), bootstrap 조립(다른 load 함수는 W2·W3 것을 부름) · **커밋·push** |
@@ -724,7 +724,7 @@ Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻�
 
 **① Vercel 새 프로젝트(주소부터 정해야 구글 설정을 할 수 있어요)**
 - [ ] 이름: **`aha-sesac`** 확정 → `https://aha-sesac.vercel.app` [사용자 결정, 2026-12-19]. 이미 쓰이고 있으면 코디네이터가 비슷한 이름을 사용자에게 제안하고, 정해진 실제 주소를 아래 값에 써요.
-- [ ] 같은 팀(지금 `aha-prototype`과 같은 계정)에 만들기. Framework: Vite. 배포는 지금 데모처럼 CLI로 `prototype/` 폴더를 올려요(11.3절 6번 결정). **이 폴더의 `.vercel/project.json`은 `aha-prototype`을 가리키므로**, 새 프로젝트로 올릴 때는 `vercel deploy --project <프로젝트명> --scope halamlees-projects --prod`로 대상 프로젝트를 명시하고, 데모 연결 파일을 덮어쓰지 않게 해요. `.vercel/`은 커밋하지 않아요. 대안: 비공개 깃허브 저장소를 새 프로젝트에 연결하고 Root Directory를 `prototype`으로(이제 단계마다 push하므로 가능해요. 이 경우 push할 때마다 미리보기가 생기는데, Preview에는 값이 없어 데모로 빌드돼요).
+- [ ] 같은 팀(지금 `aha-prototype`과 같은 계정)에 만들기. Framework: Vite. 배포는 지금 데모처럼 CLI로 `app/` 폴더를 올려요(11.3절 6번 결정). **이 폴더의 `.vercel/project.json`은 `aha-prototype`을 가리키므로**, 새 프로젝트로 올릴 때는 `vercel deploy --project <프로젝트명> --scope halamlees-projects --prod`로 대상 프로젝트를 명시하고, 데모 연결 파일을 덮어쓰지 않게 해요. `.vercel/`은 커밋하지 않아요. 대안: 비공개 깃허브 저장소를 새 프로젝트에 연결하고 Root Directory를 `app`으로(이제 단계마다 push하므로 가능해요. 이 경우 push할 때마다 미리보기가 생기는데, Preview에는 값이 없어 데모로 빌드돼요).
 - [ ] Settings → Functions 지역이 `sin1`(vercel.json에도 적음), Node.js 24.x.
 - [ ] Build Command는 `vercel.json`의 `pnpm migrate --deploy && pnpm build`(운영 배포이면서 `VITE_APP_MODE=live`일 때만 마이그레이션, 실패하면 배포 중단·이전 버전 유지).
 - [ ] (가능하면) Firewall에 `/api` IP당 1분 300번 규칙(Hobby 가능 여부 확인 필요).

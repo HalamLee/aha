@@ -181,7 +181,7 @@
 - **ANL-02~05**: 로컬에는 분석 키가 없어 아무것도 안 보내요. 분석 코드는 앞선 검수 뒤 바뀌지 않았어요.
   - ANL-02의 문제 후보(중간)도 그대로예요. 로그인한 사람이 새로고침하면 첫 `page_view`(`useLayoutEffect`)가 `identify`(`useEffect`)보다 먼저라 `user_state: guest`로 나갈 수 있어요. 배포에서 첫 `page_view`를 확인해 주세요(`src/lib/useAnalyticsIdentity.ts`).
 - **ERR-04**: 404 화면 + [홈으로](데모·로컬), 로컬 `/api/health` `{"ok":true}`, 없는 API는 JSON 404. 데모 미리보기의 `/api/health`는 로컬 서버로 넘겨 200이라, 데모 배포의 404는 배포에서 봐야 해요.
-- **SEC-07**: `robots` 메타 `noindex, nofollow`, `/robots.txt` `Disallow: /` 확인. `X-Robots-Tag`는 `prototype/vercel.json`에만 있어요.
+- **SEC-07**: `robots` 메타 `noindex, nofollow`, `/robots.txt` `Disallow: /` 확인. `X-Robots-Tag`는 `app/vercel.json`에만 있어요.
 
 ## 회귀
 

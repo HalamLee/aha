@@ -148,7 +148,7 @@ M1(누구나 수강생 가입)은 사용자가 1번(새 가입자 확인 → 정
 
 작성: 2026-12-19(토) 03:30 KST · 검토 방식: 코드 읽기 + 임시 테스트로 공격 요청 재현(읽기 전용, 코드는 고치지 않았어요)
 기준: 서버·설정·DB는 커밋 `81b6ce2`, 화면 이용 통계는 검토 중에 들어온 `878502c`를 기준으로 봤어요. `878502c`는 화면 파일 24개만 바꿨고 `server/`, `api/`, `migrations/`, `vercel.json`, `lib/richtext.ts`는 그대로예요(`git diff --stat 81b6ce2 HEAD`로 확인). 마지막 재현과 서버 테스트는 `878502c`에서 다시 돌렸어요.
-대상: `prototype/`의 `server/`, `api/`, `migrations/`, `scripts/`, `src/live/`, `vite.config.ts`, `vercel.json`, `index.html`, `.env.example`, HTML을 그리는 화면 코드(`Post.tsx`의 `dangerouslySetInnerHTML`, `lib/richtext.ts`, `RichEditor.tsx`, `Linkify`), `src/lib/analytics.ts`
+대상: `app/`의 `server/`, `api/`, `migrations/`, `scripts/`, `src/live/`, `vite.config.ts`, `vercel.json`, `index.html`, `.env.example`, HTML을 그리는 화면 코드(`Post.tsx`의 `dangerouslySetInnerHTML`, `lib/richtext.ts`, `RichEditor.tsx`, `Linkify`), `src/lib/analytics.ts`
 설계 근거: [LIVE-PLAN.md](LIVE-PLAN.md) 2.3~2.6절(2.6절 변경 상자 1~10번 우선), 4절, 6절, 7절과 [SPEC.md](SPEC.md) 2.2절 권한 표
 
 ---
@@ -391,7 +391,7 @@ M1(누구나 수강생 가입)은 사용자가 1번(새 가입자 확인 → 정
 
 ```sh
 # 임시 설정: root를 임시 폴더로, globals: true, environment: node
-cd prototype
+cd app
 npx vitest run --config <임시폴더>/vitest.sec.config.mjs --silent=false
 ```
 

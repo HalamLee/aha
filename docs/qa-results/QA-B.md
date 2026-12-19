@@ -33,7 +33,7 @@ P1 실패 1건: QA-MEM-05(없는 ID로 열어도 "찾을 수 없는 수강생이
 
 ### 높음 문제 (1건)
 
-- **QA-JOB-02 목록 카드 스크랩에 권한 확인이 없어요.** `prototype/src/pages/Feeds.tsx`의 `JobCard` → `scrap()`에 `guard('profile', …)`가 없어요(바로 옆 `NewsScrap`에는 있어요). 데모에서는 미등록 상태의 스크랩이 그대로 저장돼요. 실제 모드는 서버가 403 `needs_profile`로 막아 저장되지 않지만, 성공 토스트가 먼저 뜨고 등록 창 없이 프로필 등록 화면으로 넘어가요. 상세의 [스크랩]은 정상이에요.
+- **QA-JOB-02 목록 카드 스크랩에 권한 확인이 없어요.** `app/src/pages/Feeds.tsx`의 `JobCard` → `scrap()`에 `guard('profile', …)`가 없어요(바로 옆 `NewsScrap`에는 있어요). 데모에서는 미등록 상태의 스크랩이 그대로 저장돼요. 실제 모드는 서버가 403 `needs_profile`로 막아 저장되지 않지만, 성공 토스트가 먼저 뜨고 등록 창 없이 프로필 등록 화면으로 넘어가요. 상세의 [스크랩]은 정상이에요.
 
 ### 지시받은 확인 항목
 
@@ -93,7 +93,7 @@ P1 실패 1건: QA-MEM-05(없는 ID로 열어도 "찾을 수 없는 수강생이
 - 결과: 실패(중간) · 환경: 데모, 로컬 · 계정: S1, A1
 - 재현: 글을 등록 → 목록으로 돌아가 새 글 줄을 봐요. 댓글을 달고 시각을 봐요. 본문 링크의 `rel`을 봐요.
 - 화면 문구: "방금", "50분 전"처럼 "n분 전"(목록·홈·댓글·마이페이지·알림). 기대는 "오전 4:01" 모양이고 SPEC 3절은 "방금"·"n분 전"을 금지해요. 데모 더미 댓글은 날짜만("26.12.18") 보여요(SPEC은 날짜+시각).
-- 원인 위치: `prototype/src/lib/time.ts:18-28`의 `relTime`. `rel`은 `lib/richtext.ts:20`, `components/bits.tsx:48`, `components/RichEditor.tsx:149`가 `noopener noreferrer`만 넣어요(낮음).
+- 원인 위치: `app/src/lib/time.ts:18-28`의 `relTime`. `rel`은 `lib/richtext.ts:20`, `components/bits.tsx:48`, `components/RichEditor.tsx:149`가 `noopener noreferrer`만 넣어요(낮음).
 - 메모: 상세 이동, "글을 올렸어요", 서식 유지, 새 탭, 상세 글 시각 "26.12.19 오전 4:01"은 맞아요. 등록 요청 중 버튼 비활성은 확인하지 않았어요. `demo-s1-post-detail-1280.png`, `live-a1-comment-1280.png`
 
 #### QA-BOARD-11 조회수는 한 사람 한 번, 작성자는 세지 않음
