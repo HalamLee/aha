@@ -14,11 +14,14 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode
   readonly status: number
   readonly field?: string
-  constructor(code: ApiErrorCode, status: number, field?: string) {
+  /** 409 duplicate_url일 때 같은 원문 링크로 이미 있는 채용·소식의 ID */
+  readonly id?: string
+  constructor(code: ApiErrorCode, status: number, field?: string, id?: string) {
     super(code)
     this.code = code
     this.status = status
     this.field = field
+    this.id = id
   }
 }
 
@@ -65,6 +68,6 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
 
   const data = await readJson(res)
   if (res.ok) return data as T
-  const err = (data as { error?: { code?: ErrorCode; field?: string } } | undefined)?.error
-  throw new ApiError(err?.code ?? 'server_error', res.status, err?.field)
+  const err = (data as { error?: { code?: ErrorCode; field?: string; id?: string } } | undefined)?.error
+  throw new ApiError(err?.code ?? 'server_error', res.status, err?.field, err?.id)
 }

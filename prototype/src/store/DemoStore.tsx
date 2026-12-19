@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ADMIN_ID, createSeed, ME_ID, NEWBIE_ID, PENDING_ID, type Db, type Job, type News, type Role, type User } from '../mock'
 import { isHtmlBody } from '../lib/richtext'
+import { ApiError } from '../live/api'
 import { makeAvatar } from '../mock/avatars'
 import { loadRead, saveRead } from '../lib/notifications'
 import * as A from './actions'
@@ -141,6 +142,14 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const edit = useCallback((fn: (db: Db, me: string) => Db) => setSaved((s) => (s.userId ? { ...s, db: fn(s.db, s.userId) } : s)), [])
   const editDb = useCallback((fn: (db: Db) => Db) => setSaved((s) => ({ ...s, db: fn(s.db) })), [])
   const done = Promise.resolve()
+  // 중복 링크 검사처럼 저장 전에 지금 데이터를 봐야 하는 동작용
+  const dbRef = useRef(saved.db)
+  dbRef.current = saved.db
+  /** 서버처럼 같은 원문 링크면 409 duplicate_url(겹친 글 ID와 함께)로 거절해요 */
+  const noDuplicate = (list: { id: string; url: string }[], url: string, id?: string) => {
+    const found = A.duplicateOf(list, url, id)
+    return found ? Promise.reject(new ApiError('duplicate_url', 409, 'url', found)) : undefined
+  }
 
   const act = useMemo<Actions>(() => ({
     signIn: () => done, // 데모 로그인은 demo.loginAsNewcomer·loginAs가 해요
@@ -166,10 +175,10 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     setScrap: (type, id, on) => { edit((d, me) => (d.scraps.some((x) => x.userId === me && x.type === type && x.targetId === id) === on ? d : A.toggleScrap(d, me, type, id)[0])); return done },
     loadJob: () => done, // 데모 더미에는 본문이 이미 있어요
     loadNews: () => done,
-    saveJob: (i, id) => { editDb((d) => A.saveJob(d, i, id)); return done },
+    saveJob: (i, id) => noDuplicate(dbRef.current.jobs, i.url, id) ?? (editDb((d) => A.saveJob(d, i, id)), done),
     deleteJob: (id) => { editDb((d) => A.deleteJob(d, id)); return done },
     setJobHidden: (id, h) => { editDb((d) => A.setJobHidden(d, id, h)); return done },
-    saveNews: (i, id) => { editDb((d) => A.saveNews(d, i, id)); return done },
+    saveNews: (i, id) => noDuplicate(dbRef.current.news, i.url, id) ?? (editDb((d) => A.saveNews(d, i, id)), done),
     deleteNews: (id) => { editDb((d) => A.deleteNews(d, id)); return done },
     setNewsHidden: (id, h) => { editDb((d) => A.setNewsHidden(d, id, h)); return done },
     updateUser: (id, c) => {

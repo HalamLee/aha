@@ -1,5 +1,6 @@
 import type { Category, Comment, Db, Job, News, Post, Profile, Role, Scrap, ScrapSaved, UserType } from '../mock'
 import { nowIso } from '../lib/time'
+import { urlKey } from '../../server/urlKey'
 
 // 데이터를 바꾸는 순수 함수들이에요. 항상 새 객체를 돌려줘요(원본은 그대로).
 // 실제 서비스에서는 이 자리가 서버 API 호출로 바뀌어요.
@@ -135,6 +136,15 @@ export const setJobHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...d
 export const setNewsHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...db, news: mapById(db.news, id, (n) => ({ ...n, hidden })) })
 
 export type JobInput = Pick<Job, 'platform' | 'platformEtc' | 'company' | 'title' | 'url' | 'role' | 'career' | 'location' | 'domain' | 'content' | 'hidden'> & { deadline?: string }
+/**
+ * 같은 원문 링크(꼬리표를 뗀 표준 모양, 서버와 같은 urlKey)로 이미 있는 채용·소식의 ID. 숨기거나 지운 것도 겹치면 막아요(SPEC ADMIN-01).
+ * 고치는 중인 그 글(exceptId)은 빼요. 없으면 undefined
+ */
+export function duplicateOf(list: { id: string; url: string }[], url: string, exceptId?: string): string | undefined {
+  const key = urlKey(url)
+  return key === null ? undefined : list.find((x) => x.id !== exceptId && urlKey(x.url) === key)?.id
+}
+
 export function saveJob(db: Db, input: JobInput, id?: string): Db {
   if (id) return { ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, ...input, deadline: input.deadline || undefined })) }
   const now = nowIso()

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { charLen } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
+import { ApiError } from '../live/api'
 import {
   CAREERS, DOMAINS, JOB_PLATFORMS, JOB_ROLES, NEWS_CATEGORY_NAME, NEWS_PLATFORMS,
   type Job, type JobPlatform, type News, type NewsCategory, type NewsPlatform,
@@ -18,12 +19,36 @@ import { JobArticle, NewsArticle } from './FeedDetail'
 
 const CONTENT_MAX = 20000 // SPEC ADMIN-01·02, 서버 longText와 같아요
 const isUrl = (s: string) => /^https?:\/\/\S+\.\S+/.test(s.trim())
+/** 필수 칸 오류 문구(SPEC 3절 "필수 칸 검증", QA-BOARD-07) */
+const REQUIRED = '필수 항목이에요'
+const urlError = (s: string) => (!s.trim() ? REQUIRED : !isUrl(s) && 'https:// 또는 http://로 시작하는 주소를 넣어 주세요.')
+
+/**
+ * 같은 원문 링크로 저장을 막았을 때(409 duplicate_url, SPEC ADMIN-01 "중복"): 입력은 그대로 두고 링크 칸 아래에 알려요.
+ * [그 공고 열기]는 새 탭으로 열어서 쓰던 내용이 사라지지 않아요. 링크를 고치면 안내가 사라져요.
+ */
+function useDuplicate(url: string) {
+  const ui = useUi()
+  const [dup, setDup] = useState<{ url: string; id?: string } | null>(null)
+  /** 중복이면 true(안내를 띄웠어요). 다른 실패면 false(저장소가 이미 실패 토스트를 띄웠어요) */
+  const caught = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.code !== 'duplicate_url') return false
+    setDup({ url, id: e.id })
+    ui.toast('이미 등록된 링크예요')
+    return true
+  }
+  const shown = dup && dup.url === url ? dup : null
+  const message = (path: string, open: string): ReactNode => shown && (
+    <>이미 등록된 링크예요.{shown.id && <> <a href={`#${path}/${shown.id}`} target="_blank" rel="noopener noreferrer">{open}</a></>}</>
+  )
+  return { caught, message, active: !!shown }
+}
 
 export const Head = ({ title, desc, action }: { title: string; desc: string; action?: ReactNode }) => (
   <div className="page-head"><div><h1>{title}</h1><p>{desc}</p></div>{action}</div>
 )
 
-function Field({ id, label, req, opt, full, children, count, error, help }: { id?: string; label: string; req?: boolean; opt?: string; full?: boolean; children: ReactNode; count?: string; error?: string | false; help?: string }) {
+function Field({ id, label, req, opt, full, children, count, error, help }: { id?: string; label: string; req?: boolean; opt?: string; full?: boolean; children: ReactNode; count?: string; error?: ReactNode; help?: string }) {
   return (
     <div className={`field${full ? ' full' : ''}`}>
       <label className="label" htmlFor={id}>{label}{req ? <span className="req">*</span> : <span className="opt">{opt ?? '선택'}</span>}</label>
@@ -108,20 +133,21 @@ export function JobForm({ id }: { id?: string }) {
     : { platform: '', platformEtc: '', company: '', title: '', url: '', role: 'service_planning', career: 'check', location: '', domain: '', always: false, deadline: '', content: '', hidden: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
+  const dup = useDuplicate(v.url)
   if (id && !job) return <Head title="채용 공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
   const set = <K extends keyof JobDraft>(k: K, val: JobDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof JobDraft) => (e: { target: { value: string } }) => set(k, e.target.value as never)
 
   // 화면에 보이는 순서대로 적어야 첫 빈 칸을 찾아요
   const errs: [string, string | false][] = [
-    ['#jf-platform button', !v.platform && '플랫폼을 골라 주세요'],
-    ['#jf-pe', v.platform === 'etc' && !v.platformEtc.trim() && '플랫폼 이름을 적어 주세요'],
-    ['#jf-company', !v.company.trim() && '회사 이름을 적어 주세요'],
-    ['#jf-title', !v.title.trim() && '공고 제목을 적어 주세요'],
-    ['#jf-url', !isUrl(v.url) && 'https:// 또는 http://로 시작하는 주소를 넣어 주세요.'],
-    ['#jf-domain', !v.domain && '도메인을 골라 주세요'],
+    ['#jf-platform button', !v.platform && REQUIRED],
+    ['#jf-pe', v.platform === 'etc' && !v.platformEtc.trim() && REQUIRED],
+    ['#jf-company', !v.company.trim() && REQUIRED],
+    ['#jf-title', !v.title.trim() && REQUIRED],
+    ['#jf-url', urlError(v.url)],
+    ['#jf-domain', !v.domain && REQUIRED],
     ['#jf-deadline', !v.always && !v.deadline && '마감일을 고르거나 ‘상시 채용’을 체크해 주세요'],
-    ['#jf-content', !v.content.trim() && '원문 본문을 붙여 넣어 주세요'],
+    ['#jf-content', !v.content.trim() && REQUIRED],
   ]
   const e = Object.fromEntries(errs.map(([sel, msg]) => [sel.slice(1).replace(/ button$/, ''), tried && msg]))
   const failed = errs.filter(([, m]) => m).map(([s]) => s)
@@ -137,7 +163,7 @@ export function JobForm({ id }: { id?: string }) {
     }
     // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 두고 저장소가 실패 토스트를 띄워요(QA-ADMIN-03·04)
     setBusy(true)
-    try { await act.saveJob(input, id) } catch { return } finally { setBusy(false) }
+    try { await act.saveJob(input, id) } catch (err) { if (dup.caught(err)) focusFirst(['#jf-url']); return } finally { setBusy(false) }
     navigate('/admin/jobs')
     ui.toast(`${v.hidden ? '숨김으로 ' : ''}${id ? '저장' : '등록'}했어요`)
   }
@@ -158,7 +184,7 @@ export function JobForm({ id }: { id?: string }) {
             {v.platform === 'etc' && <Field id="jf-pe" label="플랫폼 이름" req full count={`${charLen(v.platformEtc)} / 20`} error={e['jf-pe']}><input className="input" id="jf-pe" maxLength={20} placeholder="예: 링크드인" aria-invalid={!!e['jf-pe']} value={v.platformEtc} onChange={on('platformEtc')} /></Field>}
             <Field id="jf-company" label="회사" req full count={`${charLen(v.company)} / 40`} error={e['jf-company']}><input className="input" id="jf-company" maxLength={40} aria-invalid={!!e['jf-company']} value={v.company} onChange={on('company')} /></Field>
             <Field id="jf-title" label="공고 제목" req full error={e['jf-title']}><input className="input" id="jf-title" maxLength={100} aria-invalid={!!e['jf-title']} value={v.title} onChange={on('title')} /></Field>
-            <Field id="jf-url" label="원문 링크" req full error={e['jf-url']}><input className="input" id="jf-url" placeholder="https://" aria-invalid={!!e['jf-url']} value={v.url} onChange={on('url')} /></Field>
+            <Field id="jf-url" label="원문 링크" req full error={e['jf-url'] || dup.message('/jobs', '그 공고 열기')}><input className="input" id="jf-url" placeholder="https://" aria-invalid={!!e['jf-url'] || dup.active} value={v.url} onChange={on('url')} /></Field>
           </Section>
           <Section n={2} title="조건" desc="목록의 필터와 정렬에 쓰여요.">
             <Field id="jf-role" label="직무"><select className="select" id="jf-role" value={v.role} onChange={on('role')}>{JOB_ROLES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></Field>
@@ -203,19 +229,20 @@ export function NewsForm({ id }: { id?: string }) {
     : { platform: '', platformEtc: '', outlet: '', title: '', url: '', category: '', publishedAt: todayYmd(), summary: '', content: '', hidden: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
+  const dup = useDuplicate(v.url)
   if (id && !item) return <Head title="소식 수정" desc="찾을 수 없거나, 자동으로 들어온 소식이라 고칠 수 없어요." />
   const set = <K extends keyof NewsDraft>(k: K, val: NewsDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof NewsDraft) => (ev: { target: { value: string } }) => set(k, ev.target.value as never)
 
   const errs: [string, string | false][] = [
-    ['#nf-platform button', !v.platform && '플랫폼을 골라 주세요'],
-    ['#nf-pe', v.platform === 'etc' && !v.platformEtc.trim() && '플랫폼 이름을 적어 주세요'],
-    ['#nf-category button', !v.category && '분류를 골라 주세요'],
-    ['#nf-outlet', !v.outlet.trim() && '뉴스레터·매체 이름을 적어 주세요'],
-    ['#nf-date', !v.publishedAt && '발행일을 골라 주세요'],
-    ['#nf-title', !v.title.trim() && '제목을 적어 주세요'],
-    ['#nf-url', !isUrl(v.url) && 'https:// 또는 http://로 시작하는 주소를 넣어 주세요.'],
-    ['#nf-content', !v.content.trim() && '원문 본문을 붙여 넣어 주세요'],
+    ['#nf-platform button', !v.platform && REQUIRED],
+    ['#nf-pe', v.platform === 'etc' && !v.platformEtc.trim() && REQUIRED],
+    ['#nf-category button', !v.category && REQUIRED],
+    ['#nf-outlet', !v.outlet.trim() && REQUIRED],
+    ['#nf-date', !v.publishedAt && REQUIRED],
+    ['#nf-title', !v.title.trim() && REQUIRED],
+    ['#nf-url', urlError(v.url)],
+    ['#nf-content', !v.content.trim() && REQUIRED],
   ]
   const e = Object.fromEntries(errs.map(([sel, msg]) => [sel.slice(1).replace(/ button$/, ''), tried && msg]))
   const failed = errs.filter(([, m]) => m).map(([s]) => s)
@@ -231,7 +258,7 @@ export function NewsForm({ id }: { id?: string }) {
     }
     // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 두고 저장소가 실패 토스트를 띄워요(QA-ADMIN-03·04)
     setBusy(true)
-    try { await act.saveNews(input, id) } catch { return } finally { setBusy(false) }
+    try { await act.saveNews(input, id) } catch (err) { if (dup.caught(err)) focusFirst(['#nf-url']); return } finally { setBusy(false) }
     navigate('/admin/news')
     ui.toast(`${v.hidden ? '숨김으로 ' : ''}${id ? '저장' : '등록'}했어요`)
   }
@@ -254,7 +281,7 @@ export function NewsForm({ id }: { id?: string }) {
             <Field id="nf-outlet" label="뉴스레터 이름" req count={`${charLen(v.outlet)} / 30`} error={e['nf-outlet']}><input className="input" id="nf-outlet" maxLength={30} placeholder="예: 핀테크 한입" aria-invalid={!!e['nf-outlet']} value={v.outlet} onChange={on('outlet')} /></Field>
             <Field id="nf-date" label="발행일" req error={e['nf-date']}><input className="input" id="nf-date" type="date" aria-invalid={!!e['nf-date']} value={v.publishedAt} onChange={on('publishedAt')} /></Field>
             <Field id="nf-title" label="제목" req full error={e['nf-title']}><input className="input" id="nf-title" maxLength={150} placeholder="원문 제목을 그대로 적어 주세요" aria-invalid={!!e['nf-title']} value={v.title} onChange={on('title')} /></Field>
-            <Field id="nf-url" label="원문 링크" req full error={e['nf-url']}><input className="input" id="nf-url" placeholder="https://" aria-invalid={!!e['nf-url']} value={v.url} onChange={on('url')} /></Field>
+            <Field id="nf-url" label="원문 링크" req full error={e['nf-url'] || dup.message('/news', '그 소식 열기')}><input className="input" id="nf-url" placeholder="https://" aria-invalid={!!e['nf-url'] || dup.active} value={v.url} onChange={on('url')} /></Field>
           </Section>
           <Section n={2} title="한 줄 요약" desc="목록 카드에 보여요. 원문 문장을 복사하지 말고 직접 써 주세요.">
             <Field id="nf-summary" label="한 줄 요약" full count={`${charLen(v.summary)} / 120`}>
