@@ -53,6 +53,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   const [hasText, setHasText] = useState(false)
   const [baseBody, setBaseBody] = useState<string | null>(null) // 편집기가 정리한 처음 내용(바뀌었는지 비교용)
   const [tried, setTried] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   // 붙여 넣은 글이 상한을 넘으면 통째로 버리지 않고 상한까지만 넣고 알려 줘요
   const clip = (v: string, max: number, msg: string) => {
@@ -83,6 +84,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   const leave = (e: MouseEvent) => { e.preventDefault(); navigate(backTo) }
   const submit = async (e?: FormEvent) => {
     e?.preventDefault()
+    if (busy) return
     setTried(true)
     // 빈 필수 항목이 있으면 첫 번째 빈 곳으로 초점을 옮기고 빨간 테두리를 보여 줘요
     if (!valid || !cat || !me) {
@@ -93,14 +95,16 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     const input = { category: cat, title: cleanTitle, body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
     if (editing) {
       // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 둬요(QA-ERR-02)
-      try { await act.updatePost(editing.id, input) } catch { return }
+      setBusy(true)
+      try { await act.updatePost(editing.id, input) } catch { return } finally { setBusy(false) }
       track('post_update', { post_id: editing.id, post_category: cat })
       allowLeave()
       navigate(`/board/${editing.id}`)
       ui.toast('저장했어요')
     } else {
       let newId: string
-      try { newId = await act.createPost({ ...input, asAdmin: adminMode }) } catch { return }
+      setBusy(true)
+      try { newId = await act.createPost({ ...input, asAdmin: adminMode }) } catch { return } finally { setBusy(false) }
       // 서버가 저장을 마친 뒤에만 보내요(실패하면 위에서 멈춰요). 제목·본문은 길이만 보내요
       track('post_create', { post_id: newId, post_category: cat, title_length: tLen, body_length: bLen, has_link: /<a[\s>]/i.test(input.body), as_admin: adminMode })
       allowLeave()
@@ -160,8 +164,8 @@ export default function Write({ route, editId }: { route: Route; editId?: string
       <div className="write-actions">
         <a className="btn btn-secondary btn-lg" href={`#${backTo}`} onClick={leave}>취소</a>
         {editing
-          ? <button className="btn btn-strong btn-lg" onClick={() => submit()}>저장</button>
-          : <button className="btn btn-primary btn-lg" onClick={() => submit()}>등록</button>}
+          ? <button className="btn btn-strong btn-lg" disabled={busy} onClick={() => submit()}>저장</button>
+          : <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => submit()}>등록</button>}
       </div>
     </div>
   )

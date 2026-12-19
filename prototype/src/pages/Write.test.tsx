@@ -11,8 +11,11 @@ const h = vi.hoisted(() => ({
 }))
 vi.mock('../store/AppStore', () => ({ useStore: () => h.store, SIGNUP_KEY: 'aha:signup' }))
 vi.mock('../components/Ui', () => ({ useUi: () => h.ui }))
-// 편집기는 이 테스트와 상관없어서 빈 칸으로 둬요
-vi.mock('../components/RichEditor', () => ({ default: () => null }))
+// 편집기 대신 누르면 본문이 채워지는 버튼
+vi.mock('../components/RichEditor', () => ({
+  default: ({ onChange }: { onChange: (html: string, n: number, text: boolean) => void }) =>
+    <button type="button" id="bd" onClick={() => onChange('<p>본문</p>', 2, true)}>본문 채우기</button>,
+}))
 
 let root: Root
 let box: HTMLElement
@@ -53,4 +56,26 @@ it('아무것도 쓰지 않았으면 묻지 않고 나가요', async () => {
   await hop()
   expect(window.location.hash).toBe('#/jobs')
   expect(h.ui.confirm).not.toHaveBeenCalled()
+})
+
+it('등록 요청 중에는 [등록]이 잠겨서 한 번만 보내요', async () => {
+  let done!: (id: string) => void
+  const createPost = vi.fn(() => new Promise<string>((r) => { done = r }))
+  Object.assign(h.store.act as object, { createPost })
+  window.location.hash = '#/board/new?category=free'
+  await hop()
+  const route = { path: '/board/new', query: new URLSearchParams('category=free'), href: '/board/new?category=free' }
+  await settle(async () => root.render(<Write route={route} />))
+  const title = box.querySelector<HTMLInputElement>('#tt')!
+  await settle(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, '모임 해요')
+    title.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await settle(async () => box.querySelector<HTMLButtonElement>('#bd')!.click())
+  const send = [...box.querySelectorAll('button')].find((b) => b.textContent === '등록')!
+  await settle(async () => send.click())
+  expect(send.disabled).toBe(true)
+  await settle(async () => send.click())
+  expect(createPost).toHaveBeenCalledTimes(1)
+  await settle(async () => done('p-new'))
 })
