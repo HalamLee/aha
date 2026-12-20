@@ -137,6 +137,7 @@ export interface Job {
   url: string // 대표 원문 링크(스크랩·job_click이 써요)
   links?: JobLink[] // 추가 원문 링크(SPEC ADMIN-01). 예전 데모 데이터에는 없어요
   postedOn?: string // YYYY-MM-DD 원문 게시일(모르면 없음)
+  imageUrls?: string[] // 본문 그림의 원본 주소(SPEC ADMIN-01). 파일은 저장하지 않아요
   content: string // 붙여 넣은 원문 본문(회사 소개·주요 업무·자격 요건 등 전부 한 덩어리)
   postedAt: string
   collectedAt: string // 아하에 등록한 시각

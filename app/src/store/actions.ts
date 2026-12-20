@@ -135,8 +135,8 @@ export function toggleScrap(db: Db, userId: string, type: Scrap['type'], targetI
 export const setJobHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, hidden })) })
 export const setNewsHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...db, news: mapById(db.news, id, (n) => ({ ...n, hidden })) })
 
-/** 서버 JobInput과 같아요: postedOn ''은 비우기, 고칠 때 links·postedOn을 빼면 그대로 둬요 */
-export type JobInput = Pick<Job, 'platform' | 'platformEtc' | 'company' | 'title' | 'url' | 'role' | 'career' | 'location' | 'domain' | 'content' | 'hidden'> & { deadline?: string; postedOn?: string; links?: JobLink[] }
+/** 서버 JobInput과 같아요: postedOn ''은 비우기, 고칠 때 links·postedOn·imageUrls를 빼면 그대로 둬요 */
+export type JobInput = Pick<Job, 'platform' | 'platformEtc' | 'company' | 'title' | 'url' | 'role' | 'career' | 'location' | 'domain' | 'content' | 'hidden'> & { deadline?: string; postedOn?: string; links?: JobLink[]; imageUrls?: string[] }
 /**
  * 같은 원문 링크(꼬리표를 뗀 표준 모양, 서버와 같은 urlKey)로 이미 있는 채용·소식의 ID. 숨기거나 지운 것도 겹치면 막아요(SPEC ADMIN-01).
  * 고치는 중인 그 글(exceptId)은 빼요. 없으면 undefined
@@ -165,18 +165,18 @@ export function jobDuplicateOf(
 }
 
 export function saveJob(db: Db, input: JobInput, id?: string): Db {
-  const { postedOn, links, ...rest } = input
+  const { postedOn, links, imageUrls, ...rest } = input
   if (id) {
     return {
       ...db,
       jobs: mapById(db.jobs, id, (j) => ({
         ...j, ...rest, deadline: rest.deadline || undefined,
-        links: links ?? j.links, postedOn: postedOn === undefined ? j.postedOn : postedOn || undefined,
+        links: links ?? j.links, imageUrls: imageUrls ?? j.imageUrls, postedOn: postedOn === undefined ? j.postedOn : postedOn || undefined,
       })),
     }
   }
   const now = nowIso()
-  const job: Job = { id: uid('j'), ...rest, deadline: rest.deadline || undefined, links: links ?? [], postedOn: postedOn || undefined, postedAt: now, collectedAt: now }
+  const job: Job = { id: uid('j'), ...rest, deadline: rest.deadline || undefined, links: links ?? [], imageUrls: imageUrls ?? [], postedOn: postedOn || undefined, postedAt: now, collectedAt: now }
   return { ...db, jobs: [job, ...db.jobs] }
 }
 export const deleteJob = (db: Db, id: string): Db => ({ ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, deletedAt: nowIso() })) })

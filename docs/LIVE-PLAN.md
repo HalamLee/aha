@@ -339,6 +339,7 @@ app/
 | `hidden` | `boolean not null default false` |
 | `posted_at`, `collected_at` | `timestamptz not null default now()` |
 | `posted_on` | `date` (010에서 추가. 원문 게시일, 모르면 null. `posted_at`(아하 등록 시각)과 달라요) |
+| `image_urls` | `text[] not null default '{}'` (011에서 추가. 본문 그림의 원본 주소 0~10개. 파일은 저장하지 않아요. https·허용 호스트 검사는 서버) |
 | `created_by` | `text references member(user_id) on delete set null` |
 | `updated_at`, `deleted_at` | `timestamptz` |
 
@@ -441,7 +442,7 @@ app/
 
 | 메서드·경로 | 입력(zod) | 응답 |
 |---|---|---|
-| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`, `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `postedOn?(YYYY-MM-DD 또는 '')`, `domain?`, `links?([{ platform, platformEtc?, url }] 0~7개, 대표·서로와 같으면 400 field links)`, `content(0~20000)`, `imageOnly?`(받기만 하고 MVP에는 "이미지 공고" 기능이 없어요), `hidden`. 자세한 예: `app/.local-data/jobs-collect/UPLOAD-API.md` | `{ job }`(`links` 배열·`postedOn?` 포함) / 409 `duplicate_url` + `{ id, field }`(`field`: `url` 또는 `links.N`, 어떤 공고의 대표·추가 링크와 겹쳐도) |
+| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`, `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `postedOn?(YYYY-MM-DD 또는 '')`, `domain?`, `links?([{ platform, platformEtc?, url }] 0~7개, 대표·서로와 같으면 400 field links)`, `content(0~20000)`, `imageUrls?`(0~10개, https·허용 호스트만, `src/lib/imageUrls.ts`. PUT에서 빼면 그대로), `imageOnly?`(받기만 하고 버려요), `hidden`. 자세한 예: `app/.local-data/jobs-collect/UPLOAD-API.md` | `{ job }`(`links` 배열·`postedOn?` 포함) / 409 `duplicate_url` + `{ id, field }`(`field`: `url` 또는 `links.N`, 어떤 공고의 대표·추가 링크와 겹쳐도) |
 | `PUT /api/admin/jobs/:id` | 같음(등록 시각은 그대로). `links`·`postedOn`을 빼면 그대로 두고, `links: []`·`postedOn: ''`이면 비워요 | `{ job }` |
 | `PUT /api/admin/jobs/:id/hidden` | `{ hidden: boolean }` | `{ job }` |
 | `DELETE /api/admin/jobs/:id` | — | 204(`deleted_at`) |
@@ -575,7 +576,7 @@ interface Actions {
 | 레이트 리밋 | 4.6절 |
 | 비밀 키 | 환경 변수에만. `VITE_`로 시작하는 이름에는 비밀 값을 절대 넣지 않음(브라우저에 공개). `.env.example`에 이름만. 서버가 켜질 때 없거나 모양이 틀린 변수는 **이름만** 로그에 남기고 멈춤(참고 구현 `env.ts`) |
 | 로그 | 주소 종류·상태 코드·오류 종류만. 이메일·이름·글·쿠키·요청 본문은 남기지 않음 |
-| 응답 헤더(`vercel.json`) | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Robots-Tag: noindex, nofollow`(ETC-03), `Content-Security-Policy: frame-ancestors 'none'; img-src 'self' data: blob:` + `public/robots.txt` 수집 거부. 분석 도구를 켜므로 GA4가 이미지 요청으로 보내는 경우를 위해 `img-src`에 Google Analytics 도메인을 더할지 **확인 필요**(`script-src`·`connect-src`는 지금 CSP에 없어 막히지 않아요) [사용자 결정, 2026-12-19] |
+| 응답 헤더(`vercel.json`) | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Robots-Tag: noindex, nofollow`(ETC-03), `Content-Security-Policy: frame-ancestors 'none'; img-src 'self' data: blob:`(+ 채용 그림 공고의 허용 호스트, CONTENT-SOURCES 3.6.1) + `public/robots.txt` 수집 거부. 분석 도구를 켜므로 GA4가 이미지 요청으로 보내는 경우를 위해 `img-src`에 Google Analytics 도메인을 더할지 **확인 필요**(`script-src`·`connect-src`는 지금 CSP에 없어 막히지 않아요) [사용자 결정, 2026-12-19] |
 | 개인정보 | 응답에 이메일 없음. 사진은 등록 회원에게만. 구글 토큰 저장 안 함. 매니저·강사는 성별·거주지 등 수강생 항목을 아예 받지 않음. 분석 도구에는 속성 허용 목록만 통과(5.5절), 이름·이메일·성별·거주지·사진·글 내용 안 보냄(ANALYTICS 1절). Amplitude **Secret Key는 어디에도 넣지 않음**(API Key만, 공개 값) |
 
 ---

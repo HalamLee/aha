@@ -452,6 +452,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc-body ol { list-style: decimal; padding-left: 22px; }
 .doc-body li { padding-left: 2px; }
 .doc-body li + li { margin-top: 6px; }
+.doc-body .doc-image { display: block; width: 100%; height: auto; margin: 0 0 14px; }
 .doc-body blockquote { margin: 20px 0; padding: 4px 0 4px 16px; border-left: 4px solid var(--lime-400); color: var(--color-text-sub); font-size: 1.0625rem; }
 .doc-body .doc-link { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
 .doc-body .doc-link .icon { margin-top: 6px; flex: none; color: var(--lime-700); }

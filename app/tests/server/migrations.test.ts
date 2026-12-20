@@ -1,4 +1,4 @@
-/** 마이그레이션 실행기(참고 구현 그대로)와 001~010의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
+/** 마이그레이션 실행기(참고 구현 그대로)와 001~011의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +59,7 @@ describe('runMigrations', () => {
   });
 });
 
-describe('migrations/ 001~010', () => {
+describe('migrations/ 001~011', () => {
   /** 실제 마이그레이션을 적용하고, 회원 한 명(u1, 프로필 등록 전)을 만든다. */
   const setUp = async () => {
     expect(await runMigrations(client, 'migrations')).toEqual([
@@ -73,6 +73,7 @@ describe('migrations/ 001~010', () => {
       '008_member_real_name.sql',
       '009_news_insight.sql',
       '010_job_link.sql',
+      '011_job_image.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -213,5 +214,25 @@ describe('migrations/ 001~010', () => {
       { company: '회사', url: 'https://a.example.com/1', url_key: 'k0', posted_on: null },
     ]);
     expect((await client.query('select count(*)::int as n from job_link')).rows).toEqual([{ n: 0 }]);
+  });
+
+  it('이미지 주소(011): 이미 있던 공고는 빈 목록이 되고, 한 공고에 10개까지만 받는다', async () => {
+    const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '011');
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    await client.query(`insert into job (platform, company, title, url, url_key) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'k0')`);
+    writeFileSync(join(folder, '011_job_image.sql'), readFileSync(join('migrations', '011_job_image.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['011_job_image.sql']);
+    expect((await client.query('select title, image_urls from job')).rows).toEqual([{ title: '공고 제목', image_urls: [] }]);
+    const set = async (n: number) => {
+      try {
+        await client.query('update job set image_urls = $1::text[]', [Array.from({ length: n }, (_, i) => `https://i.ibb.co/${i}.png`)]);
+        return 'ok';
+      } catch (error) {
+        return errorCode(error);
+      }
+    };
+    expect(await set(10)).toBe('ok');
+    expect(await set(11)).toBe('23514');
   });
 });

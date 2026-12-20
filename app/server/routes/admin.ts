@@ -17,6 +17,7 @@ import type {
   Tone,
   UserResponse,
 } from '../../src/live/contract.js';
+import { IMAGE_MAX, isImageUrl } from '../../src/lib/imageUrls.js';
 import { cleanInsight, hasHiddenChar, INSIGHT_MAX } from '../../src/lib/textRules.js';
 import { UNIQUE_VIOLATION } from '../errorCode.js';
 import { viewerOf } from '../guards.js';
@@ -94,6 +95,7 @@ const jobSchema = z
     postedOn: z.union([ymd, z.literal('')]).optional(),
     domain: optionalText(40),
     content: longText,
+    imageUrls: z.array(z.string().trim().refine(isImageUrl)).max(IMAGE_MAX).optional(),
     imageOnly: z.boolean().optional(),
     recruitClosed: z.boolean().optional(),
     hidden: z.boolean(),
@@ -229,7 +231,7 @@ async function writeLinks(db: Queryable, jobId: string, links: NonNullable<JobIn
 /**
  * 공고 등록(id 없음)·수정. 링크 확인과 저장을 한 트랜잭션에서 하고, 채용 링크 저장끼리는 잠금으로 줄을 세워
  * job.url_key와 job_link.url_key 사이의 중복(표가 달라 unique로는 못 막는 것)도 막는다.
- * 수정에서 links를 빼면 지금 추가 링크를 그대로 둔다.
+ * 수정에서 links·imageUrls를 빼면 지금 값을 그대로 둔다.
  */
 async function saveJobRow(pool: Pool, v: JobInputParsed, by: string, id?: string): Promise<JobSaveResult> {
   return inTransaction(pool, async (db): Promise<JobSaveResult> => {
@@ -253,9 +255,9 @@ async function saveJobRow(pool: Pool, v: JobInputParsed, by: string, id?: string
     if (!jobId) {
       const { rows } = await db.query<{ id: string }>(
         `insert into job (platform, platform_etc, company, title, url, role, career, domain, location, deadline, content, hidden,
-                          url_key, recruit_closed, created_by, posted_on)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15, $16::date) returning id`,
-        [...jobColumns(v), keys[0], v.recruitClosed ?? false, by, emptyToNull(v.postedOn)],
+                          url_key, recruit_closed, created_by, posted_on, image_urls)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15, $16::date, $17::text[]) returning id`,
+        [...jobColumns(v), keys[0], v.recruitClosed ?? false, by, emptyToNull(v.postedOn), v.imageUrls ?? []],
       );
       jobId = rows[0]!.id;
     } else {
@@ -263,9 +265,10 @@ async function saveJobRow(pool: Pool, v: JobInputParsed, by: string, id?: string
         `update job set platform = $2, platform_etc = $3, company = $4, title = $5, url = $6, role = $7, career = $8, domain = $9,
                         location = $10, deadline = $11::date, content = $12, hidden = $13,
                         url_key = $14, recruit_closed = coalesce($15, recruit_closed),
-                        posted_on = case when $16::boolean then $17::date else posted_on end, updated_at = now()
+                        posted_on = case when $16::boolean then $17::date else posted_on end,
+                        image_urls = coalesce($18::text[], image_urls), updated_at = now()
          where id = $1`,
-        [jobId, ...jobColumns(v), keys[0], v.recruitClosed ?? null, v.postedOn !== undefined, emptyToNull(v.postedOn)],
+        [jobId, ...jobColumns(v), keys[0], v.recruitClosed ?? null, v.postedOn !== undefined, emptyToNull(v.postedOn), v.imageUrls ?? null],
       );
     }
     if (v.links || !id) await writeLinks(db, jobId, links);

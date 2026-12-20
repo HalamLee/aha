@@ -178,7 +178,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     deleteComment: (id, by) => { editDb((d) => A.deleteComment(d, id, by)); return done },
     setHeart: (key, on) => { edit((d, me) => ((d.hearts[key] ?? []).includes(me) === on ? d : A.toggleHeart(d, key, me))); return done },
     setScrap: (type, id, on) => { edit((d, me) => (d.scraps.some((x) => x.userId === me && x.type === type && x.targetId === id) === on ? d : A.toggleScrap(d, me, type, id)[0])); return done },
-    loadJob: () => done, // 데모 더미에는 본문이 이미 있어요
+    loadJob: async () => true, // 데모 더미에는 본문이 이미 있어요
     loadNews: async () => true,
     saveJob: (i, id) => {
       // 서버처럼 대표·추가 링크를 모든 공고의 대표·추가 링크와 견줘요. 고칠 때 links를 빼면 지금 링크를 그대로 둬요

@@ -5,6 +5,7 @@ import { Dday, Empty, Linkify, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
+import { isImageUrl } from '../lib/imageUrls'
 import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
 import { clipRaw, parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
@@ -93,6 +94,24 @@ function Body({ content, empty, limit }: { content: string; empty: string; limit
   )
 }
 
+/** 본문 그림 한 장. 원본 주소에서 바로 불러와요(파일은 저장하지 않아요). 아하 주소는 그쪽에 보내지 않아요 */
+function JobImage({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <p className="muted">이미지를 불러오지 못했어요. 원문에서 확인하세요.</p>
+  return <img className="doc-image" src={src} alt={alt} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+}
+
+/** 공고 본문: 글을 먼저, 그림을 아래에 둬요. 둘 다 없으면 안내 문구 */
+function JobBody({ job }: { job: Job }) {
+  const images = (job.imageUrls ?? []).filter(isImageUrl)
+  return (
+    <div className="doc-body">
+      {(job.content.trim() || !images.length) && <Body content={job.content} limit={3000} empty="이 공고는 본문을 가져오지 못했어요. 원문에서 확인하세요." />}
+      {images.map((src, i) => <JobImage key={`${i}:${src}`} src={src} alt={`${job.company} ${job.title} 채용 공고 이미지 ${i + 1}/${images.length}`} />)}
+    </div>
+  )
+}
+
 /**
  * 원문으로 가는 버튼. 링크가 하나면 지금처럼 [원문에서 지원하기], 여럿이면 대표 링크부터 [○○에서 보기]를 플랫폼마다 둬요.
  * job_click의 job_platform은 대표 플랫폼, link_platform은 누른 버튼의 플랫폼이에요(ANALYTICS 4.4)
@@ -135,9 +154,7 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
           </div>
         )}
       </header>
-      <div className="doc-body">
-        <Body content={job.content} limit={3000} empty="이 공고는 본문을 가져오지 못했어요. 원문에서 확인하세요." />
-      </div>
+      <JobBody job={job} />
     </article>
   )
 }
