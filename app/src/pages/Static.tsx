@@ -20,12 +20,11 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   )
 }
 
-function Legal({ title, draft, children }: { title: string; draft?: string; children: ReactNode }) {
+function Legal({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="container container-narrow page">
       <div className="page-head"><div>
-        {draft && <span className="draft"><Icon name="alert" size="sm" />{draft}</span>}
-        <h1 style={{ marginTop: 10 }}>{title}</h1><p>공고일 2026년 12월 21일 · 시행일 2026년 12월 21일</p>
+        <h1>{title}</h1><p>공고일 2026년 12월 21일 · 시행일 2026년 12월 21일</p>
       </div></div>
       <article className="prose">{children}</article>
     </div>
@@ -33,7 +32,7 @@ function Legal({ title, draft, children }: { title: string; draft?: string; chil
 }
 
 export const Privacy = () => (
-  <Legal title="개인정보 처리방침" draft="Amplitude 보관 기간은 확인 중이에요">
+  <Legal title="개인정보 처리방침">
     <p>아하(이하 ‘서비스’)는 「개인정보 보호법」 제30조에 따라 이용자의 개인정보를 어떻게 처리하고 보호하는지 알리고, 관련 문의를 빠르게 처리하기 위해 이 처리방침을 공개해요.</p>
 
     <h2>1. 수집하는 개인정보와 이용 목적, 보관 기간</h2>
@@ -43,7 +42,7 @@ export const Privacy = () => (
       ['프로필 등록할 때 (수강생)', '필수', '프로필 사진(직접 올린 사진), 이름, 성별, 거주 지역(시/도·시/군/구), 참여 목적, 이전 직무, 희망 직무', '수강생 프로필 카드 제공, 수강생 간 교류', '탈퇴할 때까지'],
       ['프로필 등록할 때 (수강생)', '선택', '상태 메시지, 이전·희망 도메인', '수강생 프로필 카드 제공', '탈퇴할 때까지'],
       ['프로필 등록할 때 (강사·매니저)', '필수 / 선택', '(필수) 프로필 사진, 이름 / (선택) 상태 메시지', '강사·매니저 카드 제공', '탈퇴할 때까지'],
-      ['서비스를 이용할 때', '자동', '접속 IP 주소, 브라우저·기기 정보, 접속 일시, 쿠키, 서비스 이용 기록, 가입 동의 일시', '로그인 유지, 부정 이용 방지, 이용 통계 분석', '로그인 기록: 탈퇴할 때까지 / 이용 통계: GA4 14개월, Amplitude 확인 중'],
+      ['서비스를 이용할 때', '자동', '접속 IP 주소, 브라우저·기기 정보, 접속 일시, 쿠키, 서비스 이용 기록, 가입 동의 일시', '로그인 유지, 부정 이용 방지, 이용 통계 분석', '로그인 기록: 탈퇴할 때까지 / 이용 통계: GA4 14개월, Amplitude 서비스 종료 시까지'],
     ]} />
     <ul>
       <li>게시판에 쓴 글과 댓글도 저장돼요.</li>
@@ -72,7 +71,7 @@ export const Privacy = () => (
       [<>Vercel Inc. (<a href="mailto:privacy@vercel.com">privacy@vercel.com</a>)</>, '서비스 호스팅', '싱가포르, 미국', '서비스 이용 중 전송되는 모든 정보', '탈퇴 또는 위탁 계약 종료 시까지'],
       [<>Neon Inc. (<a href="mailto:privacy@neon.tech">privacy@neon.tech</a>)</>, '데이터베이스 운영', '싱가포르', '1장의 회원 정보, 글·댓글', '탈퇴 또는 위탁 계약 종료 시까지'],
       [<>Google LLC (<Out href="https://support.google.com/policies/contact/general_privacy_form">개인정보 문의 양식</Out>)</>, '이용 통계 분석(Google Analytics 4)', '미국', '내부 회원 번호, 이용 기록, 쿠키·기기 정보', 'GA4 14개월'],
-      [<>Amplitude, Inc. (<a href="mailto:privacy@amplitude.com">privacy@amplitude.com</a>)</>, '이용 통계 분석', '미국', '내부 회원 번호, 이용 기록, 기기 정보', '확인 중'],
+      [<>Amplitude, Inc. (<a href="mailto:privacy@amplitude.com">privacy@amplitude.com</a>)</>, '이용 통계 분석', '미국', '내부 회원 번호, 이용 기록, 기기 정보', '서비스 종료 또는 위탁 계약 종료 시까지'],
     ]} />
     <p>구글 로그인은 이용자가 직접 구글 계정으로 인증하는 것이라 위탁이 아니에요. 서비스는 구글에서 이름, 이메일, 구글 고유 식별자만 받고, 구글 토큰과 프로필 사진은 저장하지 않아요.</p>
     <p>국외 이전을 원하지 않으면 탈퇴하거나 브라우저에서 통계 쿠키를 거부할 수 있어요. 다만 호스팅과 데이터베이스는 서비스 제공에 꼭 필요해서, 이전을 거부하면 서비스를 이용할 수 없어요.</p>

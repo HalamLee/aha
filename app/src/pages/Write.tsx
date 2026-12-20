@@ -77,7 +77,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     return chars.slice(0, max).join('')
   }
 
-  const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) || (adminMode && pinned !== !!editing.pinned) : !!((!adminMode && cat) || title.trim() || hasText || pinned)
+  const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) || (adminMode && pinned !== !!editing.pinned) : !!((!adminMode && cat && cat !== preset) || title.trim() || hasText || pinned)
   // 작성 중에 메뉴·링크·뒤로 가기로 나가려 하면 확인을 받아요(SPEC 3절). 새로고침·탭 닫기는 브라우저 확인 창이에요
   const allowLeave = useLeaveGuard(dirty, (go) => ui.confirm({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: go }))
 

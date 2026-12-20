@@ -2,6 +2,7 @@ import { CatTag, Dday, DomainTag, NewsTag } from '../components/bits'
 import { track } from '../lib/analytics'
 import { GoogleG, Icon } from '../components/Icon'
 import { useGuard } from '../components/useGuard'
+import { useState } from 'react'
 import { navigate } from '../lib/router'
 import { useFitRows } from '../lib/useFitRows'
 import { listDate } from '../lib/time'
@@ -12,6 +13,9 @@ import { ADMIN_NAME, authorLabel, displayName, homeJobs, homeNews, visiblePosts 
 
 // 비로그인 홈: 왼쪽 소개, 오른쪽 로그인 카드. 이 화면의 로그인 버튼은 이 카드 하나뿐이에요
 function Hero() {
+  const { demo, act } = useStore()
+  const [busy, setBusy] = useState(false)
+  const clicked = () => track('login_click', { entry_point: 'home_hero' })
   return (
     <section className="hero"><div className="container hero-in">
       <div className="hero-text">
@@ -22,7 +26,9 @@ function Hero() {
       <div className="hero-login">
         <h2>수강생이라면 바로 시작해요</h2>
         <p>구글 계정으로 들어와 1분이면 내 카드를 만들 수 있어요.</p>
-        <a className="google-button" href="#/login" onClick={() => track('login_click', { entry_point: 'home_hero' })}><GoogleG />Google로 계속하기</a>
+        {demo
+          ? <a className="google-button" href="#/login" onClick={clicked}><GoogleG />Google로 계속하기</a>
+          : <button type="button" className="google-button" disabled={busy} aria-busy={busy} onClick={() => { clicked(); setBusy(true); act.signIn('/').catch(() => setBusy(false)) }}><GoogleG />Google로 계속하기</button>}
         <p className="hero-login-note">로그인하면 수강생 카드와 게시판 글을 볼 수 있어요. 채용공고는 로그인 없이 볼 수 있어요.</p>
       </div>
     </div></section>
@@ -46,7 +52,7 @@ function BoardCard() {
     <section className="card home-card">
       <SectionHead icon="message" title="게시판 최신 글" to="/board" section="board_card" />
       {posts.length === 0 ? <p className="help empty-inline">첫 글을 남겨 주세요</p> : (
-        <ul className="hl" ref={ref}>
+        <ul className="hl hl-board" ref={ref}>
           {posts.map((p) => (
             <li key={p.id}>
               <a href={`#/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`, undefined, 'post_view')) e.preventDefault(); else homeClick('board_card', 'item')() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>

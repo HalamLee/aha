@@ -72,6 +72,11 @@
   .home-cards > :last-child { grid-column: 1 / -1; }
   .hero-in { grid-template-columns: 1fr; gap: 28px; }
 }
+/* 카드 세 칸이 좁은 폭에서는 게시판 글 제목이 잘려서 작성자·날짜를 아래 줄로 내려요 */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .hl.hl-board li { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding: 10px 0; }
+  .hl.hl-board li > a:not(.btn) { flex: none; }
+}
 @media (max-width: 767px) {
   .home-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .home-card { padding: 20px 16px 8px; }
@@ -166,7 +171,6 @@
 .prose th, .prose td { border: 1px solid var(--color-border); padding: 10px 12px; text-align: left; vertical-align: top; }
 .prose th { background: var(--gray-50); }
 .toc { font-size: var(--text-sm); color: var(--color-text-sub); margin-bottom: 20px; }
-.draft { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-xs); font-weight: 700; color: var(--warn-700); background: var(--warn-50); border-radius: 6px; padding: 3px 8px; }
 @media (max-width: 767px) { .prose { padding: 24px 16px; border-radius: var(--radius-lg); } .table-wrap { overflow-x: auto; } .prose table { min-width: 560px; } }
 .admin { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: start; }
 .admin-nav { position: sticky; top: 88px; display: grid; gap: 4px; }
