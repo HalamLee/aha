@@ -251,7 +251,9 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         setRead(new Set())
       },
       withdraw: async () => {
+        const type = typeOf(liveRef.current?.db.users.find((u) => u.id === meId()))
         await run('탈퇴하지', () => api('DELETE', '/api/me'), { reload: 'wait' })
+        track('withdraw_complete', type ? { user_type: type.toLowerCase() } : undefined) // 서버가 끝난 뒤. 내 정보가 사라지면 훅이 reset해요
         setRead(new Set())
         replace('/')
       },

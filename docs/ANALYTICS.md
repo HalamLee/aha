@@ -49,6 +49,7 @@
 | `approval_resolved` | **관리자가** 가입 승인에서 처리했을 때(서버가 성공을 돌려준 뒤. P1) | `result`: `approve` / `approve_as_student`([수강생으로 바꿔 승인]) / `reject`, `requested_type`: `instructor` / `manager`. 누구인지는 보내지 않아요 | 강사·매니저 승인 대기가 얼마나 걸리는지, 수강생으로 바뀌는 비율 | P1 |
 | `login` | 이미 가입한 사람이 로그인에 성공했을 때 | `method`: `google` | 재방문 | P0 |
 | `logout` | 로그아웃할 때 | — | — | P0 |
+| `withdraw_complete` | 회원 탈퇴가 서버에서 끝났을 때(탈퇴를 누른 때가 아니라 성공한 뒤) | `user_type`: `student` / `instructor` / `manager`(내 정보가 있을 때만). 이름·이메일은 보내지 않아요 | 탈퇴 수, 회원 구분별 이탈 | P1 |
 | `gate_view` | 로그인 필요 창·프로필 등록 필요 창·**승인 대기 안내 창**이 뜰 때 | `gate_type`: `login` / `profile` / **`pending`**(승인 대기 안내 창, 강사·매니저 · [사용자 결정, 2026-12-19]), `trigger`: `post_view` / `post_write` / `comment` / `like` / `footer_contact`(푸터 [관리자 문의]) / `scrap`(`scrap_target`: `post` / `job` / `news`을 함께 보내요. 소식 상세·**소식 목록 카드**는 비로그인도 열려서 비로그인이 스크랩을 누르면 이 이벤트로 로그인 유도가 잡혀요) / `member_list` / `author_click`(글쓴이 이름·사진 → 수강생 카드 창) / `my_page` / `job_list` / `job_detail`(채용공고 목록·상세는 비로그인에게 **잠금 화면**이라 잠금 화면이 뜰 때 `gate_type` = `login`으로 보내요, PRD 12절 17번 확정) | 막힌 곳 찾기 | P0 |
 | `gate_cta_click` | 그 창의 버튼(로그인·프로필 등록)을 누를 때 | `gate_type`, `trigger` | 게이트 전환율 | P0 |
 | `error_view` | 오류 안내가 뜰 때 | `error_type`: `network` / `server` / `not_found` / `forbidden` / `login_failed` | 가드레일 | P0 |
@@ -86,7 +87,7 @@
 | `comment_delete` | 댓글 삭제에 성공했을 때 | `post_id`, `is_reply`, `deleted_by`, `has_replies` | 가드레일 | P0 |
 | `like_add` | 좋아요를 켤 때(저장 성공 뒤) | `target_type`: `post` / `comment` / `reply`, `post_id`, `post_category`, `is_own_content` | 북극성 | P0 |
 | `like_remove` | 좋아요를 끌 때 | `target_type`, `post_id` | — | P0 |
-| `search` | 검색을 실행할 때 | `search_target`: `board` / `member`, `term_length`, `result_count`. **검색어는 보내지 않아요** | — | P1 |
+| `search` | 검색을 실행할 때(입력이 0.8초 멈춘 뒤, 두 글자 이상, 같은 검색어는 1번) | `search_target`: `board` / `job`(채용 목록 검색). 수강생 검색은 화면이 없어 제외했어요, `term_length`, `result_count`. **검색어는 보내지 않아요** | — | P1 |
 
 - `post_id`는 DB의 글 번호예요. 글 제목은 보내지 않고, 필요하면 DB에서 번호로 찾아요.
 - **북극성 "주간 교류 수강생 수"** = 한 주에 `comment_create`(`is_on_own_post` = false) 또는 `like_add`(`is_own_content` = false)를 1번 이상 한 수강생(`is_admin` = `false`) 수.
@@ -129,6 +130,30 @@
 - 알림이 만들어지는 일(댓글이 달림, 마감이 다가옴)은 서버에서 일어나서 이벤트가 없어요.
 - GA4 사용자 정의 차원은 늘리지 않아요(`notif_type`은 이벤트 매개변수라 필요하면 9.1절 절차로 등록).
 
+
+### 4.6 머문 시간
+
+| 이벤트 | 언제 발생 | 속성 | 연결 지표 | 우선 |
+|---|---|---|---|---|
+| `screen_dwell` | 화면을 떠날 때(다른 화면으로 이동, 탭이 숨겨질 때, 창을 닫을 때) | `page_path`(떠난 화면 주소), `duration_sec`(그 화면을 본 시간, 초), `content_type`: `post` / `job` / `news`와 `content_id`(글·공고·소식 상세일 때만, 아하 내부 번호) | 화면별 머문 시간, 본문을 얼마나 보는가 | P1 |
+
+- **보이는 시간만 세요.** 다른 탭에 가 있거나 창을 내려 둔 시간은 빼요.
+- 1초 미만은 보내지 않아요. 한 번에 보내는 값은 최대 1800초(30분)예요(켜 둔 채 자리를 비운 경우를 줄이려고).
+- 탭을 떠났다 돌아오면 같은 화면에서 여러 번 올 수 있어요. 화면별 머문 시간은 `duration_sec`을 **합산해서** 봐요.
+
+### 4.7 화면 녹화·히트맵 (Microsoft Clarity) [사용자 결정, 2026-12-21]
+
+GA4·Amplitude가 "무엇이 몇 번"이라면 Clarity는 "어디를 누르고 어디서 헤맸는지"를 화면 녹화와 히트맵으로 봐요. 이벤트를 따로 보내지 않고, 켜져 있으면 스스로 기록해요.
+
+| 항목 | 내용 |
+|---|---|
+| 켜지는 조건 | 위 분석 조건(live·ANALYTICS_ENABLED·정식 주소)에 더해 `VITE_CLARITY_ID`(프로젝트 ID)가 있을 때만. 개발계·운영은 프로젝트를 따로 만들어 환경 변수에 넣어요 |
+| 개인정보 | 화면을 코드로 가리지 않아요(실명제 서비스라 사용자가 마스킹 해제를 결정, 2026-12-21). 이름·사진·글·댓글·프로필·관리자 화면(이메일·회원 목록)이 녹화에 보일 수 있어요. 비밀번호 등 민감 입력란은 Clarity 기본 설정으로 가려져요. 다시 가리려면 `startClarity`에서 `#root`에 `data-clarity-mask="true"`를 걸어요 |
+| 사용자 | `identify`에 내부 회원 ID만 넘겨요. 이름·이메일은 보내지 않아요. 로그아웃해도 Clarity는 세션을 끊지 않아서, 같은 컴퓨터에서 다른 사람이 로그인하면 그때 새 ID로 바뀌어요 |
+| 보안 정책(CSP) | `script-src`·`connect-src`에 `https://*.clarity.ms`, `connect-src`에 `https://c.bing.com`(app/vercel.json). `img-src`는 늘리지 않았고(imageUrls 테스트가 새 출처를 막아요), 개발계 콘솔에 위반이 나오면 그때 더해요 |
+| 보관 | 녹화 30일, 히트맵 집계 13개월(Clarity 공식 문서 기준) |
+| 고지 | 처리방침 1·3·5·9절에 사용 사실, 목적, 보관, 국외 이전(Microsoft)을 적었어요. 가입 동의 창에는 따로 넣지 않고 처리방침 고지로 갈음해요 |
+| 확인할 것 | 개발계에서 녹화를 재생해 화면이 읽히는지, 화면 이동이 쪽(페이지)별로 잡히는지, 콘솔에 CSP 위반이 없는지 |
 
 ### 4.5 GA4에서 "주요 이벤트(전환)"로 표시할 것
 

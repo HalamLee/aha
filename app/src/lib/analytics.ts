@@ -9,6 +9,7 @@ import { match } from './router'
 import type { LiveProfile, LiveStudentProfile, Me } from '../live/contract'
 
 // ── 켜기 조건 ────────────────────────────────────────────
+// Clarity(화면 녹화·히트맵)도 같은 조건에 더해 VITE_CLARITY_ID가 있을 때만 켜져요(ANALYTICS 4.7절).
 // import.meta.env.VITE_*는 빌드 때 글자 그대로 바뀌어요. 데모 빌드에서는 조건이 항상 거짓이라 아래 코드가 쓰이지 않아요.
 // 모듈이 불러와질 때 한 번 읽어요(테스트는 모듈을 새로 불러와 바꿔요). 데모 빌드에서는 ENABLED가 거짓 상수라 빌드가 아래 코드를 통째로 지워요.
 const ENV = {
@@ -16,6 +17,8 @@ const ENV = {
   flag: import.meta.env.VITE_ANALYTICS_ENABLED as string | undefined,
   ga4Id: ((import.meta.env.VITE_GA4_ID as string | undefined) ?? '').trim(),
   ampKey: ((import.meta.env.VITE_AMPLITUDE_KEY as string | undefined) ?? '').trim(),
+  // Microsoft Clarity 프로젝트 ID(없으면 Clarity만 꺼요. GA4·Amplitude는 그대로예요). 모양이 다르면 스크립트 주소에 넣지 않아요
+  clarityId: ((import.meta.env.VITE_CLARITY_ID as string | undefined) ?? '').trim(),
   appEnv: import.meta.env.VITE_APP_ENV as string | undefined,
 }
 const ENABLED = import.meta.env.VITE_APP_MODE === 'live' && ENV.flag === 'true' && !!ENV.ga4Id && !!ENV.ampKey
@@ -45,6 +48,8 @@ const EVENT_PROPS: ReadonlySet<string> = new Set([
   'target_id', 'job_id', 'job_role', 'career_level', 'job_domain', 'is_closed', 'has_body', 'job_platform', 'link_platform',
   'click_location', 'news_id', 'news_category', 'news_platform', 'content_type', 'content_id', 'is_expanded',
   'list_type', 'page', 'job_domains', 'domain_count', 'action', 'section',
+  // 4.6 머문 시간
+  'duration_sec',
   // 4.4.1 알림센터
   'notif_type', 'deadline_stage', 'was_unread', 'list_filter', 'unread_count', 'has_unread',
 ])
@@ -143,6 +148,7 @@ export function screenIdOf(href: string): string {
 // ── 상태 ─────────────────────────────────────────────────
 type UserState = 'guest' | 'no_profile' | 'pending' | 'member'
 interface GtagFn { (...args: unknown[]): void }
+interface ClarityFn { (...args: unknown[]): void; q?: unknown[] }
 type Amp = typeof import('@amplitude/analytics-browser')
 
 let started = false
@@ -214,6 +220,7 @@ function start(): boolean {
   document.head.appendChild(s)
   gtag('js', new Date())
   gtag('config', e.ga4Id, { send_page_view: false })
+  if (e.clarityId) startClarity(e.clarityId)
 
   // Amplitude: 자동 수집은 세션만 켜고(페이지뷰·클릭·폼 등은 화면 글자가 섞일 수 있어 끔), IP 수집을 꺼요.
   ampReady = import('@amplitude/analytics-browser').then(amp => {
@@ -239,9 +246,73 @@ function start(): boolean {
   return true
 }
 
+const CLARITY_ID = /^[a-z0-9]{6,16}$/i
+
+/**
+ * Microsoft Clarity: 클릭·스크롤·마우스 움직임을 화면 녹화·히트맵으로 봐요(ANALYTICS 4.7절).
+ * - 실명제 서비스라 화면을 일부러 가리지 않아요(사용자 결정 2026-12-21). 비밀번호 같은 민감 입력란은 Clarity가 기본으로 가려요.
+ * - 사용자는 내부 회원 ID로만 구분해요(identify). 이름·이메일은 보내지 않아요.
+ */
+function startClarity(id: string) {
+  if (!CLARITY_ID.test(id) || typeof document === 'undefined') return
+  const w = window as unknown as { clarity?: ClarityFn }
+  w.clarity = w.clarity ?? function () { (w.clarity!.q = w.clarity!.q ?? []).push(arguments) }
+  const s = document.createElement('script')
+  s.async = true
+  s.src = `https://www.clarity.ms/tag/${id}`
+  document.head.appendChild(s)
+}
+
+/** Clarity 호출. 아직 안 켜졌거나 꺼져 있으면 아무 일도 하지 않아요 */
+function clarity(...args: unknown[]) {
+  const w = window as unknown as { clarity?: ClarityFn }
+  if (ENV.clarityId && CLARITY_ID.test(ENV.clarityId)) w.clarity?.(...args)
+}
+
 function appEnv(): string {
   const v = ENV.appEnv
   return v === 'production' || v === 'preview' || v === 'local' ? v : 'preview'
+}
+
+
+// ── 화면별 머문 시간 (ANALYTICS 4.6절) ───────────────────
+// 탭이 보이는 시간만 세요(다른 탭에 가 있거나 창을 내려 둔 시간은 빼요). 화면이 바뀌거나 탭이 숨겨지거나 닫힐 때 그때까지의 시간을 screen_dwell로 보내요.
+// 한 화면에서 여러 번 보내질 수 있어서(탭을 떠났다 돌아오면) 화면별 합계는 duration_sec을 더해서 봐요.
+const DWELL_CAP_SEC = 1800 // 한 번에 보내는 값의 위쪽 한계(켜 둔 채 자리를 비운 경우를 줄여요)
+let dwellMs = 0
+let dwellSince: number | null = null
+let dwellListening = false
+
+const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
+function dwellStart() { if (dwellSince === null && visible()) dwellSince = Date.now() }
+function dwellStop() {
+  if (dwellSince === null) return
+  dwellMs += Date.now() - dwellSince
+  dwellSince = null
+}
+
+/** 상세 화면이면 어떤 글·공고·소식인지(내부 번호만) */
+function contentOfScreen(path: string, id: string | undefined): Props {
+  const seg = path.split('?')[0]!.split('/')[2]
+  if (id === 'SCR-BOARD-02') return { content_type: 'post', content_id: seg }
+  if (id === 'SCR-JOB-02') return { content_type: 'job', content_id: seg }
+  if (id === 'SCR-NEWS-02') return { content_type: 'news', content_id: seg }
+  return {}
+}
+
+function flushDwell() {
+  dwellStop()
+  const sec = Math.round(dwellMs / 1000)
+  dwellMs = 0
+  if (sec < 1 || !lastHref) return
+  track('screen_dwell', { page_path: lastHref, duration_sec: Math.min(sec, DWELL_CAP_SEC), ...contentOfScreen(lastHref, screenId) })
+}
+
+function listenDwell() {
+  if (dwellListening || typeof document === 'undefined') return
+  dwellListening = true
+  document.addEventListener('visibilitychange', () => { if (visible()) dwellStart(); else flushDwell() })
+  window.addEventListener('pagehide', flushDwell)
 }
 
 // ── 내보내는 함수 ─────────────────────────────────────────
@@ -284,6 +355,7 @@ export function pageView(href: string, title?: string): void {
   // gtag.js가 스스로 붙이는 주소(page_location)에도 검색어가 남지 않게 덮어써요
   if (start()) gtag('set', { page_location: `${window.location.origin}${path}` })
   if (path === lastHref) return
+  flushDwell() // 떠나는 화면의 머문 시간(아직 screenId·lastHref가 이전 화면이에요)
   lastHref = path
   prevScreenId = screenId
   screenId = screenIdOf(path)
@@ -291,6 +363,8 @@ export function pageView(href: string, title?: string): void {
     page_path: path,
     page_title: title ?? (typeof document !== 'undefined' ? document.title : undefined),
   })
+  listenDwell()
+  dwellStart()
 }
 
 /** identify에 필요한 만큼만 받는 내 정보. 계약 타입 Me를 그대로 넘겨도 돼요 */
@@ -352,6 +426,7 @@ export function identify(me: AnalyticsMe): void {
   ga4UserPropKeys = Object.keys(ga)
   gtag('set', { user_id: me.id })
   gtag('set', 'user_properties', { ...cleared, ...ga })
+  clarity('identify', me.id) // 내부 회원 ID만. 이름·이메일은 보내지 않아요
 
   void ampReady.then(amp => {
     if (!amp) return

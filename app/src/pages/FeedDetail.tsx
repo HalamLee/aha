@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { sourceOf, track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
+import { useReadDepth } from '../lib/useEngagement'
 import { Dday, Empty, Linkify, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
@@ -264,9 +265,11 @@ export function JobDetail({ id }: { id: string }) {
   const job = db.jobs.find((j) => j.id === id)
   const visible = !!job && !job.hidden && !job.deletedAt
   useTrackOnce(loaded && visible ? `job:${id}` : null, () => track('job_view', { ...jobProps(job!), has_body: !!job!.content.trim(), source: sourceOf() }))
+  const page = useRef<HTMLDivElement>(null)
+  useReadDepth(page, 'job', id, loaded && visible && !!job?.content.trim())
   if (!job || job.deletedAt || (job.hidden && !me?.isAdmin)) return <Missing kind="job" />
   return (
-    <div className="container page">
+    <div className="container page" ref={page}>
       <a className="back" href="/jobs"><Icon name="chevron-left" size="sm" />채용공고 목록</a>
       {job.hidden && <HiddenStrip />}
       <JobArticle job={job} />
@@ -350,9 +353,11 @@ export function NewsDetail({ id }: { id: string }) {
   useEffect(() => { void act.loadNews(id).then(() => setLoaded(true)) }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
   const n = db.news.find((x) => x.id === id)
   useTrackOnce(loaded && n && !n.hidden && !n.deletedAt ? `news:${id}` : null, () => track('news_view', { news_id: id, news_category: n!.category, news_platform: n!.platform, has_body: !!n!.content.trim(), source: sourceOf() }))
+  const page = useRef<HTMLDivElement>(null)
+  useReadDepth(page, 'news', id, loaded && !!n && !n.hidden && !n.deletedAt && !!n.content.trim())
   if (!n || n.deletedAt || (n.hidden && !me?.isAdmin)) return <Missing kind="news" />
   return (
-    <div className="container page">
+    <div className="container page" ref={page}>
       <a className="back" href="/news"><Icon name="chevron-left" size="sm" />소식 목록</a>
       {n.hidden && <HiddenStrip />}
       <NewsArticle n={n} />

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, type ReactNode } from 'react'
 import { DemoSwitcher, ProtoBand } from './components/DemoBar'
 import { Footer, Header } from './components/Layout'
 import { replace, useRoute, match, type Route } from './lib/router'
-import { useAnalyticsPageView } from './lib/useAnalyticsIdentity'
+import { useAnalyticsPageView, useAnalyticsPager } from './lib/useAnalyticsIdentity'
 import { useStore } from './store/AppStore'
 import { SIGNUP_KEY } from './store/AppStore'
 import { isConvertedToStudent } from './store/selectors'
@@ -85,6 +85,7 @@ export default function App() {
   const home = mode === 'live' ? '아하' : '아하 · 데모' // 실제 모드는 "데모"을 붙이지 않아요(LIVE-PLAN 5.2절)
   useLayoutEffect(() => { document.title = screen.title === '아하' ? home : `${screen.title} | 아하` }, [screen.title, home])
   useAnalyticsPageView(route.href) // 제목 갱신 뒤에 보내야 page_title이 맞아요(이용 통계, 실제 모드에서만 켜져요)
+  useAnalyticsPager() // 목록의 쪽 이동(list_page_change)
 
   return (
     <>
