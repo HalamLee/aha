@@ -35,7 +35,22 @@ beforeEach(() => {
   delete (window as unknown as { dataLayer?: unknown }).dataLayer
   delete (window as unknown as { gtag?: unknown }).gtag
 })
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
+// 테스트마다 모듈을 새로 불러와서(resetModules) 앞 테스트의 화면 감시자(visibilitychange·pagehide)가 남아 있어요. 끝날 때마다 떼어 서로 섞이지 않게 해요
+const listeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = []
+beforeEach(() => {
+  for (const target of [document, window]) {
+    const original = target.addEventListener.bind(target)
+    vi.spyOn(target, 'addEventListener').mockImplementation((type: string, fn: EventListenerOrEventListenerObject, o?: boolean | AddEventListenerOptions) => {
+      listeners.push([target, type, fn])
+      original(type, fn, o)
+    })
+  }
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  for (const [target, type, fn] of listeners.splice(0)) target.removeEventListener(type, fn)
+  vi.unstubAllEnvs(); vi.unstubAllGlobals()
+})
 
 describe('켜기 조건', () => {
   const off: Array<[string, Record<string, string>]> = [
@@ -290,5 +305,71 @@ describe('identify · reset', () => {
     a.track('logout')
     await a.analyticsReady()
     expect(amp.track.mock.calls.pop()![1].user_state).toBe('guest')
+  })
+})
+
+describe('화면별 머문 시간(screen_dwell)', () => {
+  const dwell = () => amp.track.mock.calls.filter(c => c[0] === 'screen_dwell').map(c => c[1] as Record<string, unknown>)
+  const setVisibility = (v: 'visible' | 'hidden') => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }) })
+  afterEach(() => { vi.useRealTimers(); setVisibility('visible') })
+
+  it('화면을 옮길 때 떠난 화면에서 보낸 초를 보내요', async () => {
+    const a = await load()
+    a.pageView('/board')
+    vi.setSystemTime(Date.now() + 5_400)
+    a.pageView('/jobs')
+    await a.analyticsReady()
+    expect(dwell()).toEqual([expect.objectContaining({ page_path: '/board', duration_sec: 5, screen_id: 'SCR-BOARD-01' })])
+  })
+
+  it('글·공고·소식 상세는 어떤 것인지 번호를 함께 보내요(제목은 안 보내요)', async () => {
+    const a = await load()
+    a.pageView('/jobs/j7')
+    vi.setSystemTime(Date.now() + 3_000)
+    a.pageView('/news/n3')
+    vi.setSystemTime(Date.now() + 2_000)
+    a.pageView('/board/p14')
+    vi.setSystemTime(Date.now() + 1_000)
+    a.pageView('/')
+    await a.analyticsReady()
+    expect(dwell().map(d => [d.content_type, d.content_id, d.duration_sec])).toEqual([['job', 'j7', 3], ['news', 'n3', 2], ['post', 'p14', 1]])
+  })
+
+  it('탭이 숨겨진 시간은 빼고, 숨겨질 때 그때까지를 보내요', async () => {
+    const a = await load()
+    a.pageView('/board')
+    vi.setSystemTime(Date.now() + 4_000)
+    setVisibility('hidden')
+    vi.setSystemTime(Date.now() + 60_000) // 다른 탭에 가 있던 시간
+    setVisibility('visible')
+    vi.setSystemTime(Date.now() + 2_000)
+    a.pageView('/jobs')
+    await a.analyticsReady()
+    expect(dwell().map(d => d.duration_sec)).toEqual([4, 2])
+  })
+
+  it('1초 미만과 같은 주소 반복 호출은 보내지 않고, 한 번에 30분까지만 세요', async () => {
+    const a = await load()
+    a.pageView('/board')
+    vi.setSystemTime(Date.now() + 400)
+    a.pageView('/board')
+    a.pageView('/jobs')
+    vi.setSystemTime(Date.now() + 5 * 3_600_000)
+    a.pageView('/news')
+    await a.analyticsReady()
+    expect(dwell().map(d => d.duration_sec)).toEqual([1800])
+  })
+
+  it('꺼져 있으면 아무것도 보내지 않아요', async () => {
+    const a = await load({ VITE_ANALYTICS_ENABLED: 'false' })
+    a.pageView('/board')
+    vi.setSystemTime(Date.now() + 5_000)
+    a.pageView('/jobs')
+    await a.analyticsReady()
+    expect(amp.track).not.toHaveBeenCalled()
   })
 })

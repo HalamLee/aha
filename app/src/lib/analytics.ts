@@ -45,6 +45,8 @@ const EVENT_PROPS: ReadonlySet<string> = new Set([
   'target_id', 'job_id', 'job_role', 'career_level', 'job_domain', 'is_closed', 'has_body', 'job_platform', 'link_platform',
   'click_location', 'news_id', 'news_category', 'news_platform', 'content_type', 'content_id', 'is_expanded',
   'list_type', 'page', 'job_domains', 'domain_count', 'action', 'section',
+  // 4.6 머문 시간
+  'duration_sec',
   // 4.4.1 알림센터
   'notif_type', 'deadline_stage', 'was_unread', 'list_filter', 'unread_count', 'has_unread',
 ])
@@ -244,6 +246,47 @@ function appEnv(): string {
   return v === 'production' || v === 'preview' || v === 'local' ? v : 'preview'
 }
 
+
+// ── 화면별 머문 시간 (ANALYTICS 4.6절) ───────────────────
+// 탭이 보이는 시간만 세요(다른 탭에 가 있거나 창을 내려 둔 시간은 빼요). 화면이 바뀌거나 탭이 숨겨지거나 닫힐 때 그때까지의 시간을 screen_dwell로 보내요.
+// 한 화면에서 여러 번 보내질 수 있어서(탭을 떠났다 돌아오면) 화면별 합계는 duration_sec을 더해서 봐요.
+const DWELL_CAP_SEC = 1800 // 한 번에 보내는 값의 위쪽 한계(켜 둔 채 자리를 비운 경우를 줄여요)
+let dwellMs = 0
+let dwellSince: number | null = null
+let dwellListening = false
+
+const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
+function dwellStart() { if (dwellSince === null && visible()) dwellSince = Date.now() }
+function dwellStop() {
+  if (dwellSince === null) return
+  dwellMs += Date.now() - dwellSince
+  dwellSince = null
+}
+
+/** 상세 화면이면 어떤 글·공고·소식인지(내부 번호만) */
+function contentOfScreen(path: string, id: string | undefined): Props {
+  const seg = path.split('?')[0]!.split('/')[2]
+  if (id === 'SCR-BOARD-02') return { content_type: 'post', content_id: seg }
+  if (id === 'SCR-JOB-02') return { content_type: 'job', content_id: seg }
+  if (id === 'SCR-NEWS-02') return { content_type: 'news', content_id: seg }
+  return {}
+}
+
+function flushDwell() {
+  dwellStop()
+  const sec = Math.round(dwellMs / 1000)
+  dwellMs = 0
+  if (sec < 1 || !lastHref) return
+  track('screen_dwell', { page_path: lastHref, duration_sec: Math.min(sec, DWELL_CAP_SEC), ...contentOfScreen(lastHref, screenId) })
+}
+
+function listenDwell() {
+  if (dwellListening || typeof document === 'undefined') return
+  dwellListening = true
+  document.addEventListener('visibilitychange', () => { if (visible()) dwellStart(); else flushDwell() })
+  window.addEventListener('pagehide', flushDwell)
+}
+
 // ── 내보내는 함수 ─────────────────────────────────────────
 /** 이벤트 한 개를 두 도구에 같은 이름·같은 속성으로 보내요. 허용 목록 밖 속성은 버려요 */
 export function track(name: string, props?: Props): void {
@@ -284,6 +327,7 @@ export function pageView(href: string, title?: string): void {
   // gtag.js가 스스로 붙이는 주소(page_location)에도 검색어가 남지 않게 덮어써요
   if (start()) gtag('set', { page_location: `${window.location.origin}${path}` })
   if (path === lastHref) return
+  flushDwell() // 떠나는 화면의 머문 시간(아직 screenId·lastHref가 이전 화면이에요)
   lastHref = path
   prevScreenId = screenId
   screenId = screenIdOf(path)
@@ -291,6 +335,8 @@ export function pageView(href: string, title?: string): void {
     page_path: path,
     page_title: title ?? (typeof document !== 'undefined' ? document.title : undefined),
   })
+  listenDwell()
+  dwellStart()
 }
 
 /** identify에 필요한 만큼만 받는 내 정보. 계약 타입 Me를 그대로 넘겨도 돼요 */

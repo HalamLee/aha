@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
+import { useSearchTrack } from '../lib/useEngagement'
 import { Dday, DomainTag, Empty, NewsTag } from '../components/bits'
 import { GoogleG, Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
@@ -172,7 +173,20 @@ export function Jobs() {
   }
   // 필터·검색을 바꾸면 1쪽으로. 뒤로 가기 기록은 늘리지 않아요
   const search = (v: string) => { setText(v); replaceQuery(to(1, { q: v })) }
-  const clearFilters = () => replace(to(1, { domain: [], career: [] }))
+  // 도메인 필터를 바꾼 뒤 보이게 될 공고 수(경력·검색은 그대로)
+  const countWith = (nextDomains: string[]) => byTab[tab].filter(({ job }) =>
+    (!nextDomains.length || nextDomains.includes(job.domain)) && (!careers.length || careers.includes(careerGroup(job.career))) &&
+    (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))).length
+  const clearFilters = () => {
+    if (domains.length) track('job_filter_apply', { job_domains: [], domain_count: 0, result_count: countWith([]), action: 'clear_all' })
+    replace(to(1, { domain: [], career: [] }))
+  }
+  const changeFilter = (key: string, value: string[]) => {
+    // 직무 필터는 없고 도메인만 센다(경력 필터는 ANALYTICS 4.4절 범위 밖)
+    if (key === 'domain') track('job_filter_apply', { job_domains: value, domain_count: value.length, result_count: countWith(value), action: value.length === 0 ? 'clear_all' : value.length > domains.length ? 'select' : 'remove' })
+    replace(to(1, { [key]: value }))
+  }
+  useSearchTrack('job', term, all.length)
   const filtered = domains.length + careers.length > 0
   const clearButton = <button className="btn btn-secondary btn-sm" onClick={clearFilters}>필터 지우기</button>
 
@@ -196,7 +210,7 @@ export function Jobs() {
               { key: 'domain', label: '도메인', options: DOMAIN_CHIPS, counts: domainCounts, value: domains },
               { key: 'career', label: '경력', options: CAREER_CHIPS, counts: careerCounts, value: careers },
             ]}
-            onChange={(key, value) => replace(to(1, { [key]: value }))}
+            onChange={changeFilter}
             onClear={clearFilters}
           />
           {all.length === 0 && (term
@@ -276,7 +290,8 @@ export function News({ route }: { route: Route }) {
         {list.length > 0 && <ViewControls view={view} onChange={() => replace(href(1).slice(1).replace(/\?$/, ''))} />}
       </div>
       <nav className="tabs" aria-label="분류" style={{ marginBottom: 20 }}>
-        {NEWS_TABS.map(([c, n]) => <a key={n} href={c ? `/news?category=${c}` : '/news'} aria-current={cat === c ? 'page' : undefined}>{n}</a>)}
+        {NEWS_TABS.map(([c, n]) => <a key={n} href={c ? `/news?category=${c}` : '/news'} aria-current={cat === c ? 'page' : undefined}
+          onClick={() => { if (c !== cat) track('news_category_select', { news_category: c ?? 'all' }) }}>{n}</a>)}
       </nav>
       {list.length === 0 ? <Empty icon="news" title="곧 소식을 모아 올게요" desc="좋은 글을 발견하면 게시판 ‘정보’에 먼저 나눠 주세요." /> : (
         <>

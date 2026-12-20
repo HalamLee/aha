@@ -1,4 +1,4 @@
-import { hintEntry } from '../lib/analytics'
+import { hintEntry, track } from '../lib/analytics'
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { currentHref } from '../lib/router'
@@ -117,7 +117,7 @@ export function NotificationCenter({ path }: { path: string }) {
   const { db, me, act, state, notifRead: read } = useStore()
   const uid = me?.id ?? ''
   const [open, setOpen] = useState(false)
-  const [filter, setFilter] = useState<NotifFilter>('all')
+  const [filter, setFilterRaw] = useState<NotifFilter>('all')
   const [pos, setPos] = useState({ top: 72, right: 16 })
   const btnRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -167,9 +167,26 @@ export function NotificationCenter({ path }: { path: string }) {
   const mark = (ids: string[]) => {
     act.markRead(ids)
   }
+  // 분석(ANALYTICS 4.4.1): 열기·항목 클릭·필터 바꾸기·모두 읽음. 알림 내용(누가·무슨 글)은 보내지 않아요
+  const toggle = () => {
+    if (!open) track('notification_open', { unread_count: Math.min(unread, 99), has_unread: unread > 0 })
+    setOpen((v) => !v)
+  }
+  const setFilter = (f: NotifFilter) => {
+    if (f !== filter) track('notification_filter', { list_filter: f })
+    setFilterRaw(f)
+  }
+  const readAll = () => {
+    track('notification_read_all', { unread_count: Math.min(unread, 99) })
+    mark(all.map((n) => n.id))
+  }
 
   const go = (e: MouseEvent, n: Notif) => {
     hintEntry('notification') // 도착한 글·공고 상세의 source = notification
+    track('notification_click', {
+      notif_type: n.kind, was_unread: !read.has(n.id), list_filter: filter,
+      ...(n.kind === 'deadline' ? { deadline_stage: (n.days ?? 3) <= 0 ? 'd0' : n.days === 1 ? 'd1' : 'd3' } : {}),
+    })
     mark([n.id])
     setOpen(false)
     // 이미 그 글을 보고 있으면 주소가 안 바뀌어서, 댓글 위치로만 옮겨요
@@ -181,14 +198,14 @@ export function NotificationCenter({ path }: { path: string }) {
   return (
     <div className="notif-wrap">
       <button ref={btnRef} type="button" className="notif-btn" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? panelId : undefined}
-        aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'} onClick={() => setOpen((v) => !v)}>
+        aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'} onClick={toggle}>
         <Icon name="bell" />
         {unread > 0 && <span className="notif-badge" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {open && createPortal(
         <Panel id={panelId} style={{ '--notif-top': `${pos.top}px`, '--notif-right': `${pos.right}px` } as CSSProperties}
           all={all} read={read} filter={filter} setFilter={setFilter} panelRef={panelRef}
-          onClose={() => close(true)} onReadAll={() => mark(all.map((n) => n.id))} onGo={go} />,
+          onClose={() => close(true)} onReadAll={readAll} onGo={go} />,
         document.body,
       )}
     </div>

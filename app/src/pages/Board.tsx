@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { track } from '../lib/analytics'
+import { useSearchTrack } from '../lib/useEngagement'
 import { Empty } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
@@ -39,6 +40,7 @@ export default function Board({ route }: { route: Route }) {
 
   const term = q.trim()
   const { pinned, normal } = boardList(db, cat, term)
+  useSearchTrack('board', term, pinned.length + normal.length)
   const pages = Math.max(1, Math.ceil(normal.length / PER_PAGE))
   const page = Math.min(wantPage, pages) // 쪽 번호가 범위를 넘으면 마지막 쪽으로
   const shown = [...(page === 1 ? pinned : []), ...normal.slice((page - 1) * PER_PAGE, page * PER_PAGE)]

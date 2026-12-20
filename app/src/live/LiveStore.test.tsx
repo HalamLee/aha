@@ -3,10 +3,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import App from '../App'
 import { UiProvider } from '../components/Ui'
+import { track } from '../lib/analytics'
 import { LiveStoreProvider } from './LiveStore'
 
 // QA-ADMIN-19·ERR-02: 작성 중에 로그인이 끝나면 로그인 화면으로, 연결이 끊기면 SPEC 3절 문구로
 vi.mock('../store/AppStore', async () => ({ useStore: (await import('../store/context')).useStore, SIGNUP_KEY: 'aha:signup' }))
+// 분석 이벤트 확인용: track만 가로채고 나머지는 그대로 써요
+vi.mock('../lib/analytics', async (orig) => ({ ...(await orig<typeof import('../lib/analytics')>()), track: vi.fn() }))
 // 편집기 대신 누르면 본문이 채워지는 버튼
 vi.mock('../components/RichEditor', () => ({
   default: ({ onChange }: { onChange: (html: string, n: number, text: boolean) => void }) =>
@@ -196,4 +199,19 @@ it('구글에서 /login으로 돌아온 로그인한 사람은 로그인 화면�
   for (let i = 0; i < 4; i++) await hop()
   expect(window.location.pathname).not.toBe('/login')
   expect($('#main').textContent).not.toContain('구글 계정으로 시작해요')
+})
+
+it('탈퇴가 서버에서 끝나면 withdraw_complete를 회원 구분과 함께 한 번 보내요', async () => {
+  vi.mocked(track).mockClear()
+  vi.stubGlobal('fetch', async (path: string, init?: { method?: string }) => {
+    if (path === '/api/me' && init?.method === 'DELETE') { server.signedIn = false; return json(200, {}) }
+    return fakeFetch(path)
+  })
+  await open('/me/withdraw')
+  await click(button('회원 탈퇴'))
+  await click(button('탈퇴하기'))
+  await hop()
+  const sent = vi.mocked(track).mock.calls.filter(([name]) => name === 'withdraw_complete')
+  expect(sent).toEqual([['withdraw_complete', { user_type: 'student' }]])
+  expect(window.location.pathname).toBe('/')
 })
