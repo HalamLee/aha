@@ -354,7 +354,7 @@ a.profile-card:hover { text-decoration: none; border-color: var(--lime-500); box
 /* 화면이 통째로 비면 상자를 남은 높이의 세로 가운데에 둬요 */
 #main:has(> .page > .empty) { display: flex; flex-direction: column; }
 #main > .page:has(> .empty) { flex: 1; display: flex; flex-direction: column; }
-.page > .empty { margin-block: auto; }
+.page > .empty { margin-block: auto; min-height: clamp(360px, 52svh, 520px); padding-block: var(--space-16); }
 
 /* ── 로그인·프로필 유도 배너 ── */
 .prompt-banner {
