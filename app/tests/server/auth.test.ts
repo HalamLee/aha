@@ -44,7 +44,7 @@ describe('가입과 역할', () => {
     const { id } = await join('admin@example.com');
     await pool.query(`update member set role = 'ADMIN' where user_id = $1`, [id]);
     const again = await signIn({ email: 'admin@example.com' });
-    expect(again.headers.get('location')).toBe('/#/login');
+    expect(again.headers.get('location')).toBe('/login');
     expect(await meOf(call, cookiesOf(again))).toMatchObject({ id, role: 'ADMIN' });
   });
 
@@ -119,7 +119,7 @@ describe('로그인 주소', () => {
     };
     const first = await start();
     const success = await call(`/api/auth/callback/google?${new URLSearchParams({ state: first.state, code: codeFor({ email: 'qa@example.com' }) })}`, { cookie: first.cookie });
-    expect(success.headers.get('location')).toBe(analytics === 'off' ? '/?analytics=off#/login' : '/#/login');
+    expect(success.headers.get('location')).toBe(analytics === 'off' ? '/login?analytics=off' : '/login');
     const second = await start();
     const cancel = await call(`/api/auth/callback/google?${new URLSearchParams({ state: second.state, error: 'access_denied' })}`, { cookie: second.cookie });
     expect(cancel.headers.get('location')).toBe(analytics === 'off' ? '/?analytics=off&error=access_denied' : '/?error=access_denied');

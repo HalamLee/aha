@@ -10,7 +10,7 @@ import { takeNext } from '../live/next'
 import { SIGNUP_KEY, useStore } from '../store/AppStore'
 
 // SCR-AUTH-01 로그인 · SCR-AUTH-02 가입 동의 (AUTH-01·02·04)
-// 데모: 진짜 구글 로그인 대신 바로 로그인돼요. 실제 모드: 구글로 다녀온 뒤(/#/login) 기억해 둔 주소로 보내요.
+// 데모: 진짜 구글 로그인 대신 바로 로그인돼요. 실제 모드: 구글로 다녀온 뒤(/login) 기억해 둔 주소로 보내요.
 
 /** 실제 모드 로그인 실패 코드(서버가 '/?error=코드'로 보내요, LIVE-PLAN 2.3절)별 안내. 그 밖은 기본 문구 */
 const SIGN_IN_ERRORS: Record<string, string> = {
@@ -62,12 +62,12 @@ export function Login({ route }: { route: Route }) {
         <h2>구글 계정으로 시작해요</h2>
         {failed && <div className="notice notice-danger" role="alert"><Icon name="alert" size="sm" /><span>{(!demo && error && SIGN_IN_ERRORS[error]) || '로그인하지 못했어요. 잠시 후 다시 시도해 주세요. 계속 안 되면 관리자에게 알려 주세요.'}</span></div>}
         <button className="google-button" onClick={google} disabled={busy} aria-busy={busy}><GoogleG />Google로 계속하기</button>
-        <p className="fine">계속하면 <a href="#/terms">이용약관</a>과 <a href="#/privacy">개인정보 처리방침</a>을 확인한 것으로 봐요.</p>
+        <p className="fine">계속하면 <a href="/terms">이용약관</a>과 <a href="/privacy">개인정보 처리방침</a>을 확인한 것으로 봐요.</p>
         {demo && <div className="proto-note">
           <b>데모 안내</b>
           <span>위 버튼은 처음 온 사람으로 들어가 가입 동의 → 프로필 등록까지 이어져요.</span>
           <button className="btn btn-secondary btn-sm" onClick={asMember}>이미 가입한 수강생으로 들어가기</button>
-          {!failed && <a href={`#/login?error=1&next=${encodeURIComponent(next)}`}>로그인 실패 화면 보기</a>}
+          {!failed && <a href={`/login?error=1&next=${encodeURIComponent(next)}`}>로그인 실패 화면 보기</a>}
         </div>}
       </div>
     </div></div>
@@ -158,13 +158,13 @@ export function Signup({ route }: { route: Route }) {
       <div className="items">
         <div className="item"><div className="row">
           <label className="check"><input type="checkbox" name="terms" aria-invalid={tried && !terms} checked={terms} onChange={(e) => setTerms(e.target.checked)} /><span><span className="req">필수</span>이용약관 동의</span></label>
-          <a className="more" href="#/terms" target="_blank" rel="noopener">보기</a>
+          <a className="more" href="/terms" target="_blank" rel="noopener">보기</a>
         </div>
           {tried && !terms && <p className="field-error" role="alert"><Icon name="alert" size="sm" />이용약관에 동의해 주세요</p>}
         </div>
         <div className="item"><div className="row">
           <label className="check"><input type="checkbox" name="privacy" aria-invalid={tried && !privacy} checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} /><span><span className="req">필수</span>개인정보 수집·이용 동의</span></label>
-          <a className="more" href="#/privacy" target="_blank" rel="noopener">자세히</a>
+          <a className="more" href="/privacy" target="_blank" rel="noopener">자세히</a>
         </div>
           {tried && !privacy && <p className="field-error" role="alert"><Icon name="alert" size="sm" />개인정보 수집·이용에 동의해 주세요</p>}
           <dl className="summary"><dt>모으는 것</dt><dd>구글 계정 이름·이메일, 가입 실명, 프로필에 직접 적은 정보</dd><dt>쓰는 곳</dt><dd>로그인, 수강생 프로필과 게시판 운영</dd><dt>보관 기간</dt><dd>탈퇴할 때까지 (탈퇴하면 바로 지워요)</dd></dl>

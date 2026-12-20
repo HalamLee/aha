@@ -32,7 +32,7 @@ export default function Board({ route }: { route: Route }) {
   const wantPage = Math.max(1, Number(route.query.get('page')) || 1)
   const [q, setQ] = useState('')
 
-  const href = (c: Category | null, p = 1) => `#/board?${new URLSearchParams({ ...(c ? { category: c } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
+  const href = (c: Category | null, p = 1) => `/board?${new URLSearchParams({ ...(c ? { category: c } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
   const write = () => { const to = `/board/new${cat && cat !== 'notice' ? `?category=${cat}` : ''}`; if (guard('profile', to, undefined, 'post_write')) navigate(to) }
   // 카테고리 탭을 바꿀 때(같은 탭을 다시 눌러도 바뀐 게 아니라서 보내지 않아요)
   const pick = (c: Category | null) => () => { if (c !== cat) track('board_category_select', { post_category: c ?? 'all' }) }
@@ -68,7 +68,7 @@ export default function Board({ route }: { route: Route }) {
         <div className="prompt-banner">
           <span className="pb-icon"><Icon name="user" /></span>
           <div className="pb-text"><strong>로그인하면 글을 읽고 이야기에 참여할 수 있어요</strong><span>지금은 제목만 보여요. 작성자 이름은 수강생끼리만 보여요.</span></div>
-          <a className="btn btn-strong btn-sm" href="#/login?next=%2Fboard" onClick={() => track('login_click', { entry_point: 'gate' })}>Google로 로그인</a>
+          <a className="btn btn-strong btn-sm" href="/login?next=%2Fboard" onClick={() => track('login_click', { entry_point: 'gate' })}>Google로 로그인</a>
         </div>
       )}
       {state !== 'guest' && <SearchBox label="제목 검색" placeholder="제목으로 찾기" value={q} onChange={setQ} />}

@@ -43,7 +43,7 @@ export function useLogout() {
   // 먼저 홈으로 옮긴 뒤 로그아웃해요. 순서가 바뀌면 지금 화면이 "로그인 필요"를 보고 로그인 화면으로 끼어들어요.
   return () => {
     if (currentHref() === '/') return void act.signOut()
-    window.addEventListener('hashchange', () => void act.signOut(), { once: true })
+    window.addEventListener('popstate', () => void act.signOut(), { once: true })
     navigate('/')
   }
 }
@@ -61,8 +61,8 @@ function MeMenu({ onClose }: { onClose: () => void }) {
   return (
     <div className="me-menu" role="menu" onClick={(e) => e.stopPropagation()}>
       <div className="me-menu-head"><b>{displayName(me)}</b><span>{state === 'pending' ? `${USER_TYPE_NAME[typeOf(me)]} · 승인 대기` : state === 'noprofile' ? '프로필 미등록' : `${state === 'admin' ? '관리자 · ' : ''}${USER_TYPE_NAME[typeOf(me)]}`}</span></div>
-      <a role="menuitem" href="#/me" onClick={onClose}><Icon name="user" size="sm" />{state === 'pending' ? '내 프로필' : '마이페이지'}</a>
-      {state === 'admin' && <a role="menuitem" href={waiting ? '#/admin/approvals' : '#/admin'} onClick={onClose}><Icon name="settings" size="sm" />관리자<CountBadge n={waiting} label="가입 승인 대기" />{dot && <span className="alert-dot static" aria-label="수집 실패 알림" />}</a>}
+      <a role="menuitem" href="/me" onClick={onClose}><Icon name="user" size="sm" />{state === 'pending' ? '내 프로필' : '마이페이지'}</a>
+      {state === 'admin' && <a role="menuitem" href={waiting ? '/admin/approvals' : '/admin'} onClick={onClose}><Icon name="settings" size="sm" />관리자<CountBadge n={waiting} label="가입 승인 대기" />{dot && <span className="alert-dot static" aria-label="수집 실패 알림" />}</a>}
       <button role="menuitem" onClick={() => { onClose(); logout() }}><Icon name="logout" size="sm" />로그아웃</button>
     </div>
   )
@@ -89,19 +89,19 @@ export function Header({ path }: { path: string }) {
     <>
       <header className="site-header">
         <div className="container">
-          <a className="logo" href="#/" aria-label="아하 홈"><span>아하</span><LogoMark /></a>
+          <a className="logo" href="/" aria-label="아하 홈"><span>아하</span><LogoMark /></a>
           <nav className="nav" aria-label="주 메뉴">
-            {MENU.map(([to, label]) => <a key={to} href={`#${to}`} aria-current={current(to)} onClick={onMenu(to)}>{label}</a>)}
+            {MENU.map(([to, label]) => <a key={to} href={`${to}`} aria-current={current(to)} onClick={onMenu(to)}>{label}</a>)}
           </nav>
           <div className="header-actions">
             {/* 승인 대기는 종은 보이되 알림이 비어 있어요(2.6절 변경 상자 10번 ④) */}
             {state !== 'guest' && <NotificationCenter path={path} />}
             {state === 'guest'
               // 화면 안에 로그인 입구가 있는 곳(홈 로그인 카드, 게시판 안내 띠, 로그인 화면)에서는 숨기고, 나머지(소식 등)에서만 보여요
-              ? (signingUp(path) || ['/', '/board', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`#/login?next=${encodeURIComponent(path)}`} onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
+              ? (signingUp(path) || ['/', '/board', '/login'].includes(path) ? null : <a className="btn btn-primary btn-sm" href={`/login?next=${encodeURIComponent(path)}`} onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
               : (
                 <div className="me-wrap">
-                  <a className="me-button" href="#/me" onClick={onMe} aria-haspopup="menu" aria-expanded={menu} aria-label={`내 메뉴: 마이페이지${state === 'admin' ? ', 관리자' : ''}, 로그아웃`}>
+                  <a className="me-button" href="/me" onClick={onMe} aria-haspopup="menu" aria-expanded={menu} aria-label={`내 메뉴: 마이페이지${state === 'admin' ? ', 관리자' : ''}, 로그아웃`}>
                     <Avatar user={me} size="xs" /><span className="me-name">{displayName(me)}</span><Icon name="chevron-down" size="sm" />
                     {dot && <span className="alert-dot" aria-label="관리자 확인할 일 있음" />}
                   </a>
@@ -134,20 +134,20 @@ function Drawer({ path, onClose }: { path: string; onClose: () => void }) {
       <div className="drawer-scrim" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-modal="true" aria-label="메뉴">
         <div className="drawer-head">
-          <a className="logo" href="#/"><span>아하</span><LogoMark /></a>
+          <a className="logo" href="/"><span>아하</span><LogoMark /></a>
           <button className="menu-btn" style={{ display: 'inline-grid' }} aria-label="메뉴 닫기" onClick={onClose}><Icon name="x" /></button>
         </div>
         <nav>
           {MENU.map(([to, label, icon]) => (
-            <a key={to} href={`#${to}`} aria-current={path.startsWith(to) ? 'page' : undefined} onClick={(e) => { onMenu(to)(e); onClose() }}><Icon name={icon} />{label}</a>
+            <a key={to} href={`${to}`} aria-current={path.startsWith(to) ? 'page' : undefined} onClick={(e) => { onMenu(to)(e); onClose() }}><Icon name={icon} />{label}</a>
           ))}
         </nav>
         <div className="drawer-foot">
           {state === 'guest'
-            ? (signingUp(path) ? null : <a className="btn btn-primary btn-block" href="#/login" onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
+            ? (signingUp(path) ? null : <a className="btn btn-primary btn-block" href="/login" onClick={() => track('login_click', { entry_point: 'header' })}>로그인</a>)
             : <>
-              <a className="btn btn-secondary btn-block" href="#/me"><Icon name="user" />{state === 'pending' ? '내 프로필' : '마이페이지'}</a>
-              {state === 'admin' && <a className="btn btn-secondary btn-block" href="#/admin"><Icon name="settings" />관리자<CountBadge n={pendingUsers(db).length} label="가입 승인 대기" /></a>}
+              <a className="btn btn-secondary btn-block" href="/me"><Icon name="user" />{state === 'pending' ? '내 프로필' : '마이페이지'}</a>
+              {state === 'admin' && <a className="btn btn-secondary btn-block" href="/admin"><Icon name="settings" />관리자<CountBadge n={pendingUsers(db).length} label="가입 승인 대기" /></a>}
               <button className="btn btn-ghost btn-block" onClick={() => { onClose(); logout() }}><Icon name="logout" />로그아웃</button>
             </>}
         </div>
@@ -166,7 +166,7 @@ function PendingStrip({ path }: { path: string }) {
       <div className="container">
         <Icon name="lock" />
         <p>{PENDING_TITLE}. {PENDING_DESC}</p>
-        {!me?.profile && path !== '/onboarding/profile' && <a className="btn btn-strong btn-sm" href="#/onboarding/profile" onClick={() => hintEntry('banner')}>프로필 미리 등록</a>}
+        {!me?.profile && path !== '/onboarding/profile' && <a className="btn btn-strong btn-sm" href="/onboarding/profile" onClick={() => hintEntry('banner')}>프로필 미리 등록</a>}
       </div>
     </div>
   )
@@ -181,7 +181,7 @@ function ProfileStrip({ converted }: { converted: boolean }) {
       <div className="container">
         <Icon name="idcard" />
         <p>{converted ? '수강생으로 가입됐어요. 수강생 프로필을 채우면 글을 쓰고 수강생을 볼 수 있어요' : '프로필을 등록하면 글을 쓰고 수강생을 볼 수 있어요'}</p>
-        <a className="btn btn-strong btn-sm" href="#/onboarding/profile" onClick={() => hintEntry('banner')}>등록하기</a>
+        <a className="btn btn-strong btn-sm" href="/onboarding/profile" onClick={() => hintEntry('banner')}>등록하기</a>
         <button className="close" aria-label="안내 닫기" onClick={() => { sessionStorage.setItem(STRIP_KEY, '1'); setClosed(true) }}><Icon name="x" size="sm" /></button>
       </div>
     </div>
@@ -196,9 +196,9 @@ export function Footer() {
     <footer className="site-footer">
       <div className="container">
         <nav style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          <a href="#/privacy" style={{ color: 'inherit', fontWeight: 600 }}>개인정보 처리방침</a>
-          <a href="#/terms" style={{ color: 'inherit' }}>이용약관</a>
-          <a href="#/board/new?category=ask" onClick={ask} style={{ color: 'inherit' }}>관리자 문의</a>
+          <a href="/privacy" style={{ color: 'inherit', fontWeight: 600 }}>개인정보 처리방침</a>
+          <a href="/terms" style={{ color: 'inherit' }}>이용약관</a>
+          <a href="/board/new?category=ask" onClick={ask} style={{ color: 'inherit' }}>관리자 문의</a>
         </nav>
       </div>
     </footer>

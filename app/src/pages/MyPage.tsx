@@ -46,20 +46,20 @@ export default function MyPage({ path }: { path: string }) {
     ui.toast('스크랩을 해제했어요')
   }
   const tabLink = (t: Tab, label: string, extra: ReactNode) => (
-    <a href={`#${TAB_PATH[t]}`} aria-current={tab === t ? 'page' : undefined}>{label} {extra}</a>
+    <a href={`${TAB_PATH[t]}`} aria-current={tab === t ? 'page' : undefined}>{label} {extra}</a>
   )
 
   return (
     <div className={`container page my-page ${path === '/me' ? 'my-root' : 'my-sub'}${path === '/me/profile' ? ' my-profile' : ''}`}>
-      {path !== '/me' && <a className="my-back" href="#/me"><Icon name="chevron-left" size="sm" />마이페이지</a>}
+      {path !== '/me' && <a className="my-back" href="/me"><Icon name="chevron-left" size="sm" />마이페이지</a>}
       <div className="page-head"><div><h1 className="my-desktop-title">마이페이지</h1><h1 className="my-mobile-title">{path === '/me' ? '마이페이지' : path === '/me/profile' ? '내 프로필' : TAB_LABEL[tab]}</h1></div></div>
       {path === '/me' && <div className="my-mobile-home">
-        <div className="my-summary"><Avatar user={me} size="lg" /><div><strong>{me.profile.name}</strong><a href="#/me/profile">내 프로필 보기<Icon name="chevron-right" size="sm" /></a></div></div>
+        <div className="my-summary"><Avatar user={me} size="lg" /><div><strong>{me.profile.name}</strong><a href="/me/profile">내 프로필 보기<Icon name="chevron-right" size="sm" /></a></div></div>
         {state === 'pending' && <p className="my-pending">관리자 승인을 기다리고 있어요. 프로필은 미리 고쳐 둘 수 있어요.</p>}
         <nav className="my-menu" aria-label="마이페이지 메뉴">
-          <a href="#/me/profile/edit"><Icon name="pen" size="sm" /><span>프로필 수정</span><Icon name="chevron-right" size="sm" /></a>
-          <a href="#/me/withdraw"><Icon name="logout" size="sm" /><span>회원 탈퇴</span><Icon name="chevron-right" size="sm" /></a>
-          {state !== 'pending' && (['posts', 'jobs', 'news', 'mine'] as Tab[]).map((t) => <a key={t} href={`#${TAB_PATH[t]}`}><Icon name={t === 'jobs' ? 'briefcase' : t === 'news' ? 'news' : t === 'mine' ? 'message' : 'bookmark'} size="sm" /><span>{TAB_LABEL[t]}</span><span className="cnt">{t === 'posts' ? postScraps.length : t === 'jobs' ? jobScraps.length : t === 'news' ? newsScraps.length : myPosts.length + myComments.length}</span><Icon name="chevron-right" size="sm" /></a>)}
+          <a href="/me/profile/edit"><Icon name="pen" size="sm" /><span>프로필 수정</span><Icon name="chevron-right" size="sm" /></a>
+          <a href="/me/withdraw"><Icon name="logout" size="sm" /><span>회원 탈퇴</span><Icon name="chevron-right" size="sm" /></a>
+          {state !== 'pending' && (['posts', 'jobs', 'news', 'mine'] as Tab[]).map((t) => <a key={t} href={`${TAB_PATH[t]}`}><Icon name={t === 'jobs' ? 'briefcase' : t === 'news' ? 'news' : t === 'mine' ? 'message' : 'bookmark'} size="sm" /><span>{TAB_LABEL[t]}</span><span className="cnt">{t === 'posts' ? postScraps.length : t === 'jobs' ? jobScraps.length : t === 'news' ? newsScraps.length : myPosts.length + myComments.length}</span><Icon name="chevron-right" size="sm" /></a>)}
         </nav>
         <button className="btn btn-ghost my-mobile-logout" onClick={logout}><Icon name="logout" size="sm" />로그아웃</button>
       </div>}
@@ -68,7 +68,7 @@ export default function MyPage({ path }: { path: string }) {
           <MemberCard user={me} mine />
           <p className="cap"><Icon name="eye" size="sm" />이 정보는 프로필을 등록한 수강생에게 보여요.</p>
           <div className="side-actions">
-            <a className="btn btn-secondary" href="#/me/profile/edit"><Icon name="pen" size="sm" />프로필 수정</a>
+            <a className="btn btn-secondary" href="/me/profile/edit"><Icon name="pen" size="sm" />프로필 수정</a>
             <button className="btn btn-ghost" onClick={logout}><Icon name="logout" size="sm" />로그아웃</button>
           </div>
         </aside>
@@ -90,12 +90,12 @@ export default function MyPage({ path }: { path: string }) {
             <ul className="scrap-list">
               {postScraps.map((p) => p && (
                 <li key={p.id}><CatTag c={p.category} />
-                  <div className="t"><a href={`#/board/${p.id}`}>{p.title}</a><span>{authorName(db, p)} · {listDate(p.createdAt)}</span></div>
+                  <div className="t"><a href={`/board/${p.id}`}>{p.title}</a><span>{authorName(db, p)} · {listDate(p.createdAt)}</span></div>
                   <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('post', p.id)}><Icon name="bookmark" size="sm" />해제</button>
                 </li>
               ))}
             </ul>
-          ) : <Empty icon="bookmark" title="아직 스크랩한 글이 없어요" desc="게시판에서 책갈피를 눌러 보세요. 나중에 다시 볼 글이 여기 모여요." action={<a className="btn btn-primary" href="#/board">게시판 가기</a>} />)}
+          ) : <Empty icon="bookmark" title="아직 스크랩한 글이 없어요" desc="게시판에서 책갈피를 눌러 보세요. 나중에 다시 볼 글이 여기 모여요." action={<a className="btn btn-primary" href="/board">게시판 가기</a>} />)}
           {tab === 'jobs' && (jobScraps.length ? (
             <ul className="scrap-list">
               {jobScraps.map(({ s, job: j }) => {
@@ -104,7 +104,7 @@ export default function MyPage({ path }: { path: string }) {
                 <li key={s.targetId}>
                   {j ? <Dday deadline={j.deadline} closed={j.recruitClosed} /> : <Dday deadline={s.saved?.deadline} closed />}
                   <div className="t">
-                    {j ? <a href={`#/jobs/${j.id}`}>{j.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
+                    {j ? <a href={`/jobs/${j.id}`}>{j.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
                     <span>{j ? j.company : `${s.saved?.company ?? ''} · 마감된 공고`}</span>
                     <DomainTag domain={j?.domain} />
                   </div>
@@ -114,14 +114,14 @@ export default function MyPage({ path }: { path: string }) {
                 )
               })}
             </ul>
-          ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용공고 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="#/jobs">채용공고 보기</a>} />)}
+          ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용공고 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="/jobs">채용공고 보기</a>} />)}
           {tab === 'news' && (newsScraps.length ? (
             <ul className="scrap-list">
               {newsScraps.map(({ s, news: n }) => (
                 <li key={s.targetId}>
                   {n ? <NewsTag c={n.category} /> : s.saved?.category && <NewsTag c={s.saved.category} />}
                   <div className="t">
-                    {n ? <a href={`#/news/${n.id}`}>{n.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
+                    {n ? <a href={`/news/${n.id}`}>{n.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
                     <span>{n ? `${n.outlet} · ${listDate(n.publishedAt)}` : `${s.saved?.outlet ?? ''}${s.saved?.publishedAt ? ` · ${listDate(s.saved.publishedAt)}` : ''} · 내려간 소식`}</span>
                   </div>
                   {!n && s.saved?.url && <a className="btn btn-secondary btn-sm" href={s.saved.url} target="_blank" rel="noopener noreferrer" onClick={() => track('news_click', { news_id: s.targetId, news_category: s.saved?.category, click_location: 'my_scraps' })}>원문 보기<Icon name="external" size="sm" /></a>}
@@ -129,19 +129,19 @@ export default function MyPage({ path }: { path: string }) {
                 </li>
               ))}
             </ul>
-          ) : <Empty icon="news" title="아직 스크랩한 소식이 없어요" desc="소식 상세에서 스크랩을 눌러 보세요." action={<a className="btn btn-primary" href="#/news">소식 보기</a>} />)}
+          ) : <Empty icon="news" title="아직 스크랩한 소식이 없어요" desc="소식 상세에서 스크랩을 눌러 보세요." action={<a className="btn btn-primary" href="/news">소식 보기</a>} />)}
           {tab === 'mine' && (myPosts.length + myComments.length ? (
             <ul className="scrap-list">
               {myPosts.map((p) => (
-                <li key={p.id}><CatTag c={p.category} /><div className="t"><a href={`#/board/${p.id}`}>{p.title}</a><span>글 · {listDate(p.createdAt)}</span></div></li>
+                <li key={p.id}><CatTag c={p.category} /><div className="t"><a href={`/board/${p.id}`}>{p.title}</a><span>글 · {listDate(p.createdAt)}</span></div></li>
               ))}
               {myComments.map((c) => {
                 const post = db.posts.find((p) => p.id === c.postId)
                 if (!post || post.deletedAt) return null
-                return <li key={c.id}><span className="tag tag-outline">댓글</span><div className="t"><a href={`#/board/${post.id}`}>{c.body}</a><span>{post.title} · {listDate(c.createdAt)}</span></div></li>
+                return <li key={c.id}><span className="tag tag-outline">댓글</span><div className="t"><a href={`/board/${post.id}`}>{c.body}</a><span>{post.title} · {listDate(c.createdAt)}</span></div></li>
               })}
             </ul>
-          ) : <Empty icon="pen" title="아직 쓴 글이 없어요" desc="게시판에 첫 글을 남겨 보세요." action={<a className="btn btn-primary" href="#/board/new">글쓰기</a>} />)}
+          ) : <Empty icon="pen" title="아직 쓴 글이 없어요" desc="게시판에 첫 글을 남겨 보세요." action={<a className="btn btn-primary" href="/board/new">글쓰기</a>} />)}
         </section>}
       </div>
     </div>

@@ -10,7 +10,7 @@ import { useStore } from '../store/AppStore'
 import { memberList } from '../store/selectors'
 
 // SCR-MEM-01 수강생 목록 (MEM-01) — 상세 페이지 없이 카드에 모든 정보를 보여 줘요.
-// 글·댓글의 작성자 이름은 #/members?focus=<id> 로 와서 그 사람 카드로 스크롤해요.
+// 글·댓글의 작성자 이름은 /members?focus=<id> 로 와서 그 사람 카드로 스크롤해요.
 
 const PAGE = 9 // 한 번에 보여 주는 카드 수. 아래로 내리면 더 불러와요(무한 스크롤)
 
@@ -32,7 +32,7 @@ function LockedGrid({ next }: { next: string }) {
         <span className="dlg-mark"><Icon name="users" /></span>
         <h2>프로필을 등록하면 수강생을 볼 수 있어요</h2>
         <p>나를 먼저 소개한 사람끼리 서로의 카드를 봐요. 필수 항목만 채우면 1분이면 끝나요.</p>
-        <a className="btn btn-strong btn-lg" href={`#/onboarding/profile?next=${encodeURIComponent(next)}`} onClick={() => { track('gate_cta_click', { gate_type: 'profile', trigger: 'member_list' }); hintEntry('gate') }}>프로필 등록하기</a>
+        <a className="btn btn-strong btn-lg" href={`/onboarding/profile?next=${encodeURIComponent(next)}`} onClick={() => { track('gate_cta_click', { gate_type: 'profile', trigger: 'member_list' }); hintEntry('gate') }}>프로필 등록하기</a>
       </div></div>
     </div>
   )

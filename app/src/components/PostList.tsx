@@ -29,7 +29,7 @@ export function PostList({ posts, compact: compactProp }: { posts: Post[]; compa
         const cc = commentCount(db, p.id)
         const hearts = heartsOf(db, `post:${p.id}`).length
         return (
-          <a key={p.id} className={`post-row${p.pinned ? ' notice-row' : ''}`} href={`#/board/${p.id}`} onClick={open(p)}>
+          <a key={p.id} className={`post-row${p.pinned ? ' notice-row' : ''}`} href={`/board/${p.id}`} onClick={open(p)}>
             <span className="num">{p.pinned ? <span className="pin-mark" role="img" aria-label="맨 위에 고정된 공지"><Icon name="pushpin" size="sm" /></span> : nums[p.id]}</span>
             <span className="cat"><CatTag c={p.category} /></span>
             <span className="title"><span>{p.title}</span>{cc > 0 && <span className="comments" aria-label={`댓글 ${cc}개`}>[{cc}]</span>}</span>

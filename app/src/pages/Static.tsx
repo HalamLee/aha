@@ -8,7 +8,7 @@ import { useTrackOnce } from '../lib/useTrackOnce'
 
 const MAIL = 'halam.lee.lami@gmail.com'
 const Mail = () => <a href={`mailto:${MAIL}`}>{MAIL}</a>
-const Ask = () => <a href="#/board/new?category=ask">관리자 문의</a>
+const Ask = () => <a href="/board/new?category=ask">관리자 문의</a>
 const Out = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
 
 function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
@@ -154,7 +154,7 @@ export const Terms = () => (
     </ol>
 
     <h2>제4조 개인정보</h2>
-    <p>회원의 개인정보는 <a href="#/privacy">개인정보 처리방침</a>에 따라 처리해요.</p>
+    <p>회원의 개인정보는 <a href="/privacy">개인정보 처리방침</a>에 따라 처리해요.</p>
 
     <h2>제5조 지켜 주세요</h2>
     <ol>
@@ -222,7 +222,7 @@ export const NotFound = () => {
       </svg>
       <h1>페이지를 찾을 수 없어요</h1>
       <p style={{ color: 'var(--color-text-sub)' }}>주소가 바뀌었거나 지워진 페이지예요. 홈에서 다시 찾아볼까요?</p>
-      <a className="btn btn-primary btn-lg" href="#/" style={{ marginTop: 8 }}><Icon name="home" />홈으로</a>
+      <a className="btn btn-primary btn-lg" href="/" style={{ marginTop: 8 }}><Icon name="home" />홈으로</a>
     </div>
   </div>
   )

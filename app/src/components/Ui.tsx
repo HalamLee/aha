@@ -59,8 +59,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
   // 다른 화면으로 가면 열려 있던 안내·확인 창은 닫아요 (뒤로 가기 포함)
   useEffect(() => {
     const off = () => { setGate(null); setConfirm(null); setMember(null) }
-    window.addEventListener('hashchange', off)
-    return () => window.removeEventListener('hashchange', off)
+    window.addEventListener('popstate', off)
+    return () => window.removeEventListener('popstate', off)
   }, [])
   const go = (to: string) => { setGate(null); navigate(to) }
   const cta = () => { if (gate) track('gate_cta_click', { gate_type: gate.kind, trigger: gate.trigger }) }
@@ -118,7 +118,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
         <div className="toast-dock">
           <div className={`toast${toast.error ? ' error' : ''}`} role="status">
             <Icon name="check" size="sm" />{toast.msg}
-            {toast.link && <a href={`#${toast.link.href}`} style={{ pointerEvents: 'auto' }}>{toast.link.label}</a>}
+            {toast.link && <a href={`${toast.link.href}`} style={{ pointerEvents: 'auto' }}>{toast.link.label}</a>}
           </div>
         </div>
       )}

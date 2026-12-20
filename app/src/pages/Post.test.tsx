@@ -46,7 +46,7 @@ it('관리자 화면에서 남의 글을 찾아 삭제하면 게시판에서 사
   await asAdmin()
   const other = visiblePosts(store.db).find((p) => !p.asAdmin && p.authorId !== store.me!.id)!
   await show(<Admin path="/admin/posts" />)
-  const row = () => [...box.querySelectorAll('tbody tr')].find((r) => r.querySelector('a')?.getAttribute('href') === `#/board/${other.id}`)
+  const row = () => [...box.querySelectorAll('tbody tr')].find((r) => r.querySelector('a')?.getAttribute('href') === `/board/${other.id}`)
   await settle(async () => button('삭제', row()!)!.click())
   await settle(async () => button('삭제', document.querySelector('[role="dialog"], [role="alertdialog"]')!)!.click())
   expect(row()).toBeUndefined()

@@ -23,7 +23,7 @@ export function useLeaveGuard(dirty: boolean, ask: (go: () => void) => void): ()
       if (free.current || to === from) return
       e.stopImmediatePropagation()
       const moved = (at() ?? NaN) - (fromAt ?? NaN) || 0
-      if (moved) { restoring = true; window.history.go(-moved) } else window.history.replaceState(window.history.state, '', `#${from}`)
+      if (moved) { restoring = true; window.history.go(-moved) } else window.history.replaceState(window.history.state, '', from)
       askRef.current(() => { free.current = true; if (moved) window.history.go(moved); else navigate(to) })
     }
     const unload = (e: BeforeUnloadEvent) => e.preventDefault()

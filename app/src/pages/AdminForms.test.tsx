@@ -87,7 +87,7 @@ describe('JobForm 새 채용공고', () => {
     expect(box.querySelector<HTMLInputElement>('#jf-company')!.value).toBe('가상회사') // 입력이 그대로예요
     const urlField = box.querySelector('#jf-url')!.closest('.field')!
     expect(urlField.querySelector('.field-error')?.textContent).toContain('이미 등록된 링크예요')
-    expect(urlField.querySelector('a')?.getAttribute('href')).toBe(`#/jobs/${existing.id}`)
+    expect(urlField.querySelector('a')?.getAttribute('href')).toBe(`/jobs/${existing.id}`)
     expect(urlField.querySelector('a')?.textContent).toBe('그 공고 열기')
 
     // 링크를 고치면 안내가 사라져요

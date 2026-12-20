@@ -40,7 +40,7 @@ export function scrubText(text: string): string {
 }
 
 /**
- * 주소에서 검색어 같은 질의 문자열을 빼요. 해시 라우팅이라 # 뒤의 ?도 빼요.
+ * 주소에서 검색어 같은 질의 문자열을 빼요. 예전 해시 주소의 # 뒤 ?도 빼요.
  * https://x/#/board?q=검색어 → https://x/#/board
  */
 export function cleanUrl(url: string): string {

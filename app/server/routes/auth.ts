@@ -7,7 +7,7 @@ import { SIGN_IN_ERRORS, type Auth } from '../auth.js';
 import { fail, logError, readBody } from '../http.js';
 
 /** 로그인에 성공하면 화면이 기억한 주소로 보내는 곳. 실패하면 /?error=코드로 간다. */
-const SIGN_IN = { provider: 'google', callbackURL: '/#/login', errorCallbackURL: '/' };
+const SIGN_IN = { provider: 'google', callbackURL: '/login', errorCallbackURL: '/' };
 
 const COPIED_HEADERS = ['cookie', 'user-agent', 'x-forwarded-for'];
 
@@ -41,7 +41,7 @@ export function authRoutes(auth: Auth, appUrl: string): Hono {
     }
     // 임의의 돌아갈 주소는 받지 않고, 개발계 여부로 같은 사이트의 고정 주소만 정한다.
     const target = body.analytics === 'off'
-      ? { ...SIGN_IN, callbackURL: '/?analytics=off#/login', errorCallbackURL: '/?analytics=off' }
+      ? { ...SIGN_IN, callbackURL: '/login?analytics=off', errorCallbackURL: '/?analytics=off' }
       : SIGN_IN;
     const response = await send(c, '/sign-in/social', 'POST', target);
     return response.ok ? response : refuse(c, response);
@@ -63,7 +63,7 @@ export function authRoutes(auth: Auth, appUrl: string): Hono {
     const qa = to.origin === new URL(appUrl).origin && to.searchParams.get('analytics') === 'off';
     const query = new URLSearchParams(qa ? { analytics: 'off', error } : { error });
     const headers = new Headers({
-      Location: reason === null ? (qa ? '/?analytics=off#/login' : SIGN_IN.callbackURL) : `/?${query}`,
+      Location: reason === null ? (qa ? '/login?analytics=off' : SIGN_IN.callbackURL) : `/?${query}`,
     });
     for (const cookie of response.headers.getSetCookie()) headers.append('Set-Cookie', cookie);
     return new Response(null, { status: 302, headers });

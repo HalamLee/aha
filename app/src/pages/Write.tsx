@@ -83,7 +83,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
 
   if (!ok) return null
   if (editId && (!editing || !canEdit(me, editing))) {
-    return <div className="container container-narrow page"><Empty icon="lock" title="수정할 수 없는 글이에요" desc="내가 쓴 글만 고칠 수 있어요." action={<a className="btn btn-secondary" href="#/board">목록으로</a>} /></div>
+    return <div className="container page"><Empty icon="lock" title="수정할 수 없는 글이에요" desc="내가 쓴 글만 고칠 수 있어요." action={<a className="btn btn-secondary" href="/board">목록으로</a>} /></div>
   }
 
   const tLen = charLen(title)
@@ -128,8 +128,8 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   }
 
   return (
-    <div className="container container-narrow page">
-      <a className="back" href={`#${backTo}`} onClick={leave}><Icon name="chevron-left" size="sm" />{editing ? '글로 돌아가기' : adminMode ? '공지 목록' : '게시판'}</a>
+    <div className="container page">
+      <a className="back" href={`${backTo}`} onClick={leave}><Icon name="chevron-left" size="sm" />{editing ? '글로 돌아가기' : adminMode ? '공지 목록' : '게시판'}</a>
       <div className="page-head"><div>
         <h1>{adminMode ? (editing ? '공지 수정' : '공지 등록') : editing ? '글 수정' : '글쓰기'}</h1>
         {editing ? <p>고친 뒤 저장하면 글에 (수정됨)이 붙어요.</p> : adminMode && <p>작성자는 "관리자"로 보여요. 내 이름으로 쓰려면 게시판에서 글쓰기를 써 주세요.</p>}
@@ -176,7 +176,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
         </div>
       </form>
       <div className="write-actions">
-        <a className="btn btn-secondary btn-lg" href={`#${backTo}`} onClick={leave}>취소</a>
+        <a className="btn btn-secondary btn-lg" href={`${backTo}`} onClick={leave}>취소</a>
         {editing
           ? <button className="btn btn-strong btn-lg" disabled={busy} onClick={() => submit()}>저장</button>
           : <button className="btn btn-primary btn-lg" disabled={busy} onClick={() => submit()}>등록</button>}

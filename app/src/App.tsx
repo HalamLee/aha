@@ -20,7 +20,7 @@ import ProfileForm from './pages/ProfileForm'
 import { NotFound, Privacy, Terms } from './pages/Static'
 import Write from './pages/Write'
 
-// IA 7절 주소 규칙을 해시(#/...)로 옮긴 표예요. 위에서부터 맞는 것 하나를 골라요.
+// IA 7절 주소 규칙 표예요. 위에서부터 맞는 것 하나를 골라요.
 
 interface Screen { title: string; el: ReactNode }
 

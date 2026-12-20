@@ -19,8 +19,8 @@ let box: HTMLElement
 let narrow = false
 const setScrap = vi.fn(async () => {})
 const NewsPage = () => createElement(News, { route: useRoute() })
-const show = async (page: 'jobs' | 'news', hash = `#/${page}`) => {
-  window.location.hash = hash
+const show = async (page: 'jobs' | 'news', hash = `/${page}`) => {
+  window.history.pushState(null, '', hash); window.dispatchEvent(new PopStateEvent('popstate'))
   await settle(async () => root.render(createElement(page === 'jobs' ? Jobs : NewsPage)))
 }
 const remount = async (page: 'jobs' | 'news') => {
@@ -38,7 +38,7 @@ const pick = (value: string) => settle(async () => {
 const rows = () => [...box.querySelectorAll('tbody tr')].filter((tr) => tr.querySelector('td'))
 const cards = () => box.querySelectorAll('.info-card')
 const heads = () => [...box.querySelectorAll('thead th')].map((th) => th.textContent)
-const query = () => new URLSearchParams(window.location.hash.split('?')[1])
+const query = () => new URLSearchParams(window.location.search.slice(1))
 
 const job = (i: number, over: Partial<Job> = {}): Job => ({
   id: `j${i}`, platform: 'wanted', company: `회사${i}`, title: `공고 ${i}`, role: 'pm_po', career: 'new', location: '서울', domain: 'fintech', deadline: '2099-12-31',
@@ -69,7 +69,7 @@ afterEach(async () => { await settle(async () => root.unmount()); box.remove(); 
 
 describe('채용공고 표 보기', () => {
   it('기본은 카드 10개이고 개수 선택은 없어요. 표로 바꾸면 1쪽부터 20개를 보여 주고 기억해요', async () => {
-    await show('jobs', '#/jobs?page=2')
+    await show('jobs', '/jobs?page=2')
     expect(viewButton('카드 보기')!.getAttribute('aria-pressed')).toBe('true')
     expect(cards()).toHaveLength(10)
     expect(sizeSelect()).toBeNull()
@@ -88,7 +88,7 @@ describe('채용공고 표 보기', () => {
   it('쪽 수는 고른 개수로 계산하고, 개수를 바꾸면 1쪽으로 가며 기억해요', async () => {
     await show('jobs')
     await click(viewButton('표 보기'))
-    await show('jobs', '#/jobs?page=2')
+    await show('jobs', '/jobs?page=2')
     expect(rows()).toHaveLength(5)
     expect(box.querySelectorAll('.pager a:not([aria-label])')).toHaveLength(2)
     await pick('10')
@@ -110,12 +110,12 @@ describe('채용공고 표 보기', () => {
     await show('jobs')
     await click(rows()[0]!.querySelector('button[aria-label="스크랩"]'))
     expect(setScrap).toHaveBeenCalledWith('job', 'j1', true)
-    expect(window.location.hash).toBe('#/jobs')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs')
     await click(rows()[0]!.querySelector('td'))
-    expect(window.location.hash).toBe('#/jobs/j1')
-    await show('jobs', '#/jobs?tab=closed&q=%EA%B2%B0%EC%A0%9C')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs/j1')
+    await show('jobs', '/jobs?tab=closed&q=%EA%B2%B0%EC%A0%9C')
     expect(rows()).toHaveLength(1)
-    expect(rows()[0]!.querySelector('a')!.getAttribute('href')).toBe('#/jobs/j2')
+    expect(rows()[0]!.querySelector('a')!.getAttribute('href')).toBe('/jobs/j2')
   })
 
   it('767px 이하에서는 전환 버튼 없이 카드만 보여요', async () => {
@@ -138,12 +138,12 @@ describe('소식 표 보기', () => {
     await click(viewButton('표 보기'))
     expect(heads()).toEqual(['분류', '제목', '매체', '발행일', '스크랩'])
     expect(rows()).toHaveLength(20)
-    await show('news', '#/news?category=pm&page=2')
+    await show('news', '/news?category=pm&page=2')
     await pick('10')
     expect(query().get('category')).toBe('pm')
     expect(query().get('page')).toBeNull()
     expect(rows()).toHaveLength(10)
-    expect(box.querySelector('.pager a[aria-label="다음"]')!.getAttribute('href')).toBe('#/news?category=pm&page=2')
+    expect(box.querySelector('.pager a[aria-label="다음"]')!.getAttribute('href')).toBe('/news?category=pm&page=2')
     expect(localStorage.getItem('aha:view:jobs')).toBe('table')
     expect(localStorage.getItem('aha:size:jobs')).toBe('100')
   })
@@ -153,9 +153,9 @@ describe('소식 표 보기', () => {
     await show('news')
     await click(rows()[0]!.querySelector('button[aria-label="스크랩"]'))
     expect(setScrap).toHaveBeenCalledOnce()
-    expect(window.location.hash).toBe('#/news')
+    expect((window.location.pathname + window.location.search)).toBe('/news')
     const href = rows()[0]!.querySelector('a')!.getAttribute('href')!
     await click(rows()[0]!.querySelector('td'))
-    expect(window.location.hash).toBe(href)
+    expect((window.location.pathname + window.location.search)).toBe(href)
   })
 })

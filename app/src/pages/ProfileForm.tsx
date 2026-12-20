@@ -218,7 +218,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
         </div>
       ) : (
         <>
-          <a className="back" href="#/me"><Icon name="chevron-left" size="sm" />마이페이지</a>
+          <a className="back" href="/me"><Icon name="chevron-left" size="sm" />마이페이지</a>
           <div className="page-head"><div><h1>프로필 수정</h1><p>바꾼 내용은 저장하면 바로 카드에 반영돼요.</p></div></div>
         </>
       )}
@@ -303,15 +303,15 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
           </>}
         </div>
         <div className="form-actions">
-          {mode === 'create' ? <a className="btn btn-ghost" href={`#${next}`} onClick={() => { track('profile_skip'); allowLeave() }}>나중에 하기</a> : <span />}
+          {mode === 'create' ? <a className="btn btn-ghost" href={`${next}`} onClick={() => { track('profile_skip'); allowLeave() }}>나중에 하기</a> : <span />}
           <div className="right">
             {mode === 'create'
               ? <button className="btn btn-primary btn-lg" onClick={submit} disabled={!d.photo}>{!d.photo && <Icon name="lock" size="sm" />}등록하기</button>
-              : <><a className="btn btn-secondary btn-lg" href="#/me">취소</a><button className="btn btn-strong btn-lg" onClick={submit} disabled={!d.photo}>저장</button></>}
+              : <><a className="btn btn-secondary btn-lg" href="/me">취소</a><button className="btn btn-strong btn-lg" onClick={submit} disabled={!d.photo}>저장</button></>}
           </div>
         </div>
         {!d.photo && <p className="help photo-need" role="status">프로필 사진을 올리면 {mode === 'create' ? '등록' : '저장'}할 수 있어요.</p>}
-        {mode === 'edit' && <p className="leave"><a href="#/me/withdraw">회원 탈퇴</a></p>}
+        {mode === 'edit' && <p className="leave"><a href="/me/withdraw">회원 탈퇴</a></p>}
       </div>
       <aside className="preview">
         <p className="cap"><Icon name="eye" size="sm" />다른 회원에게 이렇게 보여요</p>

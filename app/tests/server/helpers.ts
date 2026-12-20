@@ -126,7 +126,7 @@ export function openApp(pool: pg.Pool, extra: Omit<AppDeps, 'pool' | 'env'> = {}
   /** 로그인하고 쿠키를 돌려준다. 거절되면 던진다. */
   const enter = async (email: string): Promise<string> => {
     const response = await signIn({ email });
-    if (response.headers.get('location') !== '/#/login') {
+    if (response.headers.get('location') !== '/login') {
       throw new Error(`로그인하지 못했습니다: ${response.headers.get('location')}`);
     }
     return cookiesOf(response);

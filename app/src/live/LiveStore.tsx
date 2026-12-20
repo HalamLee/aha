@@ -41,7 +41,9 @@ function moveSignInError() {
   if (code === null) return
   const error = SIGN_IN_ERRORS.find((c) => c === code) ?? 'server_error'
   const next = sessionStorage.getItem(NEXT_KEY) ?? '/'
-  window.history.replaceState(null, '', `${window.location.pathname}${new URLSearchParams(window.location.search).get('analytics') === 'off' ? '?analytics=off' : ''}#/login?${new URLSearchParams({ error, next })}`)
+  const query = new URLSearchParams({ error, next })
+  if (new URLSearchParams(window.location.search).get('analytics') === 'off') query.set('analytics', 'off')
+  window.history.replaceState(null, '', `/login?${query}`)
 }
 
 const pathOf = (href: string) => href.split('?')[0] || '/'

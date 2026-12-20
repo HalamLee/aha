@@ -24,7 +24,7 @@ it('모바일 첫 화면 메뉴가 프로필·각 스크랩·내 활동의 개�
   const home = box.querySelector('.my-root .my-mobile-home')!
   expect(home.querySelector('.my-summary')!.textContent).toContain('노은재')
   expect([...home.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-    '#/me/profile', '#/me/profile/edit', '#/me/withdraw', '#/me/scraps', '#/me/scraps/jobs', '#/me/scraps/news', '#/me/activity',
+    '/me/profile', '/me/profile/edit', '/me/withdraw', '/me/scraps', '/me/scraps/jobs', '/me/scraps/news', '/me/activity',
   ])
   await settle(async () => (home.querySelector('button') as HTMLButtonElement).click())
   expect(h.logout).toHaveBeenCalledOnce()
@@ -37,13 +37,13 @@ it.each([
   await show(path)
   expect(box.querySelector('.my-mobile-home')).toBeNull()
   expect(box.querySelector('.my-sub .my-mobile-title')!.textContent).toBe(title)
-  expect(box.querySelector('.my-back')!.getAttribute('href')).toBe('#/me')
+  expect(box.querySelector('.my-back')!.getAttribute('href')).toBe('/me')
 })
 
 it('내 프로필은 별도 화면에서 전체 카드와 수정 링크를 보여요', async () => {
   await show('/me/profile')
   expect(box.querySelector('.my-profile .member-card')!.textContent).toContain('서울특별시')
-  expect(box.querySelector('.my-side a')!.getAttribute('href')).toBe('#/me/profile/edit')
+  expect(box.querySelector('.my-side a')!.getAttribute('href')).toBe('/me/profile/edit')
   expect(box.querySelector('.my-mobile-home')).toBeNull()
 })
 

@@ -184,6 +184,6 @@ describe('관리자 공고 폼(ADMIN-01): 추가 원문 링크', () => {
     expect(db!.jobs.length).toBe(before)
     const row = box.querySelector('#jf-link-0')!
     expect(row.textContent).toContain('이미 등록된 링크예요')
-    expect(row.querySelector(`a[href="#/jobs/${existing.id}"]`)).not.toBeNull()
+    expect(row.querySelector(`a[href="/jobs/${existing.id}"]`)).not.toBeNull()
   })
 })

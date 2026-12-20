@@ -45,7 +45,7 @@ function useDuplicate(valueOf: (field: string) => string | undefined) {
   const shown = (field: string) => (dup && dup.field === field && dup.url === valueOf(field) ? dup : null)
   const message = (field: string, path: string, open: string): ReactNode => {
     const d = shown(field)
-    return d && <>이미 등록된 링크예요.{d.id && <> <a href={`#${path}/${d.id}`} target="_blank" rel="noopener noreferrer">{open}</a></>}</>
+    return d && <>이미 등록된 링크예요.{d.id && <> <a href={`${path}/${d.id}`} target="_blank" rel="noopener noreferrer">{open}</a></>}</>
   }
   return { caught, message, active: (field: string) => !!shown(field) }
 }
@@ -120,7 +120,7 @@ function EditLayout({ preview, children }: { preview: ReactNode; children: React
 }
 
 function Actions({ back, onSave, label }: { back: string; onSave: () => void | Promise<void>; label: string }) {
-  return <div className="adm-actions"><a className="btn btn-secondary btn-lg" href={`#${back}`}>취소</a><button type="submit" className="btn btn-strong btn-lg" onClick={(e) => { e.preventDefault(); onSave() }}>{label}</button></div>
+  return <div className="adm-actions"><a className="btn btn-secondary btn-lg" href={`${back}`}>취소</a><button type="submit" className="btn btn-strong btn-lg" onClick={(e) => { e.preventDefault(); onSave() }}>{label}</button></div>
 }
 
 // ── 채용공고 ──

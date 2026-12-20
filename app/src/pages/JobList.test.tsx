@@ -20,7 +20,7 @@ let root: Root
 let box: HTMLElement
 const show = (el: ReactElement) => settle(async () => root.render(el))
 const click = (el: Element | null | undefined) => settle(async () => { (el as HTMLElement).click() })
-const go = (hash: string) => settle(async () => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')) })
+const go = (hash: string) => settle(async () => { window.history.pushState(null, '', hash); window.dispatchEvent(new PopStateEvent('popstate')) })
 
 const job = (id: string, over: Partial<Job>): Job => ({
   id, platform: 'wanted', company: `회사${id}`, title: `공고 ${id}`, role: 'pm_po', career: 'new', location: '서울', domain: 'fintech', deadline: '2099-12-31',
@@ -47,13 +47,13 @@ async function type(value: string) {
 const button = (text: string) => [...box.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)
 const openFilter = (label: string) => click([...box.querySelectorAll('.dfilter-btn')].find((b) => b.textContent!.startsWith(label)))
 const option = (label: string) => [...box.querySelectorAll('.dfilter-panel label')].find((l) => l.querySelector('.dfilter-name')!.textContent === label)!.querySelector('input')!
-const query = () => new URLSearchParams(window.location.hash.split('?')[1])
+const query = () => new URLSearchParams(window.location.search.slice(1))
 
 beforeAll(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   window.scrollTo = () => {}
 })
-beforeEach(() => { box = document.body.appendChild(document.createElement('div')); root = createRoot(box); window.location.hash = '#/jobs' })
+beforeEach(() => { box = document.body.appendChild(document.createElement('div')); root = createRoot(box); window.history.pushState(null, '', '/jobs'); window.dispatchEvent(new PopStateEvent('popstate')) })
 afterEach(async () => { await settle(async () => root.unmount()); box.remove(); vi.clearAllMocks() })
 
 describe('경력 필터', () => {
@@ -80,13 +80,13 @@ describe('경력 필터', () => {
     expect(query().get('career')).toBe('exp,any')
     expect(query().get('domain')).toBe('commerce')
     await click(button('모두 지우기'))
-    expect(window.location.hash).toBe('#/jobs')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs')
     expect(titles()).toHaveLength(6)
   })
 
   it('주소의 모르는 값은 버려요', async () => {
     useJobs(CAREER_JOBS)
-    window.location.hash = '#/jobs?career=intern,nope'
+    window.history.pushState(null, '', '/jobs?career=intern,nope'); window.dispatchEvent(new PopStateEvent('popstate'))
     await show(createElement(Jobs))
     expect(titles()).toEqual(['intern'])
   })
@@ -111,12 +111,12 @@ describe('검색', () => {
     await type('payment')
     expect(titles()).toEqual(['b'])
     await type('')
-    expect(window.location.hash).toBe('#/jobs')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs')
   })
 
   it('필터·검색·쪽이 함께 남고, 검색을 바꾸면 1쪽이에요. 뒤로 가면 검색어가 돌아와요', async () => {
     useJobs(Array.from({ length: 25 }, (_, i) => job(`p${i}`, { title: `결제 기획 ${i}` })))
-    window.location.hash = '#/jobs?career=new&q=%EA%B2%B0%EC%A0%9C&page=2'
+    window.history.pushState(null, '', '/jobs?career=new&q=%EA%B2%B0%EC%A0%9C&page=2'); window.dispatchEvent(new PopStateEvent('popstate'))
     await show(createElement(Jobs))
     expect(input().value).toBe('결제')
     expect(box.querySelector('.pager [aria-current="page"]')!.textContent).toBe('2')
@@ -127,7 +127,7 @@ describe('검색', () => {
     expect(query().get('page')).toBeNull()
     expect(query().get('career')).toBe('new')
     expect(window.history.length).toBe(length) // 입력은 뒤로 가기 기록을 늘리지 않아요
-    await go('#/jobs?q=%EA%B8%B0%ED%9A%8D')
+    await go('/jobs?q=%EA%B8%B0%ED%9A%8D')
     expect(input().value).toBe('기획')
   })
 
@@ -141,13 +141,13 @@ describe('검색', () => {
     expect(input().value).toBe('')
     expect(titles()).toHaveLength(3)
 
-    await go('#/jobs?career=intern&q=%ED%86%A0%EC%8A%A4')
+    await go('/jobs?career=intern&q=%ED%86%A0%EC%8A%A4')
     expect(box.textContent).toContain('검색 결과가 없어요')
     await click(button('필터 지우기'))
     expect(titles()).toEqual(['a', 'c'])
     expect(query().get('q')).toBe('토스')
 
-    await go('#/jobs?career=intern')
+    await go('/jobs?career=intern')
     expect(box.textContent).toContain('고른 조건에 맞는 공고가 없어요')
   })
 })
@@ -170,10 +170,10 @@ describe('마감일 있는 공고 / 상시 채용 / 마감된 공고 탭', () =>
     expect(current()).toBe('마감일 있는 공고2')
     expect(titles()).toEqual(['d1', 'd2'])
     await go(tabs()[1]!.getAttribute('href')!)
-    expect(window.location.hash).toBe('#/jobs?tab=always')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs?tab=always')
     expect(titles()).toEqual(['a1', 'a2', 'a3'])
     await go(tabs()[2]!.getAttribute('href')!)
-    expect(window.location.hash).toBe('#/jobs?tab=closed')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs?tab=closed')
     expect(titles()).toEqual(['flag', 'soon'])
     expect(box.textContent).not.toContain('마감 뒤 30일')
     expect(box.querySelector('.list-foot')!.textContent).toContain('마지막 갱신')
@@ -183,45 +183,45 @@ describe('마감일 있는 공고 / 상시 채용 / 마감된 공고 탭', () =>
   it('마감 탭은 최근 마감 먼저이고, 마감 30일이 지난 공고는 빠져요', async () => {
     const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
     useJobs([job('old', { deadline: day(10) }), job('gone', { deadline: day(40) }), job('recent', { deadline: day(3) })])
-    window.location.hash = '#/jobs?tab=closed'
+    window.history.pushState(null, '', '/jobs?tab=closed'); window.dispatchEvent(new PopStateEvent('popstate'))
     await show(createElement(Jobs))
-    expect([...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href'))).toEqual(['#/jobs/recent', '#/jobs/old'])
+    expect([...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href'))).toEqual(['/jobs/recent', '/jobs/old'])
     expect(tabTexts()[2]).toBe('마감된 공고2')
   })
 
   it('탭을 바꾸면 필터·검색은 남고 1쪽이에요. 건수는 필터·검색을 적용해요', async () => {
     useJobs(jobs)
     await show(createElement(Jobs))
-    await go('#/jobs?career=intern&page=2')
+    await go('/jobs?career=intern&page=2')
     expect(tabTexts()).toEqual(['마감일 있는 공고1', '상시 채용1', '마감된 공고1'])
-    expect(tabs().map((a) => a.getAttribute('href'))).toEqual(['#/jobs?career=intern', '#/jobs?tab=always&career=intern', '#/jobs?tab=closed&career=intern'])
-    await go('#/jobs?tab=always&q=%EA%B2%B0%EC%A0%9C')
+    expect(tabs().map((a) => a.getAttribute('href'))).toEqual(['/jobs?career=intern', '/jobs?tab=always&career=intern', '/jobs?tab=closed&career=intern'])
+    await go('/jobs?tab=always&q=%EA%B2%B0%EC%A0%9C')
     expect(tabTexts()).toEqual(['마감일 있는 공고0', '상시 채용1', '마감된 공고0'])
     expect(titles()).toEqual(['a1'])
     await type('')
-    expect(window.location.hash).toBe('#/jobs?tab=always')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs?tab=always')
     await openFilter('경력')
     expect([...box.querySelectorAll('.dfilter-panel label')].map((l) => l.textContent)).toEqual(['인턴1', '신입2', '경력0', '경력무관0'])
     await click(option('인턴'))
-    expect(window.location.hash).toBe('#/jobs?tab=always&career=intern')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs?tab=always&career=intern')
     await click(button('모두 지우기'))
-    expect(window.location.hash).toBe('#/jobs?tab=always')
+    expect((window.location.pathname + window.location.search)).toBe('/jobs?tab=always')
   })
 
   it.each(['always', 'closed'])('쪽 번호 링크가 %s 탭을 유지해요', async (tab) => {
     useJobs(Array.from({ length: 12 }, (_, i) => job(`p${i}`, { deadline: undefined, recruitClosed: tab === 'closed' })))
-    window.location.hash = `#/jobs?tab=${tab}`
+    window.history.pushState(null, '', `/jobs?tab=${tab}`); window.dispatchEvent(new PopStateEvent('popstate'))
     await show(createElement(Jobs))
-    expect(box.querySelector('.pager a[aria-label="다음"]')!.getAttribute('href')).toBe(`#/jobs?tab=${tab}&page=2`)
+    expect(box.querySelector('.pager a[aria-label="다음"]')!.getAttribute('href')).toBe(`/jobs?tab=${tab}&page=2`)
   })
 
   it.each([
-    ['#/jobs', job('a', { deadline: undefined }), '마감일 있는 공고가 아직 없어요'],
-    ['#/jobs?tab=always', job('d', {}), '상시 채용공고가 아직 없어요'],
-    ['#/jobs?tab=closed', job('d', {}), '마감된 공고가 아직 없어요'],
+    ['/jobs', job('a', { deadline: undefined }), '마감일 있는 공고가 아직 없어요'],
+    ['/jobs?tab=always', job('d', {}), '상시 채용공고가 아직 없어요'],
+    ['/jobs?tab=closed', job('d', {}), '마감된 공고가 아직 없어요'],
   ])('%s 탭이 비면 빈 상태를 안내해요', async (hash, only, message) => {
     useJobs([only])
-    window.location.hash = hash
+    window.history.pushState(null, '', hash); window.dispatchEvent(new PopStateEvent('popstate'))
     await show(createElement(Jobs))
     expect(box.textContent).toContain(message)
     expect(box.textContent).not.toContain('고른 조건에 맞는')
@@ -230,11 +230,11 @@ describe('마감일 있는 공고 / 상시 채용 / 마감된 공고 탭', () =>
   it('표 보기도 탭별로 나뉘고 구분 줄이 없어요. 상시 탭의 마감 열은 모두 "상시"예요', async () => {
     useJobs(jobs)
     localStorage.setItem('aha:view:jobs', 'table')
-    window.location.hash = '#/jobs?tab=always'
+    window.history.pushState(null, '', '/jobs?tab=always'); window.dispatchEvent(new PopStateEvent('popstate'))
     await show(createElement(Jobs))
     const dday = () => [...box.querySelectorAll('tbody .dday')].map((d) => d.textContent)
     expect(dday()).toEqual(['상시', '상시', '상시'])
-    await go('#/jobs?tab=closed')
+    await go('/jobs?tab=closed')
     expect(dday()).toEqual(['마감', '마감'])
     expect(box.querySelector('tr.group')).toBeNull()
     localStorage.clear()

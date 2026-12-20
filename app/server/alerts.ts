@@ -91,7 +91,7 @@ export interface AskPost {
 /** 문의/건의 새 글 알림: 작성자, 제목, 본문(글자), 링크, 배포. 이메일 등 다른 정보는 넣지 않는다. */
 export function askMessage(stage: Stage, appUrl: string, post: AskPost): SlackMessage {
   const heading = `[${STAGE_NAME[stage]}] 문의/건의 새 글`;
-  const link = linkBlock(`${appUrl}/#/board/${post.id}`, '글 보러 가기');
+  const link = linkBlock(`${appUrl}/board/${post.id}`, '글 보러 가기');
   const blocks: SlackBlock[] = [
     { type: 'header', text: plain(heading) },
     { type: 'section', text: plain(clip(`작성자: ${post.authorName}\n제목: ${post.title}`, LINE_MAX * 2)) },
