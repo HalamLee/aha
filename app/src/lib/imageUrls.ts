@@ -16,6 +16,8 @@ export const IMAGE_HOSTS = [
   'tarasoft.kr',
   'cdn.jsfuture.co.kr',
   'gi.esmplus.com',
+  'img.ezwelmind.co.kr',
+  'storage.googleapis.com', // 채용 홈페이지가 올려 둔 직무 소개 그림
 ]
 
 /** 공고 하나에 담는 이미지 주소 수 */
