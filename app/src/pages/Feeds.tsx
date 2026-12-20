@@ -59,7 +59,7 @@ function JobTable({ list }: { list: Job[] }) {
   const row = (job: Job) => (
     <tr key={job.id} className={isClosed(job) ? 'closed' : undefined} onClick={openRow(`/jobs/${job.id}`)}>
       <td>{job.company}</td>
-      <td className="t">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`#/jobs/${job.id}`}>{job.title}</a> <EmploymentTag job={job} /></td>
+      <td className="t">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`/jobs/${job.id}`}>{job.title}</a> <EmploymentTag job={job} /></td>
       <td className="nw">{jobRoleName(job.role)}</td>
       <td className="nw">{careerName(job.career)}</td>
       <td className="nw">{job.domain && job.domain !== 'etc' ? <DomainTag domain={job.domain} /> : '-'}</td>
@@ -84,7 +84,7 @@ function JobCard({ job }: { job: Job }) {
     <article className={`info-card job${closed ? ' closed' : ''}`}>
       <div className="ic-body">
         <p className="ic-co">{job.company}</p>
-        <h3 className="ic-title">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`#/jobs/${job.id}`}>{job.title}</a></h3>
+        <h3 className="ic-title">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`/jobs/${job.id}`}>{job.title}</a></h3>
         <div className="ic-tags">
           <span className="tag tag-job">{jobRoleName(job.role)}</span>
           <span className="tag tag-outline">{careerName(job.career)}</span>
@@ -112,7 +112,7 @@ export function JobsLocked({ next = '/jobs', trigger = 'job_list' }: { next?: st
         {/* 로그인 창(Ui.tsx)과 같은 모양: 사람 아이콘 + "로그인이 필요해요" + 구글 버튼 */}
         <span className="dlg-mark"><Icon name="user" size="lg" /></span>
         <h2>로그인이 필요해요</h2>
-        <div className="dlg-actions"><a className="google-button" href={`#/login?next=${encodeURIComponent(next)}`} onClick={() => { track('gate_cta_click', { gate_type: 'login', trigger }); track('login_click', { entry_point: 'gate' }) }}><GoogleG />Google로 계속하기</a></div>
+        <div className="dlg-actions"><a className="google-button" href={`/login?next=${encodeURIComponent(next)}`} onClick={() => { track('gate_cta_click', { gate_type: 'login', trigger }); track('login_click', { entry_point: 'gate' }) }}><GoogleG />Google로 계속하기</a></div>
       </div></div>
     </div>
   )
@@ -184,11 +184,11 @@ export function Jobs() {
       </div>
       {open.length + closed.length === 0 ? (
         <Empty icon="briefcase" title="곧 공고를 모아 올게요" desc="매일 아침 7시와 11시에 새 공고를 확인해요. 좋은 공고를 보셨다면 게시판 ‘정보’에 나눠 주세요."
-          action={<a className="btn btn-secondary" href="#/board?category=info">게시판 정보 글 보기</a>} />
+          action={<a className="btn btn-secondary" href="/board?category=info">게시판 정보 글 보기</a>} />
       ) : (
         <>
           <nav className="tabs" aria-label="마감 구분" style={{ marginBottom: 20 }}>
-            {JOB_TABS.map(([t, name]) => <a key={t} href={`#${to(1, { tab: t })}`} aria-current={tab === t ? 'page' : undefined}>{name}<span className="cnt">{byTab[t].filter(pick).length}</span></a>)}
+            {JOB_TABS.map(([t, name]) => <a key={t} href={`${to(1, { tab: t })}`} aria-current={tab === t ? 'page' : undefined}>{name}<span className="cnt">{byTab[t].filter(pick).length}</span></a>)}
           </nav>
           <SearchBox label="회사명·공고 제목 검색" placeholder="회사명·공고 제목으로 찾기" value={text} onChange={search} />
           <JobFilters
@@ -208,9 +208,9 @@ export function Jobs() {
           {!view.table && shown.length > 0 && <div className="info-list two">{shown.map((job) => <JobCard key={job.id} job={job} />)}</div>}
           {pages > 1 && (
             <nav className="pager" aria-label="페이지">
-              {cur > 1 && <a href={`#${to(cur - 1)}`} aria-label="이전"><Icon name="chevron-left" size="sm" /></a>}
-              {pageWindow(cur, pages).map((p) => <a key={p} href={`#${to(p)}`} aria-current={cur === p ? 'page' : undefined}>{p}</a>)}
-              {cur < pages && <a href={`#${to(cur + 1)}`} aria-label="다음"><Icon name="chevron-right" size="sm" /></a>}
+              {cur > 1 && <a href={`${to(cur - 1)}`} aria-label="이전"><Icon name="chevron-left" size="sm" /></a>}
+              {pageWindow(cur, pages).map((p) => <a key={p} href={`${to(p)}`} aria-current={cur === p ? 'page' : undefined}>{p}</a>)}
+              {cur < pages && <a href={`${to(cur + 1)}`} aria-label="다음"><Icon name="chevron-right" size="sm" /></a>}
             </nav>
           )}
           {db.lastCollectAt && <div className="list-foot"><span>마지막 갱신 {lastUpdate(db.lastCollectAt)}</span></div>}
@@ -246,7 +246,7 @@ function NewsTable({ list }: { list: NewsItem[] }) {
         {list.map((n) => (
           <tr key={n.id} onClick={openRow(`/news/${n.id}`)}>
             <td className="nw"><NewsTag c={n.category} /></td>
-            <td className="t">{withinHours(n.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`#/news/${n.id}`}>{n.title}</a></td>
+            <td className="t">{withinHours(n.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`/news/${n.id}`}>{n.title}</a></td>
             <td>{n.outlet}</td>
             <td className="nw"><time dateTime={n.publishedAt}>{newsDate(n.publishedAt)}</time></td>
             <td><NewsScrap id={n.id} /></td>
@@ -266,7 +266,7 @@ export function News({ route }: { route: Route }) {
   const size = view.table ? view.size : PAGE
   const pages = Math.max(1, Math.ceil(list.length / size))
   const page = Math.min(Math.max(1, Number(route.query.get('page')) || 1), pages)
-  const href = (p: number) => `#/news?${new URLSearchParams({ ...(cat ? { category: cat } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
+  const href = (p: number) => `/news?${new URLSearchParams({ ...(cat ? { category: cat } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
   const shown = list.slice((page - 1) * size, page * size)
 
   return (
@@ -276,7 +276,7 @@ export function News({ route }: { route: Route }) {
         {list.length > 0 && <ViewControls view={view} onChange={() => replace(href(1).slice(1).replace(/\?$/, ''))} />}
       </div>
       <nav className="tabs" aria-label="분류" style={{ marginBottom: 20 }}>
-        {NEWS_TABS.map(([c, n]) => <a key={n} href={c ? `#/news?category=${c}` : '#/news'} aria-current={cat === c ? 'page' : undefined}>{n}</a>)}
+        {NEWS_TABS.map(([c, n]) => <a key={n} href={c ? `/news?category=${c}` : '/news'} aria-current={cat === c ? 'page' : undefined}>{n}</a>)}
       </nav>
       {list.length === 0 ? <Empty icon="news" title="곧 소식을 모아 올게요" desc="좋은 글을 발견하면 게시판 ‘정보’에 먼저 나눠 주세요." /> : (
         <>
@@ -285,7 +285,7 @@ export function News({ route }: { route: Route }) {
               <article key={n.id} className="info-card news">
                 <div className="ic-body">
                   <p className="ic-co"><NewsTag c={n.category} /><span>{n.outlet}</span><span className="dot">·</span><time dateTime={n.publishedAt}>{newsDate(n.publishedAt)}</time></p>
-                  <h3 className="ic-title clamp2">{withinHours(n.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`#/news/${n.id}`}>{n.title}</a></h3>
+                  <h3 className="ic-title clamp2">{withinHours(n.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`/news/${n.id}`}>{n.title}</a></h3>
                   {n.summary && <p className="ic-sub">{n.summary}</p>}
                 </div>
                 <div className="ic-side"><div className="ic-actions"><NewsScrap id={n.id} /></div></div>

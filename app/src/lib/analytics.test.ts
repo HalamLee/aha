@@ -198,7 +198,7 @@ describe('주소 → 화면 ID', () => {
 describe('검색어는 보내지 않아요', () => {
   it('채용공고 목록 주소의 q는 page_path·page_location에서 빼고, q만 바뀌면 page_view를 다시 보내지 않아요', async () => {
     const a = await load()
-    window.location.hash = '#/jobs?career=new&q=%ED%86%A0%EC%8A%A4'
+    window.history.pushState(null, '', '/jobs?career=new&q=%ED%86%A0%EC%8A%A4'); window.dispatchEvent(new PopStateEvent('popstate'))
     a.pageView('/jobs?career=new&q=%ED%86%A0%EC%8A%A4')
     a.pageView('/jobs?career=new&q=%EB%A6%AC%EB%94%94')
     a.pageView('/onboarding/profile?next=%2Fjobs%3Fq%3D%25ED%2586%25A0')
@@ -206,8 +206,8 @@ describe('검색어는 보내지 않아요', () => {
     expect(amp.track.mock.calls.map(c => c[1].page_path)).toEqual(['/jobs?career=new', '/onboarding/profile?next=%2Fjobs'])
     const sent = JSON.stringify(gtagCalls())
     expect(sent).not.toMatch(/q=|%3Dq|%ED%86%A0|%EB%A6%AC|%25ED/i)
-    expect(gtagCalls().filter(c => c[0] === 'set').at(-1)?.[1]).toMatchObject({ page_location: expect.stringContaining('#/onboarding/profile?next=%2Fjobs') })
-    window.location.hash = ''
+    expect(gtagCalls().filter(c => c[0] === 'set').at(-1)?.[1]).toMatchObject({ page_location: expect.stringContaining('/onboarding/profile?next=%2Fjobs') })
+    window.history.pushState(null, '', '/')
   })
 })
 

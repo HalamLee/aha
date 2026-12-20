@@ -5,7 +5,10 @@
   "fluid": true,
   "crons": [{ "path": "/api/cron/geeknews", "schedule": "0 22 * * *" }],
   "regions": ["sin1"],
-  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }],
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -126,10 +126,10 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
     <div id={`comment-${c.id}`} className={`comment${reply ? ' reply' : ''}`}>
       {c.asAdmin
         ? <AdminAvatar size={reply ? 'xs' : 'sm'} />
-        : author ? <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size={reply ? 'xs' : 'sm'} /></a> : <Avatar size={reply ? 'xs' : 'sm'} />}
+        : author ? <a href={`${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size={reply ? 'xs' : 'sm'} /></a> : <Avatar size={reply ? 'xs' : 'sm'} />}
       <div className="body">
         <div className="head">
-          {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, c.authorId)}</span>}
+          {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, c.authorId)}</span>}
           {c.authorId === post.authorId && !!c.asAdmin === !!post.asAdmin && <span className="badge-author">작성자</span>}
           <time dateTime={c.createdAt}>{fullTime(c.createdAt)}</time>
           {c.updatedAt && <span className="edited">(수정됨)</span>}
@@ -215,7 +215,7 @@ export function Comments({ post }: { post: Post }) {
         <div className="prompt-banner" style={{ margin: '16px 0 8px' }}>
           <span className="pb-icon"><Icon name="idcard" /></span>
           <div className="pb-text"><strong>프로필을 등록하면 댓글을 남길 수 있어요</strong><span>서로 알아야 대화가 시작돼요. 필수 항목만 채우면 1분이면 끝나요.</span></div>
-          <a className="btn btn-strong btn-sm" href={`#/onboarding/profile?next=${encodeURIComponent(`/board/${post.id}`)}`}>프로필 등록하기</a>
+          <a className="btn btn-strong btn-sm" href={`/onboarding/profile?next=${encodeURIComponent(`/board/${post.id}`)}`}>프로필 등록하기</a>
         </div>
       )}
       {threads.length === 0 && <p className="help" style={{ padding: '16px 0 20px' }}>첫 댓글을 남겨 주세요.</p>}

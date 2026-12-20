@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(async () => { await settle(async () => root.unmount()); box.remove(); vi.clearAllMocks() })
 
 it('제목을 쓰다가 다른 주소로 가면 주소를 되돌리고 나가기 확인을 띄워요', async () => {
-  window.location.hash = '#/board/new'
+  window.history.pushState(null, '', '/board/new'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   const route = { path: '/board/new', query: new URLSearchParams(), href: '/board/new' }
   await settle(async () => root.render(<Write route={route} />))
@@ -40,32 +40,32 @@ it('제목을 쓰다가 다른 주소로 가면 주소를 되돌리고 나가기
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, '쓰던 제목')
     title.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  window.location.hash = '#/jobs'
+  window.history.pushState(null, '', '/jobs'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
-  expect(window.location.hash).toBe('#/board/new')
+  expect((window.location.pathname + window.location.search)).toBe('/board/new')
   expect(h.ui.confirm).toHaveBeenCalledTimes(1)
   expect(h.ui.confirm.mock.calls[0]![0]).toMatchObject({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기' })
 })
 
 it('아무것도 쓰지 않았으면 묻지 않고 나가요', async () => {
-  window.location.hash = '#/board/new'
+  window.history.pushState(null, '', '/board/new'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   const route = { path: '/board/new', query: new URLSearchParams(), href: '/board/new' }
   await settle(async () => root.render(<Write route={route} />))
-  window.location.hash = '#/jobs'
+  window.history.pushState(null, '', '/jobs'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
-  expect(window.location.hash).toBe('#/jobs')
+  expect((window.location.pathname + window.location.search)).toBe('/jobs')
   expect(h.ui.confirm).not.toHaveBeenCalled()
 })
 
 it('주소로 카테고리만 골라진 빈 글쓰기(관리자 문의)는 묻지 않고 나가요', async () => {
-  window.location.hash = '#/board/new?category=ask'
+  window.history.pushState(null, '', '/board/new?category=ask'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   const route = { path: '/board/new', query: new URLSearchParams('category=ask'), href: '/board/new?category=ask' }
   await settle(async () => root.render(<Write route={route} />))
-  window.location.hash = '#/jobs'
+  window.history.pushState(null, '', '/jobs'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
-  expect(window.location.hash).toBe('#/jobs')
+  expect((window.location.pathname + window.location.search)).toBe('/jobs')
   expect(h.ui.confirm).not.toHaveBeenCalled()
 })
 
@@ -73,7 +73,7 @@ it('등록 요청 중에는 [등록]이 잠겨서 한 번만 보내요', async (
   let done!: (id: string) => void
   const createPost = vi.fn(() => new Promise<string>((r) => { done = r }))
   Object.assign(h.store.act as object, { createPost })
-  window.location.hash = '#/board/new?category=free'
+  window.history.pushState(null, '', '/board/new?category=free'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   const route = { path: '/board/new', query: new URLSearchParams('category=free'), href: '/board/new?category=free' }
   await settle(async () => root.render(<Write route={route} />))

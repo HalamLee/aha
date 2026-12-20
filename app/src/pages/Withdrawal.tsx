@@ -18,7 +18,7 @@ export default function Withdrawal() {
   })
   return (
     <div className="container container-narrow page">
-      <a className="back" href="#/me"><Icon name="chevron-left" size="sm" />마이페이지</a>
+      <a className="back" href="/me"><Icon name="chevron-left" size="sm" />마이페이지</a>
       <div className="page-head"><div>
         <h1>회원 탈퇴</h1>
         <p>탈퇴 전에 삭제되는 정보와 남는 글을 확인해 주세요.</p>
@@ -33,7 +33,7 @@ export default function Withdrawal() {
         <p className="withdraw-warn"><Icon name="alert" size="sm" />탈퇴한 계정은 복구할 수 없어요.</p>
       </section>
       <div className="form-actions">
-        <a className="btn btn-secondary btn-lg" href="#/me">취소</a>
+        <a className="btn btn-secondary btn-lg" href="/me">취소</a>
         <button className="btn btn-danger-fill btn-lg" onClick={withdraw}>회원 탈퇴</button>
       </div>
     </div>

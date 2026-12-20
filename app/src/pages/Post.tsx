@@ -20,7 +20,7 @@ function Missing({ deleted }: { deleted?: boolean }) {
   return (
     <div className="container page">
       <Empty icon="message" title={deleted ? '삭제된 글이에요' : '찾을 수 없는 글이에요'} desc="목록에서 다른 글을 둘러보세요."
-        action={<a className="btn btn-secondary" href="#/board">목록으로</a>} />
+        action={<a className="btn btn-secondary" href="/board">목록으로</a>} />
     </div>
   )
 }
@@ -85,7 +85,7 @@ export default function PostPage({ id }: { id: string }) {
 
   return (
     <div className="container page">
-      <a className="back" href="#/board"><Icon name="chevron-left" size="sm" />목록으로</a>
+      <a className="back" href="/board"><Icon name="chevron-left" size="sm" />목록으로</a>
       <article className="post">
         <header className="post-head">
           <CatTag c={post.category} />
@@ -94,9 +94,9 @@ export default function PostPage({ id }: { id: string }) {
             <div className="who">
               {post.asAdmin
                 ? <AdminAvatar size="sm" />
-                : author ? <a href={`#${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size="sm" /></a> : <Avatar size="sm" />}
+                : author ? <a href={`${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size="sm" /></a> : <Avatar size="sm" />}
               <div>
-                {post.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`#${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, post.authorId)}</span>}
+                {post.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, post.authorId)}</span>}
                 <div className="sub">
                   <time dateTime={post.createdAt}>{fullTime(post.createdAt)}</time>
                   {post.updatedAt && <span className="edited">(수정됨)</span>}
@@ -107,7 +107,7 @@ export default function PostPage({ id }: { id: string }) {
             {/* 남의 글 삭제는 여기서 하지 않고 관리자 화면(게시글 관리)에서 해요 */}
             {editable && (
               <div className="owner">
-                <a className="btn btn-ghost btn-sm" href={`#/board/${post.id}/edit`}><Icon name="pen" size="sm" />수정</a>
+                <a className="btn btn-ghost btn-sm" href={`/board/${post.id}/edit`}><Icon name="pen" size="sm" />수정</a>
                 <button className="btn btn-danger btn-sm" onClick={remove}><Icon name="trash" size="sm" />삭제</button>
               </div>
             )}

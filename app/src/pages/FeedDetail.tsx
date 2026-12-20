@@ -37,7 +37,7 @@ function Missing({ kind }: { kind: 'job' | 'news' }) {
   return (
     <div className="container page">
       <Empty icon={job ? 'briefcase' : 'news'} title={job ? '찾을 수 없는 공고예요' : '찾을 수 없는 소식이에요'} desc={job ? '내려갔거나 없는 공고예요. 목록에서 다른 공고를 둘러보세요.' : '내려갔거나 없는 소식이에요. 목록에서 다른 소식을 둘러보세요.'}
-        action={<a className="btn btn-secondary" href={job ? '#/jobs' : '#/news'}>목록으로</a>} />
+        action={<a className="btn btn-secondary" href={job ? '/jobs' : '/news'}>목록으로</a>} />
     </div>
   )
 }
@@ -267,7 +267,7 @@ export function JobDetail({ id }: { id: string }) {
   if (!job || job.deletedAt || (job.hidden && !me?.isAdmin)) return <Missing kind="job" />
   return (
     <div className="container page">
-      <a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용공고 목록</a>
+      <a className="back" href="/jobs"><Icon name="chevron-left" size="sm" />채용공고 목록</a>
       {job.hidden && <HiddenStrip />}
       <JobArticle job={job} />
     </div>
@@ -353,7 +353,7 @@ export function NewsDetail({ id }: { id: string }) {
   if (!n || n.deletedAt || (n.hidden && !me?.isAdmin)) return <Missing kind="news" />
   return (
     <div className="container page">
-      <a className="back" href="#/news"><Icon name="chevron-left" size="sm" />소식 목록</a>
+      <a className="back" href="/news"><Icon name="chevron-left" size="sm" />소식 목록</a>
       {n.hidden && <HiddenStrip />}
       <NewsArticle n={n} />
     </div>

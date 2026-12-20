@@ -26,7 +26,7 @@ function Item({ n, unread, onGo }: { n: Notif; unread: boolean; onGo: (e: MouseE
   const urgent = n.kind === 'deadline' && (n.days ?? 9) <= 0
   return (
     <li>
-      <a className="notif-item" href={`#${n.to}`} data-unread={unread || undefined} onClick={(e) => onGo(e, n)}>
+      <a className="notif-item" href={`${n.to}`} data-unread={unread || undefined} onClick={(e) => onGo(e, n)}>
         <span className={`notif-ic k-${n.kind}${urgent ? ' urgent' : ''}`}><Icon name={KIND_ICON[n.kind]} size="sm" /></span>
         <span className="notif-text">
           <span className="notif-lead"><b>{n.who}</b>{n.lead}</span>

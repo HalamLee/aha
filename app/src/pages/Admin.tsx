@@ -23,7 +23,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
   const failed = failedSources(db).length > 0
   const waiting = pendingUsers(db).length
   const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users' | 'pen' | 'idcard' | 'message', label: string, extra?: ReactNode) => (
-    <a href={`#${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
+    <a href={`${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
   )
   return (
     <div className="container page">
@@ -99,7 +99,7 @@ function NewMembers() {
                   가입 {fullTime(u.consentedAt!)}
                 </span>
               </div>
-              <a className="btn btn-secondary btn-sm" href={`#/admin/users?focus=${u.id}`}>회원 관리에서 보기</a>
+              <a className="btn btn-secondary btn-sm" href={`/admin/users?focus=${u.id}`}>회원 관리에서 보기</a>
             </li>
           )
         })}</ul>
@@ -129,7 +129,7 @@ function Collect() {
         <div className="prompt-banner" role="status" style={{ marginBottom: 20 }}>
           <span className="pb-icon"><Icon name="idcard" /></span>
           <div className="pb-text"><strong>가입 승인을 기다리는 사람이 {waiting}명 있어요</strong><span>강사·매니저로 신청한 사람이에요. 승인하면 글쓰기·댓글·수강생·채용이 열려요.</span></div>
-          <a className="btn btn-strong btn-sm" href="#/admin/approvals">가입 승인 보기</a>
+          <a className="btn btn-strong btn-sm" href="/admin/approvals">가입 승인 보기</a>
         </div>
       )}
       {failed.length > 0 && (
@@ -164,8 +164,8 @@ function Collect() {
         </table></div>
       </section>
       <div className="quick-links">
-        <a href="#/admin/jobs"><Icon name="briefcase" />채용공고 관리<span>게시 중 {count('job').on} · 숨김 {count('job').off}</span></a>
-        <a href="#/admin/news"><Icon name="news" />소식 관리<span>게시 중 {count('news').on} · 숨김 {count('news').off}</span></a>
+        <a href="/admin/jobs"><Icon name="briefcase" />채용공고 관리<span>게시 중 {count('job').on} · 숨김 {count('job').off}</span></a>
+        <a href="/admin/news"><Icon name="news" />소식 관리<span>게시 중 {count('news').on} · 숨김 {count('news').off}</span></a>
       </div>
     </>
   )
@@ -197,7 +197,7 @@ function JobsAdmin() {
   const rows = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
   return (
     <>
-      <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="#/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
+      <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><th>등록 시각</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
@@ -211,7 +211,7 @@ function JobsAdmin() {
               <td className="muted">{short(j.collectedAt)}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 <button className={`btn ${j.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(j.hidden, () => act.setJobHidden(j.id, !j.hidden))}>{j.hidden ? '다시 보이기' : '숨김'}</button>
-                <a className="btn btn-ghost btn-sm" href={`#/admin/jobs/${j.id}/edit`}>수정</a>
+                <a className="btn btn-ghost btn-sm" href={`/admin/jobs/${j.id}/edit`}>수정</a>
                 <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteJob(j.id))}>삭제</button>
               </td>
             </tr>
@@ -230,7 +230,7 @@ function NewsAdmin() {
   const rows = db.news.filter((n) => !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
   return (
     <>
-      <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="#/admin/news/new"><Icon name="plus" />새 소식</a>} />
+      <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행일</th><th>플랫폼</th><th>상태</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
@@ -242,7 +242,7 @@ function NewsAdmin() {
             <td style={{ whiteSpace: 'nowrap' }}>
               <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
               {n.platform !== 'geeknews' && <>
-                <a className="btn btn-ghost btn-sm" href={`#/admin/news/${n.id}/edit`}>수정</a>
+                <a className="btn btn-ghost btn-sm" href={`/admin/news/${n.id}/edit`}>수정</a>
                 <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteNews(n.id))}>삭제</button>
               </>}
             </td>
@@ -281,7 +281,7 @@ function PostsAdmin() {
         <tbody>{rows.length === 0 && <tr><td colSpan={5} className="empty-inline-cell"><p className="empty-inline">{term ? '검색 결과가 없어요.' : '아직 올라온 글이 없어요.'}</p></td></tr>}{rows.map((p) => (
           <tr key={p.id}>
             <td><CatTag c={p.category} /></td>
-            <td className="t"><a href={`#/board/${p.id}`}>{p.title}</a></td>
+            <td className="t"><a href={`/board/${p.id}`}>{p.title}</a></td>
             <td>{authorName(db, p)}</td>
             <td className="muted">{dateOnly(p.createdAt)}</td>
             <td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-danger btn-sm" onClick={() => remove(p)}>삭제</button></td>
@@ -308,7 +308,7 @@ function NoticesAdmin() {
   })
   return (
     <>
-      <Head title="공지 등록·관리" desc="공지는 ‘관리자’ 이름으로 올라가고, 게시판에 다른 글과 함께 최신순으로 보여요." action={<a className="btn btn-strong" href="#/board/new?as=admin"><Icon name="plus" />공지 등록</a>} />
+      <Head title="공지 등록·관리" desc="공지는 ‘관리자’ 이름으로 올라가고, 게시판에 다른 글과 함께 최신순으로 보여요." action={<a className="btn btn-strong" href="/board/new?as=admin"><Icon name="plus" />공지 등록</a>} />
       {pinnedCount > PIN_LIMIT && (
         <div className="fail-box" role="status">
           <h2><Icon name="alert" size="sm" />고정한 공지가 {pinnedCount}개예요</h2>
@@ -320,12 +320,12 @@ function NoticesAdmin() {
           <thead><tr><th>제목</th><th>작성일</th><th>고정</th><th /></tr></thead>
           <tbody>{rows.map((p) => (
             <tr key={p.id}>
-              <td className="t"><a href={`#/board/${p.id}`}>{p.title}</a></td>
+              <td className="t"><a href={`/board/${p.id}`}>{p.title}</a></td>
               <td className="muted">{dateOnly(p.createdAt)}</td>
               <td>{p.pinned ? <span className="tag tag-notice"><Icon name="pushpin" size="sm" />고정 중</span> : <span className="muted">-</span>}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 <button className={`btn ${p.pinned ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => pin(p.id, !p.pinned)}>{p.pinned ? '고정 끄기' : '고정 켜기'}</button>
-                <a className="btn btn-ghost btn-sm" href={`#/board/${p.id}/edit`}>수정</a>
+                <a className="btn btn-ghost btn-sm" href={`/board/${p.id}/edit`}>수정</a>
                 <button className="btn btn-danger btn-sm" onClick={() => remove(p.id)}>삭제</button>
               </td>
             </tr>

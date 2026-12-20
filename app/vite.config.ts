@@ -26,9 +26,9 @@ function modeHtml(): Plugin {
   }
 }
 
-// 해시 라우팅이라 서버 설정 없이 어느 주소에서 새로고침해도 index.html 하나로 열려요.
+// 경로 라우팅이라 화면 파일은 루트 주소(/)에서 불러요. 새로고침은 vercel.json의 rewrites가 받아요.
 export default defineConfig({
-  base: './',
+  base: '/',
   plugins: [react(), modeHtml()],
   // 실제 모드 화면(pnpm dev:live)이 부르는 /api와 가짜 구글 로그인(/dev)을 로컬 서버로 넘겨요. 데모는 부르지 않아요.
   server: { proxy: { '/api': api, '^/dev/': api } },

@@ -54,7 +54,7 @@ it('첫 화면 새 가입자는 가입 동의를 마친 최근 7일만 최신순
     .sort((a, b) => Date.parse(b.consentedAt!) - Date.parse(a.consentedAt!))
   expect(expected.length).toBeGreaterThanOrEqual(3) // 데모 더미 몇 명은 언제 열어도 7일 안이에요
   const rows = [...newcomers().querySelectorAll('li')]
-  expect(rows.map((li) => li.querySelector('a')!.getAttribute('href'))).toEqual(expected.map((u) => `#/admin/users?focus=${u.id}`))
+  expect(rows.map((li) => li.querySelector('a')!.getAttribute('href'))).toEqual(expected.map((u) => `/admin/users?focus=${u.id}`))
   expect(rows.map((li) => li.querySelector('b')!.textContent)).toEqual(expected.map((u) => u.profile?.name ?? '프로필 등록 전'))
   expect(rows[0]!.textContent).toMatch(/가입 \d{2}\.\d{2}\.\d{2} (오전|오후) \d{1,2}:\d{2}/)
   expect(newcomers().querySelector('h2')!.textContent).toContain(`${expected.length}명`)
@@ -117,7 +117,7 @@ function oneShownOneHidden() {
   return db
 }
 const wantedCount = () => [...box.querySelectorAll<HTMLTableRowElement>('.plat-block tbody tr')].find((r) => r.cells[0]!.textContent === jobPlatformName('wanted'))!.cells[1]!.textContent
-const jobsLink = () => box.querySelector('a[href="#/admin/jobs"] span')!.textContent
+const jobsLink = () => box.querySelector('a[href="/admin/jobs"] span')!.textContent
 
 it('데모: 플랫폼 표의 게시 중 건수는 숨긴 글을 빼고, 아래 줄의 게시 중·숨김과 맞아요', async () => {
   localStorage.setItem('aha-prototype:v1', JSON.stringify({ db: oneShownOneHidden(), userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))

@@ -27,7 +27,7 @@ function Hero() {
         <h2>수강생이라면 바로 시작해요</h2>
         <p>구글 계정으로 들어와 1분이면 내 카드를 만들 수 있어요.</p>
         {demo
-          ? <a className="google-button" href="#/login" onClick={clicked}><GoogleG />Google로 계속하기</a>
+          ? <a className="google-button" href="/login" onClick={clicked}><GoogleG />Google로 계속하기</a>
           : <button type="button" className="google-button" disabled={busy} aria-busy={busy} onClick={() => { clicked(); setBusy(true); act.signIn('/').catch(() => setBusy(false)) }}><GoogleG />Google로 계속하기</button>}
         <p className="hero-login-note">로그인하면 수강생 카드와 게시판 글을 볼 수 있어요. 채용공고는 로그인 없이 볼 수 있어요.</p>
       </div>
@@ -39,7 +39,7 @@ function Hero() {
 const homeClick = (section: 'board_card' | 'job_card' | 'news_card', action: 'item' | 'more') => () => track('home_section_click', { section, action })
 
 function SectionHead({ icon, title, to, section }: { icon: 'message' | 'briefcase' | 'news'; title: string; to: string; section: 'board_card' | 'job_card' | 'news_card' }) {
-  return <div className="section-head"><h2><Icon name={icon} />{title}</h2><a href={`#${to}`} onClick={homeClick(section, 'more')}>더 보기<Icon name="chevron-right" size="sm" /></a></div>
+  return <div className="section-head"><h2><Icon name={icon} />{title}</h2><a href={`${to}`} onClick={homeClick(section, 'more')}>더 보기<Icon name="chevron-right" size="sm" /></a></div>
 }
 
 function BoardCard() {
@@ -55,7 +55,7 @@ function BoardCard() {
         <ul className="hl hl-board" ref={ref}>
           {posts.map((p) => (
             <li key={p.id}>
-              <a href={`#/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`, undefined, 'post_view')) e.preventDefault(); else homeClick('board_card', 'item')() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
+              <a href={`/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`, undefined, 'post_view')) e.preventDefault(); else homeClick('board_card', 'item')() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
               <span className="hl-m">{p.asAdmin ? ADMIN_NAME : state === 'guest' ? '수강생' : authorLabel(db, p.authorId)} · {listDate(p.createdAt)}</span>
             </li>
           ))}
@@ -77,7 +77,7 @@ function JobCard() {
         <ul className="hl" ref={ref}>
           {jobs.map(({ job }) => (
             <li key={job.id}>
-              <a href={`#/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
+              <a href={`/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
               <DomainTag domain={job.domain} />
               <Dday deadline={job.deadline} closed={job.recruitClosed} />
             </li>
@@ -100,7 +100,7 @@ function NewsCard() {
         <ul className="hl" ref={ref}>
           {news.map((n) => (
             <li key={n.id}>
-              <a href={`#/news/${n.id}`} onClick={homeClick('news_card', 'item')}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
+              <a href={`/news/${n.id}`} onClick={homeClick('news_card', 'item')}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
             </li>
           ))}
         </ul>
@@ -112,7 +112,7 @@ function NewsCard() {
 export default function Home() {
   const { me, state } = useStore()
   const guard = useGuard()
-  const write = <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new', undefined, 'post_write')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>
+  const write = <a className="btn btn-primary hide-mobile" href="/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new', undefined, 'post_write')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>
   return (
     <>
       {state === 'guest' && <Hero />}

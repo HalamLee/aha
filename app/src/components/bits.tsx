@@ -67,7 +67,7 @@ export function PendingLock({ grid = 'sk-grid', trigger }: { grid?: 'sk-grid' | 
         <span className="dlg-mark"><Icon name="lock" size="lg" /></span>
         <h2>관리자 승인을 기다리고 있어요</h2>
         <p>승인되면 글쓰기·댓글·수강생·채용이 열려요.</p>
-        <div className="dlg-actions"><a className="btn btn-strong btn-lg" href="#/me">내 프로필 보기</a></div>
+        <div className="dlg-actions"><a className="btn btn-strong btn-lg" href="/me">내 프로필 보기</a></div>
       </div></div>
     </div>
   )

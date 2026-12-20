@@ -53,7 +53,7 @@ async function type(sel: string, value: string) {
   })
 }
 async function open(href: string) {
-  window.location.hash = `#${href}`
+  window.history.pushState(null, '', href); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   await settle(async () => root.render(<LiveStoreProvider><UiProvider><App /></UiProvider></LiveStoreProvider>))
   await hop()
@@ -79,7 +79,7 @@ it('새 글을 쓰던 중 로그인이 끝난 채 [등록]하면 묻지 않고 �
   server.signedIn = false
   await click(button('등록'))
   await hop()
-  expect(window.location.hash).toBe('#/login?next=%2Fboard%2Fnew')
+  expect((window.location.pathname + window.location.search)).toBe('/login?next=%2Fboard%2Fnew')
   expect(box.querySelector('[role="alertdialog"]')).toBeNull()
   expect(box.textContent).toContain('로그인이 끝났어요')
   expect($('#main').textContent).toContain('Google')
@@ -90,7 +90,7 @@ it('쓰던 중에 다시 받은 정보가 로그아웃이어도 빈 화면이 �
   server.signedIn = false
   await settle(async () => { document.dispatchEvent(new Event('visibilitychange')) })
   await hop()
-  expect(window.location.hash).toBe('#/login?next=%2Fboard%2Fnew')
+  expect((window.location.pathname + window.location.search)).toBe('/login?next=%2Fboard%2Fnew')
   expect($('#main').textContent).toContain('Google')
 })
 
@@ -99,13 +99,13 @@ it('다시 받기가 늦게 와도 [등록] 뒤 글쓰기로 되돌아가지 않
   server.signedIn = false
   server.slow = 80 // 실제 서버처럼 다시 받기가 늦으면, 로그인 화면이 남은 옛 세션을 보고 원래 주소로 돌려보내던 문제
   const seen: string[] = []
-  const rec = () => seen.push(window.location.hash)
-  window.addEventListener('hashchange', rec)
+  const rec = () => seen.push((window.location.pathname + window.location.search))
+  window.addEventListener('popstate', rec)
   await click(button('등록'))
   for (let i = 0; i < 6; i++) await hop()
-  window.removeEventListener('hashchange', rec)
-  expect(seen).not.toContain('#/board/new')
-  expect(window.location.hash).toBe('#/login?next=%2Fboard%2Fnew')
+  window.removeEventListener('popstate', rec)
+  expect(seen).not.toContain('/board/new')
+  expect((window.location.pathname + window.location.search)).toBe('/login?next=%2Fboard%2Fnew')
   expect(box.querySelector('[role="alertdialog"]')).toBeNull()
   expect($('#main').textContent).toContain('Google')
 })
@@ -123,7 +123,7 @@ it('관리자 새 공고를 쓰던 중 로그인이 끝나면 404가 아니라 �
   server.signedIn = false
   await click(button('등록'))
   await hop()
-  expect(window.location.hash).toBe('#/login?next=%2Fadmin%2Fjobs%2Fnew')
+  expect((window.location.pathname + window.location.search)).toBe('/login?next=%2Fadmin%2Fjobs%2Fnew')
 })
 
 it('로그인한 채 받은 404는 그대로 "지워졌거나 없는 글"이에요', async () => {
@@ -131,7 +131,7 @@ it('로그인한 채 받은 404는 그대로 "지워졌거나 없는 글"이에�
   server.write = 'not_found'
   await click(button('등록'))
   await hop()
-  expect(window.location.hash).toBe('#/board/new')
+  expect((window.location.pathname + window.location.search)).toBe('/board/new')
   expect(box.textContent).toContain('지워졌거나 없는 글이에요')
 })
 
@@ -146,10 +146,10 @@ it('연결이 끊기면 SPEC 문구로 알리고 입력을 그대로 둬요', as
 
 it('개발계 URL에서 로그인 실패 후에도 analytics=off를 유지한다', async () => {
   server.signedIn = false
-  window.history.replaceState(null, '', '/?analytics=off&error=access_denied')
-  await open('/login')
-  expect(window.location.search).toBe('?analytics=off')
-  expect(window.location.hash).toContain('error=access_denied')
+  await open('/?analytics=off&error=access_denied')
+  expect(window.location.pathname).toBe('/login')
+  expect(window.location.search).toContain('analytics=off')
+  expect((window.location.pathname + window.location.search)).toContain('error=access_denied')
   window.history.replaceState(null, '', '/')
 })
 
@@ -169,7 +169,7 @@ it('소식 수정 주소를 바로 열면 상세의 콜아웃과 원문을 채�
   expect($<HTMLTextAreaElement>('#nf-content').value).toBe('원문')
   await settle(async () => { document.dispatchEvent(new Event('visibilitychange')) })
   await hop()
-  window.location.hash = '#/news/n1'
+  window.history.pushState(null, '', '/news/n1'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   expect($('.news-insight li').textContent).toBe('질문')
   expect($('.doc-body').textContent).toBe('원문')

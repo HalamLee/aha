@@ -34,7 +34,7 @@ beforeAll(() => {
   window.scrollTo = () => {}
   Element.prototype.scrollIntoView = () => {}
 })
-beforeEach(() => { box = document.body.appendChild(document.createElement('div')); root = createRoot(box); window.location.hash = '#/' })
+beforeEach(() => { box = document.body.appendChild(document.createElement('div')); root = createRoot(box); window.history.pushState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')) })
 afterEach(async () => { await settle(async () => root.unmount()); box.remove(); vi.clearAllMocks() })
 
 describe('채용', () => {
@@ -51,7 +51,7 @@ describe('채용', () => {
     for (const state of ['guest', 'pending']) {
       useAs(state)
       await show(createElement(Jobs, { key: state }))
-      expect(box.querySelector('a[href^="#/jobs/"]')).not.toBeNull()
+      expect(box.querySelector('a[href^="/jobs/"]')).not.toBeNull()
       await click(box.querySelector('button[aria-label^="스크랩"]'))
       expect(h.ui.gate.mock.calls.at(-1)?.[0]).toBe(state === 'guest' ? 'login' : 'pending')
       expect((h.store.act as { setScrap: unknown }).setScrap).not.toHaveBeenCalled()
@@ -66,11 +66,11 @@ describe('채용', () => {
     const db = createSeed()
     db.jobs = db.jobs.map((j) => ({ ...j, deadline: '2099-12-31', recruitClosed: false })) // 첫 탭이 2쪽 이상이 되게
     useAs('approved', {}, db)
-    window.location.hash = '#/jobs?page=2'
+    window.history.pushState(null, '', '/jobs?page=2'); window.dispatchEvent(new PopStateEvent('popstate'))
     await show(createElement(Jobs))
     expect(box.querySelector('.pager [aria-current="page"]')!.textContent).toBe('2')
-    expect(box.querySelector('.pager a[aria-label="이전"]')!.getAttribute('href')).toBe('#/jobs')
-    expect([...box.querySelectorAll('.pager a')].map((a) => a.getAttribute('href'))).toContain('#/jobs?page=2')
+    expect(box.querySelector('.pager a[aria-label="이전"]')!.getAttribute('href')).toBe('/jobs')
+    expect([...box.querySelectorAll('.pager a')].map((a) => a.getAttribute('href'))).toContain('/jobs?page=2')
   })
 
   it('없는 공고는 "찾을 수 없는", 숨긴 공고는 관리자에게만 "숨김 상태" 띠와 함께 열려요', async () => {
@@ -177,20 +177,20 @@ it('입력 중에 다른 주소로 가면 주소를 되돌리고 먼저 물어�
   const ask = vi.fn<(go: () => void) => void>()
   function Form() { useLeaveGuard(true, ask); return null }
   const hop = () => settle(async () => { await new Promise((r) => setTimeout(r, 20)) })
-  window.location.hash = '#/onboarding/profile'
+  window.history.pushState(null, '', '/onboarding/profile'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   await show(createElement(Form))
   const screen = vi.fn() // 화면 라우터처럼 주소 변경을 듣는 리스너: 막힌 이동은 받지 않아야 해요
-  window.addEventListener('hashchange', screen)
-  window.location.hash = '#/board'
+  window.addEventListener('popstate', screen)
+  window.history.pushState(null, '', '/board'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
-  expect(window.location.hash).toBe('#/onboarding/profile')
+  expect((window.location.pathname + window.location.search)).toBe('/onboarding/profile')
   expect(ask).toHaveBeenCalledTimes(1)
   expect(screen).not.toHaveBeenCalled()
-  window.removeEventListener('hashchange', screen)
+  window.removeEventListener('popstate', screen)
   ask.mock.calls[0][0]() // [나가기]
   await hop()
-  expect(window.location.hash).toBe('#/board')
+  expect((window.location.pathname + window.location.search)).toBe('/board')
   expect(ask).toHaveBeenCalledTimes(1)
 })
 

@@ -282,7 +282,7 @@ export function pageView(href: string, title?: string): void {
   if (!analyticsEnabled()) return
   const path = withoutSearch(href)
   // gtag.js가 스스로 붙이는 주소(page_location)에도 검색어가 남지 않게 덮어써요
-  if (start()) gtag('set', { page_location: `${window.location.origin}${window.location.pathname}${window.location.search}#${path}` })
+  if (start()) gtag('set', { page_location: `${window.location.origin}${path}` })
   if (path === lastHref) return
   lastHref = path
   prevScreenId = screenId
