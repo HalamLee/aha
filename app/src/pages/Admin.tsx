@@ -353,6 +353,7 @@ function UsersAdmin({ focus }: { focus?: string }) {
               <td style={{ whiteSpace: 'nowrap' }}>
                 {!self && <button className="btn btn-ghost btn-sm" onClick={() => changeRole(u.id, name, u.isAdmin)}>{u.isAdmin ? '관리자 해제' : '관리자 지정'}</button>}
                 {!self && !u.isAdmin && <button className={`btn ${active ? 'btn-danger' : 'btn-secondary'} btn-sm`} onClick={() => toggle(u.id, name, active)}>{active ? '정지' : '정지 풀기'}</button>}
+                {!self && !u.isAdmin && <button className="btn btn-danger btn-sm" onClick={() => ui.confirm({ title: `${name}님을 탈퇴 처리할까요?`, desc: '프로필·로그인 정보·스크랩·좋아요가 지워져요. 쓴 글과 댓글은 ‘탈퇴한 수강생’으로 남아요. 되돌릴 수 없어요.', ok: '탈퇴', onOk: () => after(act.deleteUser(u.id), '탈퇴 처리했어요') })}>탈퇴</button>}
               </td>
             </tr>
           )

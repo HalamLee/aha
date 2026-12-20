@@ -285,5 +285,11 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
     return answerMe(c);
   });
 
+  // 탈퇴: 계정 행을 지우면 개인정보와 로그인 연결은 cascade로 삭제되고, 글·댓글 작성자는 null로 남아요.
+  app.delete('/', needLogin, async (c) => {
+    await pool.query('delete from "user" where id = $1', [viewerOf(c).id]);
+    return c.body(null, 204);
+  });
+
   return app;
 }

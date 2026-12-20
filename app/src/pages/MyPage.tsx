@@ -58,6 +58,7 @@ export default function MyPage({ path }: { path: string }) {
         {state === 'pending' && <p className="my-pending">관리자 승인을 기다리고 있어요. 프로필은 미리 고쳐 둘 수 있어요.</p>}
         <nav className="my-menu" aria-label="마이페이지 메뉴">
           <a href="#/me/profile/edit"><Icon name="pen" size="sm" /><span>프로필 수정</span><Icon name="chevron-right" size="sm" /></a>
+          <a href="#/me/withdraw"><Icon name="logout" size="sm" /><span>회원 탈퇴</span><Icon name="chevron-right" size="sm" /></a>
           {state !== 'pending' && (['posts', 'jobs', 'news', 'mine'] as Tab[]).map((t) => <a key={t} href={`#${TAB_PATH[t]}`}><Icon name={t === 'jobs' ? 'briefcase' : t === 'news' ? 'news' : t === 'mine' ? 'message' : 'bookmark'} size="sm" /><span>{TAB_LABEL[t]}</span><span className="cnt">{t === 'posts' ? postScraps.length : t === 'jobs' ? jobScraps.length : t === 'news' ? newsScraps.length : myPosts.length + myComments.length}</span><Icon name="chevron-right" size="sm" /></a>)}
         </nav>
         <button className="btn btn-ghost my-mobile-logout" onClick={logout}><Icon name="logout" size="sm" />로그아웃</button>

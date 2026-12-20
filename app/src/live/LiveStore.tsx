@@ -248,6 +248,11 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         track('logout') // 서버가 끝난 뒤. 사용자 ID 비우기(reset)는 내 정보가 사라질 때 훅이 해요
         setRead(new Set())
       },
+      withdraw: async () => {
+        await run('탈퇴하지', () => api('DELETE', '/api/me'), { reload: 'wait' })
+        setRead(new Set())
+        replace('/')
+      },
       consent: async (type, name) => {
         await run('동의를 저장하지', () => api('POST', '/api/me/consent', { termsVersion: TERMS_VERSION, type, name }), { reload: 'wait' })
         // 화면이 새로 그려지기 전이라 사용자 ID부터 설정하고 sign_up을 보내요(그래야 가입이 이 사람 기록에 붙어요)
@@ -347,6 +352,11 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
             if (c.role) db = A.setUserRole(db, id, c.role)
             return db
           },
+        })
+      },
+      deleteUser: async (id) => {
+        await run('회원 계정을 탈퇴 처리하지', () => api('DELETE', `/api/admin/users/${id}`), {
+          local: (d) => ({ ...d, users: d.users.filter((u) => u.id !== id), posts: d.posts.map((p) => p.authorId === id ? { ...p, authorId: '' } : p), comments: d.comments.map((c) => c.authorId === id ? { ...c, authorId: '' } : c), hearts: Object.fromEntries(Object.entries(d.hearts).map(([key, ids]) => [key, ids.filter((userId) => userId !== id)]).filter(([, ids]) => ids.length)), scraps: d.scraps.filter((s) => s.userId !== id) }),
         })
       },
       decideApproval: async (id, decision) => {

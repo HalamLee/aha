@@ -24,7 +24,7 @@ it('모바일 첫 화면 메뉴가 프로필·각 스크랩·내 활동의 개�
   const home = box.querySelector('.my-root .my-mobile-home')!
   expect(home.querySelector('.my-summary')!.textContent).toContain('노은재')
   expect([...home.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-    '#/me/profile', '#/me/profile/edit', '#/me/scraps', '#/me/scraps/jobs', '#/me/scraps/news', '#/me/activity',
+    '#/me/profile', '#/me/profile/edit', '#/me/withdraw', '#/me/scraps', '#/me/scraps/jobs', '#/me/scraps/news', '#/me/activity',
   ])
   await settle(async () => (home.querySelector('button') as HTMLButtonElement).click())
   expect(h.logout).toHaveBeenCalledOnce()
@@ -52,6 +52,6 @@ it('승인 대기 강사에게는 프로필 메뉴와 대기 안내만 제공해
   h.store = { ...h.store, db, me: db.users.find((u) => u.id === 'i02'), state: 'pending' }
   await show('/me')
   expect(box.querySelector('.my-pending')!.textContent).toContain('승인')
-  expect(box.querySelectorAll('.my-menu a')).toHaveLength(1)
+  expect(box.querySelectorAll('.my-menu a')).toHaveLength(2)
   expect(box.querySelector('.my-summary')!.textContent).toContain('여해솔')
 })

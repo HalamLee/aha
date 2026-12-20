@@ -397,6 +397,26 @@ describe('회원 관리: 상태(정지)', () => {
   });
 });
 
+describe('회원 관리: 탈퇴', () => {
+  it('일반 회원을 탈퇴시키면 계정과 프로필이 지워지고 글 작성자는 탈퇴 처리돼요', async () => {
+    const { asAdmin, member } = await setup();
+    const post = await pool.query<{ id: string }>(`insert into post (author_id, category, title, body, body_len) values ($1, 'free', '남는 글', '본문', 2) returning id`, [member.id]);
+    const response = await asAdmin(`/api/admin/users/${member.id}`, 'DELETE');
+    expect(response.status).toBe(204);
+    expect((await pool.query('select 1 from "user" where id=$1', [member.id])).rowCount).toBe(0);
+    expect((await pool.query('select author_id from post where id=$1', [post.rows[0]!.id])).rows[0]!.author_id).toBeNull();
+  });
+
+  it('관리자와 자기 계정은 탈퇴시킬 수 없고, 회원은 직접 탈퇴할 수 있어요', async () => {
+    const { asAdmin, admin, member, call, join } = await setup();
+    const self = await join('self@example.com');
+    expect((await asAdmin(`/api/admin/users/${admin.id}`, 'DELETE')).status).toBe(409);
+    expect((await asAdmin(`/api/admin/users/${member.id}`, 'DELETE')).status).toBe(204);
+    expect((await call('/api/me', { method: 'DELETE', cookie: self.cookie })).status).toBe(204);
+    expect((await pool.query('select 1 from "user" where id=$1', [self.id])).rowCount).toBe(0);
+  });
+});
+
 describe('회원 관리: 유형 변경', () => {
   it('수강생→강사→수강생: 수강생 항목은 지워지지 않고 그대로 돌아온다', async () => {
     const { asAdmin, member } = await setup();

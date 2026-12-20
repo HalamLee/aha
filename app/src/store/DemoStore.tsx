@@ -158,6 +158,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
   const act = useMemo<Actions>(() => ({
     signIn: () => done, // 데모 로그인은 demo.loginAsNewcomer·loginAs가 해요
     signOut: () => { sessionStorage.removeItem(SIGNUP_KEY); setSaved((s) => ({ ...s, userId: null })); return done },
+    withdraw: () => { const id = userId; if (id) setSaved((s) => ({ ...s, userId: null, db: { ...s.db, users: s.db.users.filter((u) => u.id !== id), posts: s.db.posts.map((p) => p.authorId === id ? { ...p, authorId: '' } : p), comments: s.db.comments.map((c) => c.authorId === id ? { ...c, authorId: '' } : c), hearts: Object.fromEntries(Object.entries(s.db.hearts).map(([key, ids]) => [key, ids.filter((userId) => userId !== id)]).filter(([, ids]) => ids.length)), scraps: s.db.scraps.filter((x) => x.userId !== id) } })); return done },
     // 동의 전에는 로그인되지 않은 상태라서, 가입 동의 화면에서는 NEWBIE_ID로 동의하고 로그인해요.
     consent: (type, name) => { setSaved((s) => { const id = s.userId ?? NEWBIE_ID; return { ...s, db: A.consent(s.db, id, type, name), userId: id } }); return done },
     chooseType: (type) => { edit((d, me) => A.chooseType(d, me, type)); return done },
@@ -196,6 +197,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       })
       return done
     },
+      deleteUser: (id) => { editDb((d) => ({ ...d, users: d.users.filter((u) => u.id !== id), posts: d.posts.map((p) => p.authorId === id ? { ...p, authorId: '' } : p), comments: d.comments.map((c) => c.authorId === id ? { ...c, authorId: '' } : c), hearts: Object.fromEntries(Object.entries(d.hearts).map(([key, ids]) => [key, ids.filter((userId) => userId !== id)]).filter(([, ids]) => ids.length)), scraps: d.scraps.filter((s) => s.userId !== id) })); return done },
     decideApproval: (id, decision) => { editDb((d) => A.decideApproval(d, id, decision)); return done },
     markRead: (keys) => {
       setNotifRead((prev) => { const next = new Set(prev); keys.forEach((k) => next.add(k)); saveRead(userId ?? '', next); return next })

@@ -437,6 +437,24 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     return c.json(res);
   });
 
+  app.delete('/users/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!id || id.length > 128 || id.includes('\u0000')) return fail(c, 404, 'not_found', 'member not found');
+    const requesterId = viewerOf(c).id;
+    const result = await inTransaction(pool, async (db) => {
+      const admins = (await db.query<{ user_id: string }>(`select user_id from member where role = 'ADMIN' order by user_id for update`)).rows;
+      if (!admins.some((a) => a.user_id === requesterId)) return 'not_found' as const;
+      const target = (await db.query<{ role: string }>('select role from member where user_id = $1 for update', [id])).rows[0];
+      if (!target) return 'not_found' as const;
+      if (id === requesterId || target.role === 'ADMIN') return 'conflict' as const;
+      await db.query('delete from "user" where id = $1', [id]);
+      return 'ok' as const;
+    });
+    if (result === 'not_found') return fail(c, 404, 'not_found', 'member not found');
+    if (result === 'conflict') return fail(c, 409, 'conflict', 'admins and yourself cannot be withdrawn');
+    return c.body(null, 204);
+  });
+
   // ── 가입 승인(2.6절 변경 상자 9번) ──
   app.get('/approvals', async (c) => {
     const res: ApprovalsResponse = { users: await loadPendingUsers(pool) };

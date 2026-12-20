@@ -14,6 +14,7 @@ import { Jobs, News } from './pages/Feeds'
 import Home from './pages/Home'
 import { Members } from './pages/Members'
 import MyPage from './pages/MyPage'
+import Withdrawal from './pages/Withdrawal'
 import PostPage from './pages/Post'
 import ProfileForm from './pages/ProfileForm'
 import { NotFound, Privacy, Terms } from './pages/Static'
@@ -43,6 +44,7 @@ function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   if (path === '/news') return { title: '소식', el: <News route={route} /> }
   if ((x = m('/news/:id'))) return { title: '소식', el: <NewsDetail key={x.id} id={x.id} /> }
   if (path === '/me/profile/edit') return { title: '프로필 수정', el: <ProfileForm key={userId} route={route} mode="edit" /> }
+  if (path === '/me/withdraw') return { title: '회원 탈퇴', el: <Withdrawal /> }
   if (['/me', '/me/profile', '/me/scraps', '/me/scraps/jobs', '/me/scraps/news', '/me/activity'].includes(path)) return { title: '마이페이지', el: <MyPage path={path} /> }
   if (path === '/privacy') return { title: '개인정보 처리방침', el: <Privacy /> }
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
