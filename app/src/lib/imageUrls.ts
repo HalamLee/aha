@@ -2,6 +2,7 @@
 // 서버 검사와 화면이 같이 써요. 호스트를 더하거나 빼면 vercel.json CSP의 img-src도 같이 고쳐요(imageUrls.test.ts가 확인해요).
 export const IMAGE_HOSTS = [
   'pds.saramin.co.kr',
+  'www.saraminimage.co.kr', // 사람인이 만든 공고 디자인 그림
   'imgraph.jobkorea.co.kr',
   'file1.jobkorea.co.kr',
   'file2.jobkorea.co.kr',
