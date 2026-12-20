@@ -43,8 +43,8 @@
 .hero { background: var(--lime-100); border-bottom: 1px solid var(--lime-200); }
 .hero-in { display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; align-items: center; padding-top: 56px; padding-bottom: 56px; }
 .eyebrow { font-size: var(--text-sm); font-weight: 700; color: var(--lime-800); margin-bottom: 12px; }
-.display { font-size: var(--text-display); line-height: 1.25; letter-spacing: -0.03em; color: var(--lime-900); }
-.hero-sub { margin: 16px 0 28px; font-size: var(--text-body-lg); color: var(--lime-800); max-width: 440px; }
+.display { font-size: var(--text-display); line-height: 1.25; letter-spacing: -0.03em; color: var(--lime-900); word-break: keep-all; }
+.hero-sub { margin: 16px 0 28px; font-size: var(--text-body-lg); color: var(--lime-800); word-break: keep-all; }
 .greet { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
 .greet h1 { font-size: 1.5rem; }
 .greet .write-row { margin-left: auto; }

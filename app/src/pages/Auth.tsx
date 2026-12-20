@@ -51,7 +51,7 @@ export function Login({ route }: { route: Route }) {
       <div className="auth-intro">
         <LogoMark />
         <h1>아하에 오신 걸 환영해요</h1>
-        <p>SeSAC 핀테크 기획자 과정 수강생끼리 서로를 알고, 묻고, 나누는 곳이에요.</p>
+        <p>SeSAC 핀테크 기획자 과정 수강생끼리<br />서로를 알고, 묻고, 나누는 곳이에요.</p>
         <ul>
           <li><Icon name="check" />수강생 프로필 카드로 서로 알기</li>
           <li><Icon name="check" />질문·모임·정보를 한 게시판에서</li>

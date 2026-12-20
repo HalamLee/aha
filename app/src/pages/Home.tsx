@@ -15,8 +15,8 @@ function Hero() {
     <section className="hero"><div className="container hero-in">
       <div className="hero-text">
         <p className="eyebrow">SeSAC 영등포 · 핀테크 기획자 과정</p>
-        <h1 className="display">SeSAC 핀테크 기획자 과정<br />수강생의 교류 공간</h1>
-        <p className="hero-sub">서로의 이전 경험과 희망 분야를 알고, 질문과 모임과 취업 정보를 나눠요.</p>
+        <h1 className="display">함께 배우는 동기와 더 가까워지는 공간</h1>
+        <p className="hero-sub">서로의 경험과 희망 분야를 알아 가고, 질문·모임·취업 정보를 편하게 나눠요.</p>
       </div>
       <div className="hero-login">
         <h2>수강생이라면 바로 시작해요</h2>
