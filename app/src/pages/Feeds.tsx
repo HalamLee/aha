@@ -1,17 +1,17 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { Dday, DomainTag, Empty, NewsTag } from '../components/bits'
 import { GoogleG, Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
-import CompanyLogo from '../components/CompanyLogo'
+import { useListView, ViewControls } from '../components/ListView'
 import JobFilters from '../components/JobFilters'
 import SearchBox from '../components/SearchBox'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
-import { careerName, DOMAINS, jobDomainName, jobRoleName, type Job } from '../mock'
+import { careerName, DOMAINS, jobDomainName, jobRoleName, type Job, type News as NewsItem } from '../mock'
 import { newsDate, stampTime, withinHours } from '../lib/time'
-import { replace, replaceQuery, useRoute, type Route } from '../lib/router'
+import { navigate, replace, replaceQuery, useRoute, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
 import { isScrapped, jobList, newsList } from '../store/selectors'
 
@@ -29,11 +29,13 @@ const lastUpdate = (iso?: string) => {
   return `${t.slice(0, 2)}. ${t.slice(3, 5)}. ${t.slice(6, 8)}. ${t.slice(9)}`
 }
 
-function JobCard({ job }: { job: Job }) {
+const isClosed = (job: Job) => !!job.recruitClosed || (job.deadline ? new Date(`${job.deadline}T23:59:59+09:00`).getTime() < Date.now() : false)
+const isNew = (job: Job) => !isClosed(job) && withinHours(job.collectedAt, 24)
+
+function JobScrap({ job }: { job: Job }) {
   const { db, me, act } = useStore()
   const ui = useUi()
   const guard = useGuard()
-  const closed = job.recruitClosed || (job.deadline ? new Date(`${job.deadline}T23:59:59+09:00`).getTime() < Date.now() : false)
   const on = isScrapped(db, me?.id, 'job', job.id)
   const scrap = () => {
     if (!guard('profile', undefined, '스크랩은 SeSAC 핀테크 기획자 과정 수강생만 쓸 수 있어요.', 'scrap', 'job')) return
@@ -42,12 +44,44 @@ function JobCard({ job }: { job: Job }) {
     if (on) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me', label: '보기' })
   }
+  return <button className="icon-btn" aria-label={on ? '스크랩 해제' : '스크랩'} aria-pressed={on} onClick={scrap}><Icon name="bookmark" /></button>
+}
+
+/** 표의 행을 누르면 상세로. 행 안의 링크·버튼은 자기 동작만 해요 */
+const openRow = (to: string) => (e: MouseEvent<HTMLTableRowElement>) => { if (!(e.target as Element).closest('a, button')) navigate(to) }
+
+function JobTable({ open, closed }: { open: Job[]; closed: Job[] }) {
+  const row = (job: Job) => (
+    <tr key={job.id} className={isClosed(job) ? 'closed' : undefined} onClick={openRow(`/jobs/${job.id}`)}>
+      <td>{job.company}</td>
+      <td className="t">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`#/jobs/${job.id}`}>{job.title}</a></td>
+      <td className="nw">{jobRoleName(job.role)}</td>
+      <td className="nw">{careerName(job.career)}</td>
+      <td className="nw">{job.domain && job.domain !== 'etc' ? <DomainTag domain={job.domain} /> : '-'}</td>
+      <td>{job.location || '-'}</td>
+      <td className="nw"><Dday deadline={job.deadline} closed={job.recruitClosed} /></td>
+      <td>{!isClosed(job) && <JobScrap job={job} />}</td>
+    </tr>
+  )
+  return (
+    <div className="table-scroll"><table className="data-table list-table">
+      <thead><tr>{['회사', '공고 제목', '직무', '경력', '도메인', '근무지', '마감', '스크랩'].map((t) => <th key={t} scope="col">{t}</th>)}</tr></thead>
+      <tbody>
+        {open.map(row)}
+        {closed.length > 0 && <tr className="group"><th colSpan={8}>마감된 공고</th></tr>}
+        {closed.map(row)}
+      </tbody>
+    </table></div>
+  )
+}
+
+function JobCard({ job }: { job: Job }) {
+  const closed = isClosed(job)
   return (
     <article className={`info-card job${closed ? ' closed' : ''}`}>
-      <CompanyLogo company={job.company} logoUrl={job.logoUrl} />
       <div className="ic-body">
         <p className="ic-co">{job.company}</p>
-        <h3 className="ic-title">{!closed && withinHours(job.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`#/jobs/${job.id}`}>{job.title}</a></h3>
+        <h3 className="ic-title">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`#/jobs/${job.id}`}>{job.title}</a></h3>
         <div className="ic-tags">
           <span className="tag tag-job">{jobRoleName(job.role)}</span>
           <span className="tag tag-outline">{careerName(job.career)}</span>
@@ -58,7 +92,7 @@ function JobCard({ job }: { job: Job }) {
       <div className="ic-side">
         <Dday deadline={job.deadline} closed={job.recruitClosed} />
         <div className="ic-actions">
-          {!closed && <button className="icon-btn" aria-label={on ? '스크랩 해제' : '스크랩'} aria-pressed={on} onClick={scrap}><Icon name="bookmark" /></button>}
+          {!closed && <JobScrap job={job} />}
         </div>
       </div>
     </article>
@@ -84,6 +118,7 @@ const PAGE = 10
 
 export function Jobs() {
   const { db } = useStore()
+  const view = useListView('jobs')
   // 고른 필터·검색어·쪽 번호는 주소에 남겨요(/jobs?domain=fintech&career=new,exp&q=토스&page=2). 뒤로 가기로 보던 목록에 돌아와요
   const { query } = useRoute()
   const picked = (key: string, chips: [string, string][]) => (query.get(key) ?? '').split(',').filter((v) => chips.some(([c]) => c === v))
@@ -108,13 +143,14 @@ export function Jobs() {
   }
   const openF = open.filter(pick)
   const closedF = closed.filter(pick)
-  // 진행 중(마감 임박순) 다음에 마감된 공고가 이어지고, 10개씩 쪽으로 나눠요
+  // 진행 중(마감 임박순) 다음에 마감된 공고가 이어지고, 카드는 10개씩·표는 고른 개수만큼 쪽으로 나눠요
   const all = [...openF, ...closedF]
-  const pages = Math.max(1, Math.ceil(all.length / PAGE))
+  const size = view.table ? view.size : PAGE
+  const pages = Math.max(1, Math.ceil(all.length / size))
   const cur = Math.min(Math.max(1, Number(query.get('page')) || 1), pages)
-  const start = (cur - 1) * PAGE
-  const pageOpen = openF.slice(start, start + PAGE)
-  const pageClosed = closedF.slice(Math.max(0, start - openF.length), Math.max(0, start + PAGE - openF.length))
+  const start = (cur - 1) * size
+  const pageOpen = openF.slice(start, start + size)
+  const pageClosed = closedF.slice(Math.max(0, start - openF.length), Math.max(0, start + size - openF.length))
   const to = (p: number, next: { domain?: string[]; career?: string[]; q?: string } = {}) => {
     const v = { domain: domains, career: careers, q: text, ...next }
     const qs = [
@@ -131,7 +167,10 @@ export function Jobs() {
 
   return (
     <div className="container page">
-      <div className="page-head"><div><h1>채용공고</h1></div></div>
+      <div className="page-head">
+        <div><h1>채용공고</h1></div>
+        {open.length + closed.length > 0 && <ViewControls view={view} onChange={() => replace(to(1))} />}
+      </div>
       {open.length + closed.length === 0 ? (
         <Empty icon="briefcase" title="곧 공고를 모아 올게요" desc="매일 아침 7시와 11시에 새 공고를 확인해요. 좋은 공고를 보셨다면 게시판 ‘정보’에 나눠 주세요."
           action={<a className="btn btn-secondary" href="#/board?category=info">게시판 정보 글 보기</a>} />
@@ -150,8 +189,9 @@ export function Jobs() {
             ? <Empty icon="search" title="검색 결과가 없어요" desc={filtered ? '검색어나 필터를 바꿔 보세요.' : '다른 낱말로 찾아보세요.'}
               action={<div className="empty-actions"><button className="btn btn-secondary btn-sm" onClick={() => search('')}>검색 지우기</button>{filtered && clearButton}</div>} />
             : <div className="filter-empty"><p className="help">고른 조건에 맞는 공고가 없어요.</p>{clearButton}</div>)}
-          {pageOpen.length > 0 && <div className="info-list two">{pageOpen.map(({ job }) => <JobCard key={job.id} job={job} />)}</div>}
-          {pageClosed.length > 0 && (
+          {view.table && all.length > 0 && <JobTable open={pageOpen.map(({ job }) => job)} closed={pageClosed.map(({ job }) => job)} />}
+          {!view.table && pageOpen.length > 0 && <div className="info-list two">{pageOpen.map(({ job }) => <JobCard key={job.id} job={job} />)}</div>}
+          {!view.table && pageClosed.length > 0 && (
             <>
               <p className="closed-head">마감된 공고</p>
               <div className="info-list two">{pageClosed.map(({ job }) => <JobCard key={job.id} job={job} />)}</div>
@@ -189,25 +229,49 @@ function NewsScrap({ id }: { id: string }) {
   return <button className="icon-btn" aria-label={on ? '스크랩 해제' : '스크랩'} aria-pressed={on} onClick={click}><Icon name="bookmark" /></button>
 }
 
+function NewsTable({ list }: { list: NewsItem[] }) {
+  return (
+    <div className="table-scroll"><table className="data-table list-table">
+      <thead><tr>{['분류', '제목', '매체', '발행일', '스크랩'].map((t) => <th key={t} scope="col">{t}</th>)}</tr></thead>
+      <tbody>
+        {list.map((n) => (
+          <tr key={n.id} onClick={openRow(`/news/${n.id}`)}>
+            <td className="nw"><NewsTag c={n.category} /></td>
+            <td className="t">{withinHours(n.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`#/news/${n.id}`}>{n.title}</a></td>
+            <td>{n.outlet}</td>
+            <td className="nw"><time dateTime={n.publishedAt}>{newsDate(n.publishedAt)}</time></td>
+            <td><NewsScrap id={n.id} /></td>
+          </tr>
+        ))}
+      </tbody>
+    </table></div>
+  )
+}
+
 export function News({ route }: { route: Route }) {
   const { db } = useStore()
+  const view = useListView('news')
   const raw = route.query.get('category')
   const cat = NEWS_TABS.some(([c]) => c === raw) ? raw : null
   const list = newsList(db, cat)
-  const pages = Math.max(1, Math.ceil(list.length / PAGE))
+  const size = view.table ? view.size : PAGE
+  const pages = Math.max(1, Math.ceil(list.length / size))
   const page = Math.min(Math.max(1, Number(route.query.get('page')) || 1), pages)
   const href = (p: number) => `#/news?${new URLSearchParams({ ...(cat ? { category: cat } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
-  const shown = list.slice((page - 1) * PAGE, page * PAGE)
+  const shown = list.slice((page - 1) * size, page * size)
 
   return (
     <div className="container page">
-      <div className="page-head"><div><h1>소식</h1></div></div>
+      <div className="page-head">
+        <div><h1>소식</h1></div>
+        {list.length > 0 && <ViewControls view={view} onChange={() => replace(href(1).slice(1).replace(/\?$/, ''))} />}
+      </div>
       <nav className="tabs" aria-label="분류" style={{ marginBottom: 20 }}>
         {NEWS_TABS.map(([c, n]) => <a key={n} href={c ? `#/news?category=${c}` : '#/news'} aria-current={cat === c ? 'page' : undefined}>{n}</a>)}
       </nav>
       {list.length === 0 ? <Empty icon="news" title="곧 소식을 모아 올게요" desc="좋은 글을 발견하면 게시판 ‘정보’에 먼저 나눠 주세요." /> : (
         <>
-          <div className="info-list two">
+          {view.table ? <NewsTable list={shown} /> : <div className="info-list two">
             {shown.map((n) => (
               <article key={n.id} className="info-card news">
                 <div className="ic-body">
@@ -218,7 +282,7 @@ export function News({ route }: { route: Route }) {
                 <div className="ic-side"><div className="ic-actions"><NewsScrap id={n.id} /></div></div>
               </article>
             ))}
-          </div>
+          </div>}
           {pages > 1 && (
             <nav className="pager" aria-label="페이지">
               {page > 1 && <a href={href(page - 1)} aria-label="이전"><Icon name="chevron-left" size="sm" /></a>}

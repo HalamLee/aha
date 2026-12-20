@@ -25,7 +25,7 @@ const JOB_VISIBLE = (a: string): string =>
 const JOB_COLUMNS = (a: string, withContent: boolean): string => `
   ${a}.id, ${a}.platform, ${a}.platform_etc, ${a}.company, ${a}.title, ${a}.role, ${a}.career, ${a}.location,
   to_char(${a}.deadline, 'YYYY-MM-DD') as deadline, ${a}.recruit_closed, ${a}.domain, ${a}.url,
-  to_char(${a}.posted_on, 'YYYY-MM-DD') as posted_on, ${a}.image_urls, ${a}.logo_url,
+  to_char(${a}.posted_on, 'YYYY-MM-DD') as posted_on, ${a}.image_urls,
   coalesce((select json_agg(json_build_object('platform', l.platform, 'platformEtc', l.platform_etc, 'url', l.url) order by l.position)
             from job_link l where l.job_id = ${a}.id), '[]'::json) as links,
   ${withContent ? `${a}.content` : 'null::text'} as content,
@@ -52,7 +52,6 @@ interface JobRow {
   url: string;
   posted_on: string | null;
   image_urls: string[];
-  logo_url: string | null;
   links: { platform: JobLink['platform']; platformEtc: string | null; url: string }[];
   content: string | null;
   posted_at: Date;
@@ -92,7 +91,6 @@ export const toJob = (r: JobRow): LiveJob => ({
   links: r.links.map((l) => ({ platform: l.platform, ...(l.platformEtc ? { platformEtc: l.platformEtc } : {}), url: l.url })),
   ...(r.posted_on ? { postedOn: r.posted_on } : {}),
   imageUrls: r.image_urls,
-  ...(r.logo_url ? { logoUrl: r.logo_url } : {}),
   ...(r.content === null ? {} : { content: r.content }),
   postedAt: r.posted_at.toISOString(),
   collectedAt: r.collected_at.toISOString(),

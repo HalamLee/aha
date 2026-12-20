@@ -206,7 +206,6 @@ export interface LiveJob {
   url: string // 대표 원문 링크(스크랩 saved.url·job_click이 써요)
   links: JobLink[] // 추가 원문 링크(없으면 빈 배열, 목록·상세 모두)
   imageUrls: string[] // 본문 그림의 원본 주소(없으면 빈 배열, 목록·상세 모두). 파일은 저장하지 않아요
-  logoUrl?: string // 회사 로고의 원본 주소(없으면 칸 없음, 목록·상세 모두)
   postedOn?: string // YYYY-MM-DD 원문 게시일(모르면 없음). postedAt(아하 등록 시각)과 달라요
   content?: string
   postedAt: string
@@ -363,8 +362,6 @@ export interface JobInput {
   content: string
   /** 본문 그림의 원본 주소 0~10개(https, src/lib/imageUrls.ts의 호스트만). 수정에서 빼면 그대로 두고, []면 모두 지워요 */
   imageUrls?: string[]
-  /** 회사 로고의 원본 주소(https, src/lib/imageUrls.ts의 LOGO_HOSTS만). 수정에서 빼면 그대로 두고, ''이면 지워요 */
-  logoUrl?: string
   imageOnly?: boolean
   recruitClosed?: boolean
   hidden: boolean

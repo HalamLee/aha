@@ -5,7 +5,6 @@ import { Dday, Empty, Linkify, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
-import CompanyLogo from '../components/CompanyLogo'
 import { isImageUrl } from '../lib/imageUrls'
 import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
 import { clipRaw, parseRawText } from '../lib/rawtext'
@@ -136,7 +135,7 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
   return (
     <article className={`doc${preview ? ' doc-preview' : ''}`}>
       <header className="doc-head">
-        <p className="doc-kicker"><CompanyLogo company={job.company} logoUrl={job.logoUrl} />{job.company || '회사 이름'}</p>
+        <p className="doc-kicker">{job.company || '회사 이름'}</p>
         <h1>{job.title || '공고 제목'}</h1>
         <div className="doc-tags">
           <span className="tag tag-job">{jobRoleName(job.role)}</span>

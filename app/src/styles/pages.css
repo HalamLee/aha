@@ -13,8 +13,7 @@
 .icon-btn[aria-pressed="true"] { background: var(--lime-100); border-color: var(--lime-600); color: var(--lime-800); }
 .icon-btn[aria-pressed="true"] .icon { fill: var(--lime-800); }
 .info-card.closed { background: var(--gray-50); }
-.info-card.closed .ic-logo, .info-card.closed .ic-title a, .info-card.closed .ic-co { color: var(--color-text-muted); }
-.info-card.closed .ic-logo img { filter: grayscale(1); opacity: .6; }
+.info-card.closed .ic-title a, .info-card.closed .ic-co { color: var(--color-text-muted); }
 .dday.closed { background: var(--gray-200); color: var(--gray-800); }
 .dday.always { background: var(--gray-100); color: var(--gray-800); }
 .ic-loc { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-sm); color: var(--color-text-sub); margin-left: 4px; }
@@ -435,7 +434,6 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc { background: var(--color-surface); border: 1px solid var(--gray-200); border-radius: var(--radius-lg); padding: 40px; overflow-wrap: anywhere; }
 .doc-head h1 { font-size: 1.75rem; line-height: var(--leading-tight); margin-top: 12px; }
 .doc-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: var(--text-sm); font-weight: 600; color: var(--color-text-sub); }
-.doc-kicker .ic-logo { width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--gray-100); color: var(--gray-800); display: grid; place-items: center; font-weight: var(--weight-bold); }
 .doc-kicker .dot { color: var(--gray-300); }
 .doc-kicker time, .doc-kicker .muted { font-weight: 400; color: var(--color-text-muted); }
 .doc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
@@ -656,3 +654,13 @@ tr.is-focus td { animation: row-focus 2.8s ease-out; }
   .link-row-fields .input { grid-column: 1 / -1; }
   .link-row-fields .btn { grid-column: 2; grid-row: 1; }
 }
+
+/* 채용·소식 목록의 보기 전환과 표 보기(관리자 표 모양 재사용) */
+.view-controls { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.view-toggle { display: flex; gap: 4px; }
+.list-table th, .list-table td { padding: 12px; }
+.list-table td.nw { white-space: nowrap; }
+.list-table td.t a { color: var(--color-text); }
+.list-table tbody tr:not(.group) { cursor: pointer; }
+.list-table tbody tr:not(.group):hover { background: var(--gray-50); }
+.list-table tr.closed td, .list-table tr.closed td.t a { color: var(--color-text-muted); }

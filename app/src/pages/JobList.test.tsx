@@ -1,14 +1,13 @@
 import { act as settle, createElement, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LOGO_HOSTS } from '../lib/imageUrls'
 import { createSeed, ME_ID, type Db, type Job } from '../mock'
 import { JobDetail } from './FeedDetail'
 import { Jobs } from './Feeds'
 import Home from './Home'
 import MyPage from './MyPage'
 
-// SPEC JOB-01·04: 경력·도메인 필터, 회사명·제목 검색, 회사 로고, 도메인 태그
+// SPEC JOB-01·04: 경력·도메인 필터, 회사명·제목 검색, 회사 칸, 도메인 태그
 const h = vi.hoisted(() => ({
   store: {} as Record<string, unknown>,
   ui: { toast: vi.fn(), gate: vi.fn(), confirm: vi.fn(), openMember: vi.fn() },
@@ -23,7 +22,6 @@ const show = (el: ReactElement) => settle(async () => root.render(el))
 const click = (el: Element | null | undefined) => settle(async () => { (el as HTMLElement).click() })
 const go = (hash: string) => settle(async () => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')) })
 
-const LOGO = `https://${LOGO_HOSTS[0]}/logo/a.png`
 const job = (id: string, over: Partial<Job>): Job => ({
   id, platform: 'wanted', company: `회사${id}`, title: `공고 ${id}`, role: 'pm_po', career: 'new', location: '서울', domain: 'fintech',
   url: `https://example.com/${id}`, content: '본문', postedAt: '2026-12-01T09:00:00+09:00', collectedAt: '2026-12-01T09:00:00+09:00', hidden: false, ...over,
@@ -154,24 +152,14 @@ describe('검색', () => {
   })
 })
 
-describe('회사 로고', () => {
-  const logo = () => box.querySelector<HTMLImageElement>('.ic-logo img')
-
-  it('목록·상세에 원본 주소로 보여 주고, 아하 주소를 보내지 않아요', async () => {
-    useJobs([job('a', { company: '(주)가나', logoUrl: LOGO })])
+describe('회사 칸', () => {
+  it('목록·상세에 로고나 첫 글자 칸이 없고 회사명만 보여요', async () => {
+    useJobs([job('a', { company: '(주)가나' })])
     for (const el of [createElement(Jobs), createElement(JobDetail, { id: 'a' })]) {
       await show(el)
-      expect(logo()!.getAttribute('src')).toBe(LOGO)
-      expect(logo()!.getAttribute('referrerpolicy')).toBe('no-referrer')
+      expect(box.querySelector('.ic-logo, .info-card img, .doc-kicker img')).toBeNull()
+      expect(box.textContent).toContain('(주)가나')
     }
-  })
-
-  it('없거나, 허용 밖이거나, 못 불러오면 법인 표기를 뺀 첫 글자를 보여요', async () => {
-    useJobs([job('a', { company: '(주)가나' }), job('b', { company: '㈜다라', logoUrl: 'https://evil.example.com/a.png' }), job('c', { company: '주식회사 마바', logoUrl: LOGO })])
-    await show(createElement(Jobs))
-    await settle(async () => { logo()!.dispatchEvent(new Event('error')) })
-    expect(box.querySelectorAll('.ic-logo img')).toHaveLength(0)
-    expect([...box.querySelectorAll('.ic-logo')].map((s) => s.textContent).sort()).toEqual(['가', '다', '마'])
   })
 })
 
