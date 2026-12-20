@@ -589,3 +589,47 @@ describe('가입 승인', () => {
   });
 });
 
+
+
+describe('긱뉴스 인사이트 전용 저장', () => {
+  const seed = async () => (await pool.query(`insert into news (platform, category, outlet, title, url, url_key, published_at, content)
+    values ('geeknews', 'dev', 'GeekNews', '원래 제목', 'https://news.hada.io/topic?id=999', 'https://news.hada.io/topic?id=999', now(), '') returning id`)).rows[0].id as string;
+  it('관리자만 저장·비우고 숨김 여부와 원문 항목을 그대로 보존한다', async () => {
+    const { asAdmin, asMember, call } = await setup();
+    const id = await seed();
+    const path = `/api/admin/news/${id}/insight`;
+    expect((await call(path, { method: 'PUT', body: { insight: '관점' } })).status).toBe(404);
+    expect((await asMember(path, 'PUT', { insight: '관점' })).status).toBe(404);
+    await pool.query('update news set hidden = true where id = $1', [id]);
+    const before = (await pool.query('select title, url, url_key, content, published_at, hidden, platform, category from news where id=$1', [id])).rows;
+    const response = await asAdmin(path, 'PUT', { insight: '  기획 관점\r\n- 고객 동의 확인  ' });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { news: { insight: string } }).news.insight).toBe('기획 관점\n- 고객 동의 확인');
+    expect((await pool.query('select title, url, url_key, content, published_at, hidden, platform, category from news where id=$1', [id])).rows).toEqual(before);
+    expect((await asAdmin(path, 'PUT', { insight: '💡'.repeat(1500) })).status).toBe(200);
+    expect((await asAdmin(path, 'PUT', { insight: '  ' })).status).toBe(200);
+    expect((await pool.query('select insight from news where id=$1', [id])).rows[0].insight).toBeNull();
+  });
+  it('일반 소식·삭제·잘못된 ID는 저장할 수 없다', async () => {
+    const { asAdmin } = await setup();
+    const id = await seed();
+    await pool.query('update news set deleted_at=now() where id=$1', [id]);
+    const ordinary = await idOfBody(await asAdmin('/api/admin/news', 'POST', news()), 'news');
+    for (const target of [id, ordinary, 'wrong-id']) expect((await asAdmin(`/api/admin/news/${target}/insight`, 'PUT', { insight: '관점' })).status).toBe(404);
+  });
+  it('길이·숨은 문자·추가 필드·타입 오류를 거절한다', async () => {
+    const { asAdmin } = await setup();
+    const id = await seed();
+    for (const body of [{ insight: '가'.repeat(1501) }, { insight: '기획\u202e관점' }, { insight: '관점', title: '덮어쓰기' }, {}, { insight: null }]) {
+      expect((await asAdmin(`/api/admin/news/${id}/insight`, 'PUT', body)).status).toBe(400);
+    }
+    expect((await pool.query('select insight from news where id=$1', [id])).rows[0].insight).toBeNull();
+  });
+  it('다른 Origin과 계정 전환 헤더 요청은 거절한다', async () => {
+    const { call, admin } = await setup();
+    const id = await seed();
+    const path = `/api/admin/news/${id}/insight`;
+    expect((await call(path, { method: 'PUT', cookie: admin.cookie, body: { insight: '관점' }, headers: { Origin: 'https://elsewhere.example' } })).status).toBe(403);
+    expect((await call(path, { method: 'PUT', cookie: admin.cookie, body: { insight: '관점' }, headers: { 'X-User-Id': 'another-user' } })).status).toBe(409);
+  });
+});

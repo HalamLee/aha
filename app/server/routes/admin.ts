@@ -41,6 +41,8 @@ const text = (min: number, max: number, oneLine = true) =>
     .refine((s) => chars(s) >= min && chars(s) <= max && clean(s) && (!oneLine || !/[\r\n]/.test(s)));
 const optionalText = (max: number) => text(0, max).optional();
 const longText = z.string().refine((s) => chars(s) <= 20000 && clean(s));
+const insightText = z.string().overwrite(cleanInsight).refine((s) => chars(s) <= INSIGHT_MAX && !hasHiddenChar(s));
+const insightSchema = z.strictObject({ insight: insightText });
 
 const isYmd = (s: string): boolean => {
   const d = new Date(`${s}T00:00:00Z`);
@@ -118,7 +120,7 @@ const newsSchema = z
     url: httpUrl,
     publishedAt,
     summary: optionalText(120),
-    insight: z.string().overwrite(cleanInsight).refine((s) => chars(s) <= INSIGHT_MAX && !hasHiddenChar(s)).optional(),
+    insight: insightText.optional(),
     content: longText,
     hidden: z.boolean(),
   })
@@ -488,6 +490,22 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
       if (isUniqueViolation(error)) return duplicate(c, await existingByKey(pool, 'news', key, id));
       throw error;
     }
+    const res: NewsResponse = { news: (await loadNews(pool, viewerOf(c), id))! };
+    return c.json(res);
+  });
+
+  // 자동 수집 원문은 유지하고, 관리자가 쓴 인사이트만 따로 저장한다.
+  app.put('/news/:id/insight', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return fail(c, 404, 'not_found', 'news not found');
+    const body = await parseBody(c, insightSchema);
+    if (!body.ok) return body.res;
+    const { rowCount } = await pool.query(
+      `update news set insight = $2, updated_at = now()
+       where id = $1 and platform = 'geeknews' and deleted_at is null`,
+      [id, emptyToNull(body.data.insight)],
+    );
+    if (!rowCount) return fail(c, 404, 'not_found', 'news not found');
     const res: NewsResponse = { news: (await loadNews(pool, viewerOf(c), id))! };
     return c.json(res);
   });
