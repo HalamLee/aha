@@ -4,6 +4,7 @@ import { Empty } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
 import { PostList } from '../components/PostList'
+import SearchBox from '../components/SearchBox'
 import { useGuard } from '../components/useGuard'
 import { CATEGORY_NAME, type Category } from '../mock'
 import { navigate, type Route } from '../lib/router'
@@ -70,10 +71,7 @@ export default function Board({ route }: { route: Route }) {
           <a className="btn btn-strong btn-sm" href="#/login?next=%2Fboard" onClick={() => track('login_click', { entry_point: 'gate' })}>Google로 로그인</a>
         </div>
       )}
-      {state !== 'guest' && <div className="board-tools">
-        <label className="search"><span className="sr-only">제목 검색</span><Icon name="search" /><input className="input" placeholder="제목으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        {term.length === 1 && <span className="help">두 글자 이상 입력해 주세요</span>}
-      </div>}
+      {state !== 'guest' && <SearchBox label="제목 검색" placeholder="제목으로 찾기" value={q} onChange={setQ} />}
       {shown.length > 0 ? <PostList posts={shown} /> : term.length >= 2
         ? <Empty icon="search" title="검색 결과가 없어요" desc="다른 낱말로 찾아보세요." action={<button className="btn btn-secondary" onClick={() => setQ('')}>검색 지우기</button>} />
         : <Empty icon="message" title={`아직 ${catName ? `${catName} ` : ''}글이 없어요`} desc={EMPTY_DESC[cat ?? 'all']}

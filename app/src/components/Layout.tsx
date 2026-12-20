@@ -12,7 +12,7 @@ import { useGuard } from './useGuard'
 
 // CMP-HEADER · CMP-BANNER-PROFILE · 승인 대기 띠 · 메뉴 서랍 · CMP-FOOTER
 
-const MENU: [string, string, IconName][] = [['/board', '게시판', 'message'], ['/members', '수강생', 'users'], ['/jobs', '채용', 'briefcase'], ['/news', '소식', 'news']]
+const MENU: [string, string, IconName][] = [['/board', '게시판', 'message'], ['/members', '수강생', 'users'], ['/jobs', '채용공고', 'briefcase'], ['/news', '소식', 'news']]
 
 function useMenuClick() {
   const { state } = useStore()

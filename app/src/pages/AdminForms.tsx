@@ -13,7 +13,7 @@ import { cleanInsight, hasHiddenChar, HIDDEN_CHAR_ERROR, INSIGHT_MAX } from '../
 import { nowIso, todayYmd } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import type { JobInput, NewsInput } from '../store/types'
-import { IMAGE_MAX, isImageUrl } from '../lib/imageUrls'
+import { IMAGE_MAX, isImageUrl, isLogoUrl } from '../lib/imageUrls'
 import { JobArticle, NewsArticle } from './FeedDetail'
 
 // 관리자 새 공고·새 소식 등록 화면. 사람이 붙여 넣어도 되고, Claude가 ego 브라우저로 이 폼을 채워도 돼요.
@@ -128,7 +128,7 @@ function Actions({ back, onSave, label }: { back: string; onSave: () => void | P
 interface LinkDraft { platform: JobPlatform | ''; platformEtc: string; url: string }
 interface JobDraft {
   platform: JobPlatform | ''; platformEtc: string; company: string; title: string; url: string; links: LinkDraft[]
-  role: string; career: string; location: string; domain: string; always: boolean; deadline: string; postedOn: string; content: string; images: string; hidden: boolean
+  role: string; career: string; location: string; domain: string; always: boolean; deadline: string; postedOn: string; content: string; images: string; logo: string; hidden: boolean
 }
 /** 추가 원문 링크는 대표 링크 빼고 7개까지(서버와 같아요) */
 const LINKS_MAX = 7
@@ -182,8 +182,8 @@ function JobEditor({ id }: { id?: string }) {
   const ui = useUi()
   const job = id ? db.jobs.find((j) => j.id === id && !j.deletedAt) : undefined
   const [v, setV] = useState<JobDraft>(() => job
-    ? { platform: job.platform, platformEtc: job.platformEtc ?? '', company: job.company, title: job.title, url: job.url, links: (job.links ?? []).map((l) => ({ platform: l.platform, platformEtc: l.platformEtc ?? '', url: l.url })), role: job.role, career: job.career, location: job.location, domain: job.domain, always: !job.deadline, deadline: job.deadline ?? '', postedOn: job.postedOn ?? '', content: job.content, images: (job.imageUrls ?? []).join('\n'), hidden: job.hidden }
-    : { platform: '', platformEtc: '', company: '', title: '', url: '', links: [], role: 'service_planning', career: 'check', location: '', domain: '', always: false, deadline: '', postedOn: '', content: '', images: '', hidden: false })
+    ? { platform: job.platform, platformEtc: job.platformEtc ?? '', company: job.company, title: job.title, url: job.url, links: (job.links ?? []).map((l) => ({ platform: l.platform, platformEtc: l.platformEtc ?? '', url: l.url })), role: job.role, career: job.career, location: job.location, domain: job.domain, always: !job.deadline, deadline: job.deadline ?? '', postedOn: job.postedOn ?? '', content: job.content, images: (job.imageUrls ?? []).join('\n'), logo: job.logoUrl ?? '', hidden: job.hidden }
+    : { platform: '', platformEtc: '', company: '', title: '', url: '', links: [], role: 'service_planning', career: 'check', location: '', domain: '', always: false, deadline: '', postedOn: '', content: '', images: '', logo: '', hidden: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const dup = useDuplicate((f) => (f === 'url' ? v.url : f.startsWith('links.') ? v.links[Number(f.slice(6))]?.url : undefined))
@@ -202,12 +202,14 @@ function JobEditor({ id }: { id?: string }) {
   }))
 
   const images = imageLines(v.images)
+  const logo = v.logo.trim()
 
   // 화면에 보이는 순서대로 적어야 첫 빈 칸을 찾아요
   const errs: [string, string | false][] = [
     ['#jf-platform button', !v.platform && REQUIRED],
     ['#jf-pe', v.platform === 'etc' && !v.platformEtc.trim() && REQUIRED],
     ['#jf-company', !v.company.trim() && REQUIRED],
+    ['#jf-logo', !!logo && !isLogoUrl(logo) && '넣을 수 없는 주소예요. 허용한 곳의 https 이미지 주소만 돼요'],
     ['#jf-title', !v.title.trim() && REQUIRED],
     ['#jf-url', urlError(v.url)],
     ...linkErrs.flatMap((le, i): [string, string | false][] => [
@@ -228,7 +230,7 @@ function JobEditor({ id }: { id?: string }) {
     const input: JobInput = {
       platform: v.platform as JobPlatform, platformEtc: v.platform === 'etc' ? v.platformEtc.trim() : undefined,
       company: v.company.trim(), title: v.title.trim(), url: v.url.trim(), role: v.role, career: v.career, location: v.location.trim(),
-      domain: v.domain, deadline: v.always ? undefined : v.deadline, postedOn: v.postedOn, content: v.content.trim(), imageUrls: images, hidden: v.hidden,
+      domain: v.domain, deadline: v.always ? undefined : v.deadline, postedOn: v.postedOn, content: v.content.trim(), imageUrls: images, logoUrl: logo, hidden: v.hidden,
       links: v.links.map((l) => ({ platform: l.platform as JobPlatform, ...(l.platform === 'etc' ? { platformEtc: l.platformEtc.trim() } : {}), url: l.url.trim() })),
     }
     // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 두고 저장소가 실패 토스트를 띄워요(QA-ADMIN-03·04)
@@ -246,7 +248,7 @@ function JobEditor({ id }: { id?: string }) {
     id: 'preview', platform: v.platform || 'etc', platformEtc: v.platform ? v.platformEtc : '플랫폼', company: v.company, title: v.title,
     role: v.role, career: v.career, location: v.location, deadline: v.always ? undefined : v.deadline || undefined, domain: v.domain, url: v.url,
     links: v.links.filter((l) => l.platform).map((l) => ({ platform: l.platform as JobPlatform, platformEtc: l.platformEtc, url: l.url })),
-    postedOn: v.postedOn || undefined, content: v.content, imageUrls: images, postedAt: job?.postedAt ?? nowIso(), collectedAt: job?.collectedAt ?? nowIso(), hidden: v.hidden,
+    postedOn: v.postedOn || undefined, content: v.content, imageUrls: images, logoUrl: logo, postedAt: job?.postedAt ?? nowIso(), collectedAt: job?.collectedAt ?? nowIso(), hidden: v.hidden,
   }
 
   return (
@@ -258,6 +260,7 @@ function JobEditor({ id }: { id?: string }) {
             <Chips id="jf-platform" label="플랫폼" req value={v.platform} options={JOB_PLATFORMS} onPick={(c) => set('platform', c as JobPlatform)} error={e['jf-platform']} />
             {v.platform === 'etc' && <Field id="jf-pe" label="플랫폼 이름" req full count={`${charLen(v.platformEtc)} / 20`} error={e['jf-pe']}><input className="input" id="jf-pe" maxLength={20} placeholder="예: 링크드인" aria-invalid={!!e['jf-pe']} value={v.platformEtc} onChange={on('platformEtc')} /></Field>}
             <Field id="jf-company" label="회사" req full count={`${charLen(v.company)} / 40`} error={e['jf-company']}><input className="input" id="jf-company" maxLength={40} aria-invalid={!!e['jf-company']} value={v.company} onChange={on('company')} /></Field>
+            <Field id="jf-logo" label="회사 로고 주소" full error={e['jf-logo']} help="로고 그림의 원본 주소(https). 파일은 저장하지 않아요. 비우면 회사명 첫 글자를 보여 줘요."><input className="input" id="jf-logo" placeholder="https://" aria-invalid={!!e['jf-logo']} value={v.logo} onChange={on('logo')} /></Field>
             <Field id="jf-title" label="공고 제목" req full error={e['jf-title']}><input className="input" id="jf-title" maxLength={100} aria-invalid={!!e['jf-title']} value={v.title} onChange={on('title')} /></Field>
             <Field id="jf-url" label="원문 링크" req full error={e['jf-url'] || dup.message('url', '/jobs', '그 공고 열기')}><input className="input" id="jf-url" placeholder="https://" aria-invalid={!!e['jf-url'] || dup.active('url')} value={v.url} onChange={on('url')} /></Field>
             <div className="field full" id="jf-links">

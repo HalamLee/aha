@@ -20,11 +20,17 @@ export const IMAGE_HOSTS = [
 /** 공고 하나에 담는 이미지 주소 수 */
 export const IMAGE_MAX = 10
 
-export function isImageUrl(url: string): boolean {
+/** 회사 로고(logoUrl)를 받는 호스트. 로고 파일도 저장하지 않아요 */
+export const LOGO_HOSTS = ['static.wanted.co.kr']
+
+export const isImageUrl = (url: string): boolean => isAllowed(url, IMAGE_HOSTS)
+export const isLogoUrl = (url: string): boolean => isAllowed(url, LOGO_HOSTS)
+
+function isAllowed(url: string, hosts: string[]): boolean {
   if (url.length > 500 || !/^https:\/\/[^\s\\\u0000-\u001f\u007f]+$/.test(url)) return false
   try {
     const u = new URL(url)
-    return IMAGE_HOSTS.includes(u.host) && !u.username && !u.password // host에는 기본이 아닌 포트가 붙어요
+    return hosts.includes(u.host) && !u.username && !u.password // host에는 기본이 아닌 포트가 붙어요
   } catch {
     return false
   }

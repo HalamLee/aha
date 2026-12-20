@@ -1,8 +1,9 @@
-import { CatTag, Dday, NewsTag } from '../components/bits'
+import { CatTag, Dday, DomainTag, NewsTag } from '../components/bits'
 import { track } from '../lib/analytics'
 import { GoogleG, Icon } from '../components/Icon'
 import { useGuard } from '../components/useGuard'
 import { navigate } from '../lib/router'
+import { useFitRows } from '../lib/useFitRows'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { ADMIN_NAME, authorLabel, displayName, homeJobs, homeNews, visiblePosts } from '../store/selectors'
@@ -38,12 +39,14 @@ function SectionHead({ icon, title, to, section }: { icon: 'message' | 'briefcas
 function BoardCard() {
   const { db, state } = useStore()
   const guard = useGuard()
-  const posts = visiblePosts(db).filter((p) => !p.pinned).slice(0, 5)
+  const all = visiblePosts(db).filter((p) => !p.pinned)
+  const { ref, rows } = useFitRows(all.length)
+  const posts = all.slice(0, rows)
   return (
     <section className="card home-card">
       <SectionHead icon="message" title="게시판 최신 글" to="/board" section="board_card" />
       {posts.length === 0 ? <p className="help empty-inline">첫 글을 남겨 주세요</p> : (
-        <ul className="hl">
+        <ul className="hl" ref={ref}>
           {posts.map((p) => (
             <li key={p.id}>
               <a href={`#/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`, undefined, 'post_view')) e.preventDefault(); else homeClick('board_card', 'item')() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
@@ -58,15 +61,18 @@ function BoardCard() {
 
 function JobCard() {
   const { db } = useStore()
-  const jobs = homeJobs(db)
+  const all = homeJobs(db)
+  const { ref, rows } = useFitRows(all.length)
+  const jobs = all.slice(0, rows)
   return (
     <section className="card home-card">
       <SectionHead icon="briefcase" title="채용 공고" to="/jobs" section="job_card" />
       {jobs.length === 0 ? <p className="help empty-inline">곧 공고를 모아 올게요</p> : (
-        <ul className="hl">
+        <ul className="hl" ref={ref}>
           {jobs.map(({ job }) => (
             <li key={job.id}>
               <a href={`#/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
+              <DomainTag domain={job.domain} />
               <Dday deadline={job.deadline} closed={job.recruitClosed} />
             </li>
           ))}
@@ -78,12 +84,14 @@ function JobCard() {
 
 function NewsCard() {
   const { db } = useStore()
-  const news = homeNews(db)
+  const all = homeNews(db)
+  const { ref, rows } = useFitRows(all.length)
+  const news = all.slice(0, rows)
   return (
     <section className="card home-card">
       <SectionHead icon="news" title="소식" to="/news" section="news_card" />
       {news.length === 0 ? <p className="help empty-inline">곧 소식을 모아 올게요</p> : (
-        <ul className="hl">
+        <ul className="hl" ref={ref}>
           {news.map((n) => (
             <li key={n.id}>
               <a href={`#/news/${n.id}`} onClick={homeClick('news_card', 'item')}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>

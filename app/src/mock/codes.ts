@@ -30,6 +30,9 @@ const DOMAIN_NAME = { ...toMap(WANT_DOMAINS), ...toMap(MAJORS) }
 export const jobName = (code: string, etc?: string) => (code === 'etc' && etc ? etc : JOB_NAME[code] ?? code)
 export const domainName = (code: string, etc?: string) => (code === 'etc' && etc ? etc : DOMAIN_NAME[code] ?? code)
 
+/** 채용 필터·카드의 도메인 이름. 긴 이름만 줄여요 */
+export const jobDomainName = (code: string) => (code === 'finance' ? '금융' : code === 'etc' ? '기타' : domainName(code))
+
 export const GOAL_NAME = { edu: '교육', job: '취업', both: '교육 + 취업 둘 다' } as const
 export const GENDER_NAME = { f: '여성', m: '남성' } as const
 

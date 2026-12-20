@@ -20,12 +20,16 @@ export function blockRoute(fn: (e: Event) => void): () => void {
   return () => { if (blocker === fn) blocker = null }
 }
 
+const QUERY_EVENT = 'aha:query'
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse)
   useEffect(() => {
     const on = () => { setRoute(parse()); window.scrollTo(0, 0) }
+    const query = () => setRoute(parse())
     window.addEventListener('hashchange', on)
-    return () => window.removeEventListener('hashchange', on)
+    window.addEventListener(QUERY_EVENT, query)
+    return () => { window.removeEventListener('hashchange', on); window.removeEventListener(QUERY_EVENT, query) }
   }, [])
   return route
 }
@@ -33,6 +37,8 @@ export function useRoute(): Route {
 export const navigate = (to: string) => { window.location.hash = to }
 /** 화면이 스스로 보내는 이동(로그인이 끝남·권한이 바뀜). 나가기 확인 없이 가요. 막으면 폼이 이미 사라져 빈 화면이 돼요 */
 export const replace = (to: string) => { blocker = null; window.location.replace(`#${to}`); window.dispatchEvent(new HashChangeEvent('hashchange')) }
+/** 검색어를 입력할 때: 뒤로 가기 기록을 늘리지 않고, 맨 위로 올리지 않고 주소의 query만 바꿔요 */
+export const replaceQuery = (to: string) => { window.history.replaceState(window.history.state, '', `#${to}`); window.dispatchEvent(new Event(QUERY_EVENT)) }
 export const currentHref = () => window.location.hash.replace(/^#/, '') || '/'
 
 /** "/board/:id" 같은 패턴과 맞추기 */

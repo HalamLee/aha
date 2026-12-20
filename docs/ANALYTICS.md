@@ -43,7 +43,7 @@
 
 | 이벤트 | 언제 발생 | 속성 | 연결 지표 | 우선 |
 |---|---|---|---|---|
-| `page_view` | 화면(주소)이 바뀔 때마다 1번 | `page_path`(주소, 쿼리 포함), `page_title`(표 아래 메모 참고), 공통 속성 | 방문, 재방문, 리텐션 | P0 |
+| `page_view` | 화면(주소)이 바뀔 때마다 1번 | `page_path`(주소, 쿼리 포함. 단 검색어 `q`는 빼고 보내요. GA4 `page_location`도 같아요), `page_title`(표 아래 메모 참고), 공통 속성 | 방문, 재방문, 리텐션 | P0 |
 | `login_click` | 로그인 버튼을 누를 때 | `entry_point`: `header` / `home_hero` / `login_page` / `gate` | 가입 퍼널 | P0 |
 | `sign_up` | 첫 로그인 후 가입 동의를 마쳤을 때 | `method`: `google`, **`user_type`: `student` / `instructor` / `manager`(가입 동의 화면에서 고른 회원 구분)** | 가입, 회원 구분별 가입 수 | P0 |
 | `approval_resolved` | **관리자가** 가입 승인에서 처리했을 때(서버가 성공을 돌려준 뒤. P1) | `result`: `approve` / `approve_as_student`([수강생으로 바꿔 승인]) / `reject`, `requested_type`: `instructor` / `manager`. 누구인지는 보내지 않아요 | 강사·매니저 승인 대기가 얼마나 걸리는지, 수강생으로 바뀌는 비율 | P1 |

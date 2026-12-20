@@ -1,4 +1,4 @@
-/** 마이그레이션 실행기(참고 구현 그대로)와 001~011의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
+/** 마이그레이션 실행기(참고 구현 그대로)와 001~012의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +59,7 @@ describe('runMigrations', () => {
   });
 });
 
-describe('migrations/ 001~011', () => {
+describe('migrations/ 001~012', () => {
   /** 실제 마이그레이션을 적용하고, 회원 한 명(u1, 프로필 등록 전)을 만든다. */
   const setUp = async () => {
     expect(await runMigrations(client, 'migrations')).toEqual([
@@ -74,6 +74,7 @@ describe('migrations/ 001~011', () => {
       '009_news_insight.sql',
       '010_job_link.sql',
       '011_job_image.sql',
+      '012_job_logo.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -234,5 +235,25 @@ describe('migrations/ 001~011', () => {
     };
     expect(await set(10)).toBe('ok');
     expect(await set(11)).toBe('23514');
+  });
+
+  it('회사 로고 주소(012): 이미 있던 공고는 비어 있고, 500자까지만 받는다', async () => {
+    const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '012');
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    await client.query(`insert into job (platform, company, title, url, url_key) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'k0')`);
+    writeFileSync(join(folder, '012_job_logo.sql'), readFileSync(join('migrations', '012_job_logo.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['012_job_logo.sql']);
+    expect((await client.query('select title, logo_url from job')).rows).toEqual([{ title: '공고 제목', logo_url: null }]);
+    const set = async (value: string) => {
+      try {
+        await client.query('update job set logo_url = $1', [value]);
+        return 'ok';
+      } catch (error) {
+        return errorCode(error);
+      }
+    };
+    expect(await set('a'.repeat(500))).toBe('ok');
+    expect(await set('a'.repeat(501))).toBe('23514');
   });
 });

@@ -38,7 +38,7 @@ function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   if ((x = m('/board/:id/edit'))) return { title: '글 수정', el: <Write key={x.id} route={route} editId={x.id} /> }
   if ((x = m('/board/:id'))) return { title: '게시글', el: <PostPage key={x.id} id={x.id} /> }
   if (path === '/members') return { title: '수강생', el: <Members route={route} /> }
-  if (path === '/jobs') return { title: '채용', el: <Jobs /> }
+  if (path === '/jobs') return { title: '채용공고', el: <Jobs /> }
   // 브라우저 탭 제목에 회사·글 제목을 넣지 않아요 (IA 7절)
   if ((x = m('/jobs/:id'))) return { title: '채용 공고', el: <JobDetail key={x.id} id={x.id} /> }
   if (path === '/news') return { title: '소식', el: <News route={route} /> }

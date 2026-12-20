@@ -14,6 +14,7 @@
 .icon-btn[aria-pressed="true"] .icon { fill: var(--lime-800); }
 .info-card.closed { background: var(--gray-50); }
 .info-card.closed .ic-logo, .info-card.closed .ic-title a, .info-card.closed .ic-co { color: var(--color-text-muted); }
+.info-card.closed .ic-logo img { filter: grayscale(1); opacity: .6; }
 .dday.closed { background: var(--gray-200); color: var(--gray-800); }
 .dday.always { background: var(--gray-100); color: var(--gray-800); }
 .ic-loc { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-sm); color: var(--color-text-sub); margin-left: 4px; }
@@ -55,6 +56,8 @@
 .home-page .home-cards { flex: 1 0 auto; }
 .home-card { padding: 24px 24px 12px; display: flex; flex-direction: column; }
 .home-card .hl { flex: 1; }
+/* 넓은 화면: 목록이 남는 높이를 차지하고, 그 높이에 들어가는 행만 넣어요(useFitRows) */
+@media (min-width: 768px) { .home-card .hl { flex: 1 1 0px; overflow: hidden; } }
 .home-card h2 { font-size: var(--text-h2); display: flex; align-items: center; gap: 8px; }
 .home-card h2 .icon { color: var(--lime-700); }
 .hl li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; border-top: 1px solid var(--color-border); min-height: 64px; }
@@ -235,7 +238,8 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .scrap-list li:first-child { border-top: 0; }
 .scrap-list .t { flex: 1; min-width: 0; }
 .scrap-list .t a { color: var(--color-text); font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scrap-list .t span { font-size: var(--text-sm); color: var(--color-text-muted); }
+.scrap-list .t span:not(.tag) { font-size: var(--text-sm); color: var(--color-text-muted); }
+.scrap-list .t .tag { margin-left: 6px; }
 .leave { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--color-border); font-size: var(--text-sm); color: var(--color-text-muted); }
 .leave a { color: var(--color-text-sub); text-decoration: underline; }
 .my .empty { margin-top: 16px; }
@@ -514,6 +518,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 
 /* 채용 도메인 필터(드롭다운 + 고른 칩) */
 .dfilter { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .dfilter-btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 16px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: #fff; color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }
 .dfilter-btn:hover, .dfilter-btn[aria-expanded="true"] { border-color: var(--gray-500); }
 .dfilter-btn.on { border-color: #25262b; }
