@@ -139,8 +139,6 @@
   .reply-input { margin-left: 20px; }
   .reactions .react-btn { flex: 1; justify-content: center; }
 }
-.closed-head { display: flex; align-items: center; gap: 12px; margin: 40px 0 12px; color: var(--color-text-muted); font-size: var(--text-sm); font-weight: 700; }
-.closed-head::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
 .info-card.news .ic-title { margin-top: 4px; }
 .more-wrap { display: flex; justify-content: center; margin-top: 24px; }
 .src-note { font-size: var(--text-sm); color: var(--color-text-sub); display: flex; gap: 6px; align-items: center; margin-bottom: 16px; }
@@ -661,6 +659,6 @@ tr.is-focus td { animation: row-focus 2.8s ease-out; }
 .list-table th, .list-table td { padding: 12px; }
 .list-table td.nw { white-space: nowrap; }
 .list-table td.t a { color: var(--color-text); }
-.list-table tbody tr:not(.group) { cursor: pointer; }
-.list-table tbody tr:not(.group):hover { background: var(--gray-50); }
+.list-table tbody tr { cursor: pointer; }
+.list-table tbody tr:hover { background: var(--gray-50); }
 .list-table tr.closed td, .list-table tr.closed td.t a { color: var(--color-text-muted); }

@@ -50,7 +50,7 @@ function JobScrap({ job }: { job: Job }) {
 /** 표의 행을 누르면 상세로. 행 안의 링크·버튼은 자기 동작만 해요 */
 const openRow = (to: string) => (e: MouseEvent<HTMLTableRowElement>) => { if (!(e.target as Element).closest('a, button')) navigate(to) }
 
-function JobTable({ open, closed }: { open: Job[]; closed: Job[] }) {
+function JobTable({ list }: { list: Job[] }) {
   const row = (job: Job) => (
     <tr key={job.id} className={isClosed(job) ? 'closed' : undefined} onClick={openRow(`/jobs/${job.id}`)}>
       <td>{job.company}</td>
@@ -67,9 +67,7 @@ function JobTable({ open, closed }: { open: Job[]; closed: Job[] }) {
     <div className="table-scroll"><table className="data-table list-table">
       <thead><tr>{['회사', '공고 제목', '직무', '경력', '도메인', '근무지', '마감', '스크랩'].map((t) => <th key={t} scope="col">{t}</th>)}</tr></thead>
       <tbody>
-        {open.map(row)}
-        {closed.length > 0 && <tr className="group"><th colSpan={8}>마감된 공고</th></tr>}
-        {closed.map(row)}
+        {list.map(row)}
       </tbody>
     </table></div>
   )
@@ -116,10 +114,18 @@ export function JobsLocked({ next = '/jobs', trigger = 'job_list' }: { next?: st
 
 const PAGE = 10
 
+// 채용 목록 탭(주소의 tab). 앞의 두 탭은 진행 중인 공고만, 마감된 공고는 마감 탭에만 있어요
+type JobTab = 'deadline' | 'always' | 'closed'
+const JOB_TABS: [JobTab, string, string][] = [
+  ['deadline', '마감일 있는 공고', '마감일 있는 공고가 아직 없어요'],
+  ['always', '상시 채용', '상시 채용 공고가 아직 없어요'],
+  ['closed', '마감된 공고', '마감된 공고가 아직 없어요'],
+]
+
 export function Jobs() {
   const { db } = useStore()
   const view = useListView('jobs')
-  // 고른 필터·검색어·쪽 번호는 주소에 남겨요(/jobs?domain=fintech&career=new,exp&q=토스&page=2). 뒤로 가기로 보던 목록에 돌아와요
+  // 탭·필터·검색어·쪽 번호는 주소에 남겨요(/jobs?tab=always&domain=fintech&career=new,exp&q=토스&page=2). 뒤로 가기로 보던 목록에 돌아와요
   const { query } = useRoute()
   const picked = (key: string, chips: [string, string][]) => (query.get(key) ?? '').split(',').filter((v) => chips.some(([c]) => c === v))
   const domains = picked('domain', DOMAIN_CHIPS)
@@ -135,25 +141,24 @@ export function Jobs() {
   const pick = ({ job }: { job: Job }) =>
     (!domains.length || domains.includes(job.domain)) && (!careers.length || careers.includes(careerGroup(job.career))) &&
     (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))
+  const byTab = { deadline: open.filter((x) => x.job.deadline), always: open.filter((x) => !x.job.deadline), closed }
+  const tab: JobTab = JOB_TABS.find(([t]) => t === query.get('tab'))?.[0] ?? 'deadline'
   const domainCounts: Record<string, number> = {}
   const careerCounts: Record<string, number> = {}
-  for (const { job } of [...open, ...closed]) {
+  for (const { job } of byTab[tab]) {
     domainCounts[job.domain] = (domainCounts[job.domain] ?? 0) + 1
     careerCounts[careerGroup(job.career)] = (careerCounts[careerGroup(job.career)] ?? 0) + 1
   }
-  const openF = open.filter(pick)
-  const closedF = closed.filter(pick)
-  // 진행 중(마감 임박순) 다음에 마감된 공고가 이어지고, 카드는 10개씩·표는 고른 개수만큼 쪽으로 나눠요
-  const all = [...openF, ...closedF]
+  const all = byTab[tab].filter(pick).map(({ job }) => job)
+  // 카드는 10개씩·표는 고른 개수만큼 쪽으로 나눠요
   const size = view.table ? view.size : PAGE
   const pages = Math.max(1, Math.ceil(all.length / size))
   const cur = Math.min(Math.max(1, Number(query.get('page')) || 1), pages)
-  const start = (cur - 1) * size
-  const pageOpen = openF.slice(start, start + size)
-  const pageClosed = closedF.slice(Math.max(0, start - openF.length), Math.max(0, start + size - openF.length))
-  const to = (p: number, next: { domain?: string[]; career?: string[]; q?: string } = {}) => {
-    const v = { domain: domains, career: careers, q: text, ...next }
+  const shown = all.slice((cur - 1) * size, cur * size)
+  const to = (p: number, next: { tab?: JobTab; domain?: string[]; career?: string[]; q?: string } = {}) => {
+    const v = { tab, domain: domains, career: careers, q: text, ...next }
     const qs = [
+      v.tab === 'deadline' ? '' : `tab=${v.tab}`,
       v.domain.length ? `domain=${v.domain.join(',')}` : '', v.career.length ? `career=${v.career.join(',')}` : '',
       v.q.trim() ? `q=${encodeURIComponent(v.q)}` : '', p > 1 ? `page=${p}` : '',
     ].filter(Boolean).join('&')
@@ -176,6 +181,9 @@ export function Jobs() {
           action={<a className="btn btn-secondary" href="#/board?category=info">게시판 정보 글 보기</a>} />
       ) : (
         <>
+          <nav className="tabs" aria-label="마감 구분" style={{ marginBottom: 20 }}>
+            {JOB_TABS.map(([t, name]) => <a key={t} href={`#${to(1, { tab: t })}`} aria-current={tab === t ? 'page' : undefined}>{name}<span className="cnt">{byTab[t].filter(pick).length}</span></a>)}
+          </nav>
           <SearchBox label="회사명·공고 제목 검색" placeholder="회사명·공고 제목으로 찾기" value={text} onChange={search} />
           <JobFilters
             groups={[
@@ -188,15 +196,10 @@ export function Jobs() {
           {all.length === 0 && (term
             ? <Empty icon="search" title="검색 결과가 없어요" desc={filtered ? '검색어나 필터를 바꿔 보세요.' : '다른 낱말로 찾아보세요.'}
               action={<div className="empty-actions"><button className="btn btn-secondary btn-sm" onClick={() => search('')}>검색 지우기</button>{filtered && clearButton}</div>} />
-            : <div className="filter-empty"><p className="help">고른 조건에 맞는 공고가 없어요.</p>{clearButton}</div>)}
-          {view.table && all.length > 0 && <JobTable open={pageOpen.map(({ job }) => job)} closed={pageClosed.map(({ job }) => job)} />}
-          {!view.table && pageOpen.length > 0 && <div className="info-list two">{pageOpen.map(({ job }) => <JobCard key={job.id} job={job} />)}</div>}
-          {!view.table && pageClosed.length > 0 && (
-            <>
-              <p className="closed-head">마감된 공고</p>
-              <div className="info-list two">{pageClosed.map(({ job }) => <JobCard key={job.id} job={job} />)}</div>
-            </>
-          )}
+            : filtered ? <div className="filter-empty"><p className="help">고른 조건에 맞는 공고가 없어요.</p>{clearButton}</div>
+              : <Empty icon="briefcase" title={JOB_TABS.find(([t]) => t === tab)![2]} />)}
+          {view.table && all.length > 0 && <JobTable list={shown} />}
+          {!view.table && shown.length > 0 && <div className="info-list two">{shown.map((job) => <JobCard key={job.id} job={job} />)}</div>}
           {pages > 1 && (
             <nav className="pager" aria-label="페이지">
               {cur > 1 && <a href={`#${to(cur - 1)}`} aria-label="이전"><Icon name="chevron-left" size="sm" /></a>}
@@ -204,7 +207,7 @@ export function Jobs() {
               {cur < pages && <a href={`#${to(cur + 1)}`} aria-label="다음"><Icon name="chevron-right" size="sm" /></a>}
             </nav>
           )}
-          <div className="list-foot"><span>마감 뒤 30일이 지나면 목록에서 빠져요.</span>{db.lastCollectAt && <span>마지막 갱신 {lastUpdate(db.lastCollectAt)}</span>}</div>
+          {db.lastCollectAt && <div className="list-foot"><span>마지막 갱신 {lastUpdate(db.lastCollectAt)}</span></div>}
         </>
       )}
     </div>

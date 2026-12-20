@@ -41,7 +41,7 @@ const heads = () => [...box.querySelectorAll('thead th')].map((th) => th.textCon
 const query = () => new URLSearchParams(window.location.hash.split('?')[1])
 
 const job = (i: number, over: Partial<Job> = {}): Job => ({
-  id: `j${i}`, platform: 'wanted', company: `회사${i}`, title: `공고 ${i}`, role: 'pm_po', career: 'new', location: '서울', domain: 'fintech',
+  id: `j${i}`, platform: 'wanted', company: `회사${i}`, title: `공고 ${i}`, role: 'pm_po', career: 'new', location: '서울', domain: 'fintech', deadline: '2099-12-31',
   url: `https://example.com/${i}`, content: '본문', postedAt: '2026-12-01T09:00:00+09:00', collectedAt: '2026-12-01T09:00:00+09:00', hidden: false, ...over,
 })
 const JOBS = Array.from({ length: 25 }, (_, i) => job(i))
@@ -108,13 +108,12 @@ describe('채용공고 표 보기', () => {
     useData({ jobs: [job(1, { domain: 'etc', location: '' }), job(2, { title: '결제 기획', recruitClosed: true })] })
     localStorage.setItem('aha:view:jobs', 'table')
     await show('jobs')
-    expect(box.querySelector('tbody')!.parentElement!.textContent).toContain('마감된 공고')
     await click(rows()[0]!.querySelector('button[aria-label="스크랩"]'))
     expect(setScrap).toHaveBeenCalledWith('job', 'j1', true)
     expect(window.location.hash).toBe('#/jobs')
     await click(rows()[0]!.querySelector('td'))
     expect(window.location.hash).toBe('#/jobs/j1')
-    await show('jobs', '#/jobs?q=%EA%B2%B0%EC%A0%9C')
+    await show('jobs', '#/jobs?tab=closed&q=%EA%B2%B0%EC%A0%9C')
     expect(rows()).toHaveLength(1)
     expect(rows()[0]!.querySelector('a')!.getAttribute('href')).toBe('#/jobs/j2')
   })

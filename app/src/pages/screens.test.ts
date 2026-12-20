@@ -63,7 +63,9 @@ describe('채용', () => {
   })
 
   it('쪽 번호는 주소(?page=)에서 읽고, 쪽 링크에도 남겨요', async () => {
-    useAs('approved')
+    const db = createSeed()
+    db.jobs = db.jobs.map((j) => ({ ...j, deadline: '2099-12-31', recruitClosed: false })) // 첫 탭이 2쪽 이상이 되게
+    useAs('approved', {}, db)
     window.location.hash = '#/jobs?page=2'
     await show(createElement(Jobs))
     expect(box.querySelector('.pager [aria-current="page"]')!.textContent).toBe('2')

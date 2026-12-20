@@ -7,7 +7,7 @@ import { Jobs } from './Feeds'
 import Home from './Home'
 import MyPage from './MyPage'
 
-// SPEC JOB-01·04: 경력·도메인 필터, 회사명·제목 검색, 회사 칸, 도메인 태그
+// SPEC JOB-01·04: 마감일 있는 공고/상시 채용/마감된 공고 탭, 경력·도메인 필터, 회사명·제목 검색, 회사 칸, 도메인 태그
 const h = vi.hoisted(() => ({
   store: {} as Record<string, unknown>,
   ui: { toast: vi.fn(), gate: vi.fn(), confirm: vi.fn(), openMember: vi.fn() },
@@ -23,7 +23,7 @@ const click = (el: Element | null | undefined) => settle(async () => { (el as HT
 const go = (hash: string) => settle(async () => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')) })
 
 const job = (id: string, over: Partial<Job>): Job => ({
-  id, platform: 'wanted', company: `회사${id}`, title: `공고 ${id}`, role: 'pm_po', career: 'new', location: '서울', domain: 'fintech',
+  id, platform: 'wanted', company: `회사${id}`, title: `공고 ${id}`, role: 'pm_po', career: 'new', location: '서울', domain: 'fintech', deadline: '2099-12-31',
   url: `https://example.com/${id}`, content: '본문', postedAt: '2026-12-01T09:00:00+09:00', collectedAt: '2026-12-01T09:00:00+09:00', hidden: false, ...over,
 })
 
@@ -149,6 +149,95 @@ describe('검색', () => {
 
     await go('#/jobs?career=intern')
     expect(box.textContent).toContain('고른 조건에 맞는 공고가 없어요')
+  })
+})
+
+describe('마감일 있는 공고 / 상시 채용 / 마감된 공고 탭', () => {
+  const jobs = [
+    job('d1', {}), job('d2', { career: 'intern' }),
+    job('a1', { deadline: undefined, title: '결제 기획' }), job('a2', { deadline: undefined, career: 'intern' }), job('a3', { deadline: undefined }),
+    job('flag', { deadline: undefined, recruitClosed: true }), // 마감일 없이 마감 처리한 공고
+    job('soon', { deadline: '2099-01-01', recruitClosed: true, career: 'intern' }),
+  ]
+  const tabs = () => [...box.querySelectorAll<HTMLAnchorElement>('.tabs a')]
+  const tabTexts = () => tabs().map((a) => a.textContent)
+  const current = () => box.querySelector('.tabs [aria-current="page"]')!.textContent
+
+  it('진행 중 공고는 마감일에 따라 두 탭에, 마감된 공고는 마감 탭에만 있어요', async () => {
+    useJobs(jobs, { lastCollectAt: '2026-12-19T07:00:00+09:00' })
+    await show(createElement(Jobs))
+    expect(tabTexts()).toEqual(['마감일 있는 공고2', '상시 채용3', '마감된 공고2'])
+    expect(current()).toBe('마감일 있는 공고2')
+    expect(titles()).toEqual(['d1', 'd2'])
+    await go(tabs()[1]!.getAttribute('href')!)
+    expect(window.location.hash).toBe('#/jobs?tab=always')
+    expect(titles()).toEqual(['a1', 'a2', 'a3'])
+    await go(tabs()[2]!.getAttribute('href')!)
+    expect(window.location.hash).toBe('#/jobs?tab=closed')
+    expect(titles()).toEqual(['flag', 'soon'])
+    expect(box.textContent).not.toContain('마감 뒤 30일')
+    expect(box.querySelector('.list-foot')!.textContent).toContain('마지막 갱신')
+    expect(box.querySelector('.closed-head')).toBeNull()
+  })
+
+  it('마감 탭은 최근 마감 먼저이고, 마감 30일이 지난 공고는 빠져요', async () => {
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+    useJobs([job('old', { deadline: day(10) }), job('gone', { deadline: day(40) }), job('recent', { deadline: day(3) })])
+    window.location.hash = '#/jobs?tab=closed'
+    await show(createElement(Jobs))
+    expect([...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href'))).toEqual(['#/jobs/recent', '#/jobs/old'])
+    expect(tabTexts()[2]).toBe('마감된 공고2')
+  })
+
+  it('탭을 바꾸면 필터·검색은 남고 1쪽이에요. 건수는 필터·검색을 적용해요', async () => {
+    useJobs(jobs)
+    await show(createElement(Jobs))
+    await go('#/jobs?career=intern&page=2')
+    expect(tabTexts()).toEqual(['마감일 있는 공고1', '상시 채용1', '마감된 공고1'])
+    expect(tabs().map((a) => a.getAttribute('href'))).toEqual(['#/jobs?career=intern', '#/jobs?tab=always&career=intern', '#/jobs?tab=closed&career=intern'])
+    await go('#/jobs?tab=always&q=%EA%B2%B0%EC%A0%9C')
+    expect(tabTexts()).toEqual(['마감일 있는 공고0', '상시 채용1', '마감된 공고0'])
+    expect(titles()).toEqual(['a1'])
+    await type('')
+    expect(window.location.hash).toBe('#/jobs?tab=always')
+    await openFilter('경력')
+    expect([...box.querySelectorAll('.dfilter-panel label')].map((l) => l.textContent)).toEqual(['인턴1', '신입2', '경력0', '경력무관0'])
+    await click(option('인턴'))
+    expect(window.location.hash).toBe('#/jobs?tab=always&career=intern')
+    await click(button('모두 지우기'))
+    expect(window.location.hash).toBe('#/jobs?tab=always')
+  })
+
+  it.each(['always', 'closed'])('쪽 번호 링크가 %s 탭을 유지해요', async (tab) => {
+    useJobs(Array.from({ length: 12 }, (_, i) => job(`p${i}`, { deadline: undefined, recruitClosed: tab === 'closed' })))
+    window.location.hash = `#/jobs?tab=${tab}`
+    await show(createElement(Jobs))
+    expect(box.querySelector('.pager a[aria-label="다음"]')!.getAttribute('href')).toBe(`#/jobs?tab=${tab}&page=2`)
+  })
+
+  it.each([
+    ['#/jobs', job('a', { deadline: undefined }), '마감일 있는 공고가 아직 없어요'],
+    ['#/jobs?tab=always', job('d', {}), '상시 채용 공고가 아직 없어요'],
+    ['#/jobs?tab=closed', job('d', {}), '마감된 공고가 아직 없어요'],
+  ])('%s 탭이 비면 빈 상태를 안내해요', async (hash, only, message) => {
+    useJobs([only])
+    window.location.hash = hash
+    await show(createElement(Jobs))
+    expect(box.textContent).toContain(message)
+    expect(box.textContent).not.toContain('고른 조건에 맞는')
+  })
+
+  it('표 보기도 탭별로 나뉘고 구분 줄이 없어요. 상시 탭의 마감 열은 모두 "상시"예요', async () => {
+    useJobs(jobs)
+    localStorage.setItem('aha:view:jobs', 'table')
+    window.location.hash = '#/jobs?tab=always'
+    await show(createElement(Jobs))
+    const dday = () => [...box.querySelectorAll('tbody .dday')].map((d) => d.textContent)
+    expect(dday()).toEqual(['상시', '상시', '상시'])
+    await go('#/jobs?tab=closed')
+    expect(dday()).toEqual(['마감', '마감'])
+    expect(box.querySelector('tr.group')).toBeNull()
+    localStorage.clear()
   })
 })
 
