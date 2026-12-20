@@ -10,10 +10,10 @@ import './styles/theme-inflearn.css'
 import './styles/proto.css'
 import './styles/notifications.css'
 
-// 이전 운영 검수 링크도 별도 검수 환경으로 보내 운영 DB 편집을 막아요.
-const qaUrl = import.meta.env.VITE_QA_URL as string | undefined
-if (qaUrl && new URLSearchParams(window.location.search).get('analytics') === 'off') {
-  const target = new URL(qaUrl)
+// 이전 운영 개발계 링크도 별도 개발계 환경으로 보내 운영 DB 편집을 막아요.
+const devUrl = import.meta.env.VITE_DEV_URL as string | undefined
+if (devUrl && new URLSearchParams(window.location.search).get('analytics') === 'off') {
+  const target = new URL(devUrl)
   target.search = window.location.search
   target.hash = window.location.hash
   window.location.replace(target.href)

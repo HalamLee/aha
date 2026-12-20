@@ -90,7 +90,7 @@ export default function App() {
     <>
       <a className="sr-only" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus() }}>본문으로 건너뛰기</a>
       {mode === 'demo' && <ProtoBand />}
-      {mode === 'live' && import.meta.env.VITE_APP_ENV === 'preview' && <div className="proto-band" role="status">검수 환경 · 운영과 분리된 테스트 데이터예요.</div>}
+      {mode === 'live' && import.meta.env.VITE_APP_ENV === 'preview' && <div className="proto-band" role="status">개발계 환경 · 운영과 분리된 테스트 데이터예요.</div>}
       <Header path={route.path} />
       <main id="main" tabIndex={-1} style={{ outline: 'none' }}>{screen.el}</main>
       <Footer />

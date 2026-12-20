@@ -1,4 +1,4 @@
-> **2026-12-19 환경 분리:** 운영 `aha-sesac`과 검수 `aha-sesac-qa`는 별도 Vercel 프로젝트·Neon DB·OAuth 클라이언트·인증 비밀 키를 사용해요. 검수는 분석 꺼짐·운영 키 없음, `VITE_APP_ENV=preview`로 검수 띠 표시. 각 프로젝트 Production 슬롯에만 해당 DB 연결. 기존 운영 검수 쿼리는 새 검수 주소로 이동. 아래의 과거 "검수 URL도 운영 DB 공유" 설명은 이 결정으로 대체해요.
+> **2026-12-19 환경 분리:** 운영 `aha-sesac`과 개발계 `aha-sesac-dev`는 별도 Vercel 프로젝트·Neon DB·OAuth 클라이언트·인증 비밀 키를 사용해요. 개발계는 분석 꺼짐·운영 키 없음, `VITE_APP_ENV=preview`로 개발계 띠 표시. 각 프로젝트 Production 슬롯에만 해당 DB 연결. 기존 운영 개발계 쿼리는 새 개발계 주소로 이동. 아래의 과거 "개발계 URL도 운영 DB 공유" 설명은 이 결정으로 대체해요.
 
 > **2026-12-19 사용자 결정 변경:** 채용공고 홈 카드·목록·상세는 비로그인과 승인 대기도 열람할 수 있어요. 숨김·삭제 공고는 공개하지 않으며 스크랩은 기존 로그인·프로필·승인 권한을 유지해요. 아래의 과거 채용 잠금 규칙보다 이 결정이 우선해요.
 
@@ -703,24 +703,24 @@ pnpm dev          # 지금처럼 데모 모드(5190)
 
 ### 현재 환경 구성 (2026-12-19)
 
-| 항목 | 운영 | 검수 |
+| 항목 | 운영 | 개발계 |
 |---|---|---|
-| Vercel 프로젝트 | `aha-sesac` | `aha-sesac-qa` |
-| 주소 | `https://aha-sesac.vercel.app` | `https://aha-sesac-qa.vercel.app` |
+| Vercel 프로젝트 | `aha-sesac` | `aha-sesac-dev` |
+| 주소 | `https://aha-sesac.vercel.app` | `https://aha-sesac-dev.vercel.app` |
 | Neon DB | `aha-sesac-db` | `aha-sesac-qa-db` |
 | 빌드 | `VITE_APP_MODE=live` | `VITE_APP_MODE=live` |
-| 환경 표시 | `VITE_APP_ENV=production` | `VITE_APP_ENV=preview`(검수 띠) |
+| 환경 표시 | `VITE_APP_ENV=production` | `VITE_APP_ENV=preview`(개발계 띠) |
 | 이용 통계 | 켜짐, 운영 GA4·`aha-prod` 키 | 꺼짐, 두 분석 키 없음 |
 | 인증 | 운영 OAuth 클라이언트·인증 비밀 키 | 별도 OAuth 클라이언트·별도 인증 비밀 키 |
 | DB·서버 변수 적용 범위 | 해당 프로젝트 Production | 해당 프로젝트 Production |
 
-Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻이에요. 검수 프로젝트의 Production도 별도 검수 DB를 사용해요. 각 프로젝트의 Preview 슬롯에는 실제 DB를 연결하지 않아요.
+Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻이에요. 개발계 프로젝트의 Production도 별도 개발계 DB를 사용해요. 각 프로젝트의 Preview 슬롯에는 실제 DB를 연결하지 않아요.
 
-운영에만 `VITE_QA_URL=https://aha-sesac-qa.vercel.app`을 넣어요. 기존 운영 `?analytics=off` 링크는 새 검수 주소로 이동하며, 검수 프로젝트에는 이 변수를 넣지 않아요.
+운영에만 `VITE_DEV_URL=https://aha-sesac-dev.vercel.app`을 넣어요. 기존 운영 `?analytics=off` 링크는 새 개발계 주소로 이동하며, 개발계 프로젝트에는 이 변수를 넣지 않아요.
 
-사용자가 가입한 첫 계정은 두 DB에 각각 `ADMIN`으로 지정했어요. 검수에는 그 계정의 `user`·Google `account` 연결·`member` 역할만 준비했고, 토큰·비밀번호는 복사하지 않았어요. 세션·글·댓글·프로필·사진도 복사하지 않았으므로 검수에서는 별도로 로그인하고 프로필을 등록해요. 이후의 회원 가입·권한 변경·콘텐츠 편집은 환경별로 독립적이에요.
+사용자가 가입한 첫 계정은 두 DB에 각각 `ADMIN`으로 지정했어요. 개발계에는 그 계정의 `user`·Google `account` 연결·`member` 역할만 준비했고, 토큰·비밀번호는 복사하지 않았어요. 세션·글·댓글·프로필·사진도 복사하지 않았으므로 개발계에서는 별도로 로그인하고 프로필을 등록해요. 이후의 회원 가입·권한 변경·콘텐츠 편집은 환경별로 독립적이에요.
 
-아래 체크리스트는 환경을 다시 구성할 때 참고하는 절차예요. 실제 상태 확인은 [QA의 환경 분리 검수](QA.md#55-운영검수-환경-분리-검수)를 따릅니다.
+아래 체크리스트는 환경을 다시 구성할 때 참고하는 절차예요. 실제 상태 확인은 [QA의 환경 분리 검수](QA.md#55-운영개발계-환경-분리-검수)를 따릅니다.
 
 **① Vercel 새 프로젝트(주소부터 정해야 구글 설정을 할 수 있어요)**
 - [ ] 이름: **`aha-sesac`** 확정 → `https://aha-sesac.vercel.app` [사용자 결정, 2026-12-19]. 이미 쓰이고 있으면 코디네이터가 비슷한 이름을 사용자에게 제안하고, 정해진 실제 주소를 아래 값에 써요.
@@ -755,9 +755,9 @@ Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻�
 | (P1) `CRON_SECRET` | 긱뉴스 크론용 | 비밀 |
 | `VITE_GA4_ID` | ⑥의 GA4 측정 ID(`G-`로 시작) [사용자 결정, 2026-12-19] | 공개 값(브라우저에 보임) |
 | `VITE_AMPLITUDE_KEY` | ⑦의 Amplitude **`aha-prod`** 프로젝트 API Key | 공개 값. **Secret Key는 절대 넣지 않음** |
-| `VITE_ANALYTICS_ENABLED` | 운영은 `true`, 검수는 `false` | 아님 |
-| `VITE_APP_ENV` | 운영은 `production`, 검수는 `preview` | 아님 |
-| `VITE_QA_URL` | 운영에만 검수 주소 지정. 검수에는 넣지 않음 | 아님 |
+| `VITE_ANALYTICS_ENABLED` | 운영은 `true`, 개발계는 `false` | 아님 |
+| `VITE_APP_ENV` | 운영은 `production`, 개발계는 `preview` | 아님 |
+| `VITE_DEV_URL` | 운영에만 개발계 주소 지정. 개발계에는 넣지 않음 | 아님 |
 
 - [ ] 데모 프로젝트 `aha-prototype`에는 `VITE_APP_MODE=demo`만(또는 비움). 서버 변수도, **분석 변수도 넣지 않아요**(넣어도 데모 모드에서는 코드가 꺼 둬요, 5.5절).
 - [ ] 새 프로젝트의 **Preview에는 아무 값도 넣지 않아요**(미리보기는 데모로 빌드되고 실제 DB·분석 데이터를 건드리지 않게).
@@ -765,7 +765,7 @@ Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻�
 
 **⑤ 첫 배포 뒤**
 - [ ] `<새 주소>/api/health` 200, `<새 주소>/api/a/b` JSON 404.
-- [ ] 구글로 처음 가입 → 해당 DB에서 `member.role=ADMIN` 직접 지정 → 화면을 새로고침해 관리자 표시 확인. `ADMIN_EMAILS`는 사용하지 않아요. 운영과 검수에서 각각 확인해요.
+- [ ] 구글로 처음 가입 → 해당 DB에서 `member.role=ADMIN` 직접 지정 → 화면을 새로고침해 관리자 표시 확인. `ADMIN_EMAILS`는 사용하지 않아요. 운영과 개발계에서 각각 확인해요.
 - [ ] 되돌리기 방법 확인: Vercel Instant Rollback(Hobby는 바로 전 배포로만). DB는 함께 안 돌아가요.
 - [ ] GA4 실시간 보고서와 Amplitude `aha-prod` 사용자 조회에 내 방문이 보이는지(8.3의 10).
 

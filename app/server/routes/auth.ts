@@ -39,7 +39,7 @@ export function authRoutes(auth: Auth, appUrl: string): Hono {
     if (body?.provider !== 'google') {
       return fail(c, 400, 'bad_request', 'provider must be google');
     }
-    // 임의의 돌아갈 주소는 받지 않고, 검수 여부로 같은 사이트의 고정 주소만 정한다.
+    // 임의의 돌아갈 주소는 받지 않고, 개발계 여부로 같은 사이트의 고정 주소만 정한다.
     const target = body.analytics === 'off'
       ? { ...SIGN_IN, callbackURL: '/?analytics=off#/login', errorCallbackURL: '/?analytics=off' }
       : SIGN_IN;

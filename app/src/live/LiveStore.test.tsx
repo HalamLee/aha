@@ -144,7 +144,7 @@ it('연결이 끊기면 SPEC 문구로 알리고 입력을 그대로 둬요', as
   expect($<HTMLInputElement>('#tt').value).toBe('쓰던 제목')
 })
 
-it('검수 URL에서 로그인 실패 후에도 analytics=off를 유지한다', async () => {
+it('개발계 URL에서 로그인 실패 후에도 analytics=off를 유지한다', async () => {
   server.signedIn = false
   window.history.replaceState(null, '', '/?analytics=off&error=access_denied')
   await open('/login')

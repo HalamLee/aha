@@ -67,7 +67,7 @@ describe('켜기 조건', () => {
     ['aha-sesac.vercel.app', true],
     ['aha-sesac-abc-halamlees-projects.vercel.app', false],
     ['aha-sesac-halamlees-projects.vercel.app', false],
-    ['aha-sesac-qa.vercel.app', false],
+    ['aha-sesac-dev.vercel.app', false],
     ['aha-prototype-zeta.vercel.app', false],
   ])('운영 키는 %s에서 수집 여부가 %s예요', async (hostname, allowed) => {
     const actualWindow = window
@@ -87,7 +87,7 @@ describe('켜기 조건', () => {
     if (!allowed) expect(gtagCalls()).toEqual([])
   })
 
-  it('검수 URL에서는 SDK를 불러오지 않고 같은 브라우저의 일반 URL에서는 수집해요', async () => {
+  it('개발계 URL에서는 SDK를 불러오지 않고 같은 브라우저의 일반 URL에서는 수집해요', async () => {
     window.history.replaceState(null, '', '/?analytics=off')
     let a = await load()
     a.pageView('/jobs')

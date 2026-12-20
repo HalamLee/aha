@@ -107,7 +107,7 @@ describe('로그인 주소', () => {
     expect((await pool.query('select 1 from "user"')).rowCount).toBe(0);
   });
 
-  it.each([undefined, 'off', 'invalid'])('로그인 성공과 취소는 시작 URL의 검수 여부(%s)를 유지한다', async (analytics) => {
+  it.each([undefined, 'off', 'invalid'])('로그인 성공과 취소는 시작 URL의 개발계 여부(%s)를 유지한다', async (analytics) => {
     const { call } = openApp(pool);
     const start = async () => {
       const response = await call('/api/auth/sign-in/social', {
