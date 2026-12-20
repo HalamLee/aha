@@ -231,9 +231,8 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
     return c.json(body);
   };
 
-  // 강사·매니저 신청은 운영진 Slack 채널에 알린다. 응답 뒤에 보내서 Slack이 실패해도 가입 신청은 그대로 성공한다.
+  // 가입(강사·매니저는 신청)은 운영진 Slack 채널에 알린다. 응답 뒤에 보내서 Slack이 실패해도 가입은 그대로 성공한다.
   const notifySignup = (userId: string, type: UserType) => {
-    if (type === 'STUDENT') return;
     notifyLater(deps.slack, 'signup', async () => {
       const { rows } = await pool.query<{ name: string; email: string }>(
         `select m.real_name as name, u.email from member m join "user" u on u.id = m.user_id where m.user_id = $1`,

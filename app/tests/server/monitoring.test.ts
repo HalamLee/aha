@@ -128,7 +128,7 @@ describe('문의/건의 새 글 Slack 알림', () => {
   });
 });
 
-describe('강사·매니저 가입 신청 Slack 알림', () => {
+describe('가입 Slack 알림', () => {
   const consent = (world: ReturnType<typeof openApp>, cookie: string, type: string) =>
     world.call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type, name: '윤하늘' } });
 
@@ -145,11 +145,22 @@ describe('강사·매니저 가입 신청 Slack 알림', () => {
     ]);
   });
 
-  it('거절 뒤 다시 신청해도 보내고, 수강생 가입은 보내지 않는다', async () => {
+  it('수강생 가입은 회원 관리 링크와 함께 보낸다', async () => {
+    const slack = fakeSlack();
+    const world = openApp(pool, { slack: slack.send, stage: 'development' });
+    const { cookie } = await world.join('student@example.com', { consented: false, profile: false });
+    expect((await consent(world, cookie, 'STUDENT')).status).toBe(200);
+    await vi.waitFor(() => expect(slack.sent).toHaveLength(1));
+    expect(blockTexts(slack.sent[0]!)).toEqual([
+      { type: 'plain_text', text: '[개발계] 수강생 가입', emoji: false },
+      { type: 'plain_text', text: '이름: 윤하늘\n이메일: student@example.com\n구분: 수강생', emoji: false },
+      { type: 'mrkdwn', text: `<${APP_URL}/admin/members|회원 관리 보기>` },
+    ]);
+  });
+
+  it('거절 뒤 다시 신청해도 보낸다', async () => {
     const slack = fakeSlack();
     const world = openApp(pool, { slack: slack.send });
-    const student = await world.join('student@example.com', { consented: false, profile: false });
-    expect((await consent(world, student.cookie, 'STUDENT')).status).toBe(200);
     const rejected = await world.join('again@example.com', { type: 'INSTRUCTOR', approval: 'rejected', profile: false });
     await pool.query('update member set real_name = $2 where user_id = $1', [rejected.id, '윤하늘']);
     expect((await world.call('/api/me/type', { method: 'POST', cookie: rejected.cookie, body: { type: 'MANAGER' } })).status).toBe(200);
