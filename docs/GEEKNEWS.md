@@ -4,7 +4,7 @@
 
 - Vercel Cron이 `GET /api/cron/geeknews`를 매일 `22:00 UTC`(한국 시각 다음 날 07:00)에 호출한다. Vercel 요금제에 따라 정시가 아니라 해당 시간대 안에 실행될 수 있다.
 - `aha-sesac-dev`의 Production 환경에 서버 전용 `CRON_SECRET`을 등록한다. Vercel이 `Authorization: Bearer <CRON_SECRET>`을 붙인다. 값을 소스·로그·브라우저에 넣지 않는다.
-- `APP_URL`과 요청 origin이 모두 `https://aha-sesac-dev.vercel.app`이어야 한다. 운영·데모·Preview 호스트에서는 수집하지 않는다. `dev` push로만 개발계에 배포한다.
+- `APP_URL`은 `https://aha-sesac-dev.vercel.app`이어야 한다. 요청 origin은 이 개발계 주소 또는 Vercel Production의 `VERCEL_URL`로 주입한 해당 배포 고유 주소만 허용한다. 실제 Vercel Cron은 고유 배포 주소로 요청한다. Preview 환경에서는 고유 주소를 주입하지 않으며 운영·데모에서도 수집하지 않는다. `dev` push로만 개발계에 배포한다.
 - 첫 수집을 확인하려면 배포 후 같은 주소에 위 인증 헤더로 GET 요청한다. 관리자 화면에 수동 버튼은 이번 범위에 추가하지 않았다.
 
 ## 데이터와 실패 처리

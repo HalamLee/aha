@@ -61,6 +61,29 @@ describe('개발계 cron 인증', () => {
     }
     expect(fetcher).not.toHaveBeenCalled();
   });
+  it('서버가 전달한 Production 배포 고유 origin에서도 예약 수집한다', async () => {
+    vi.stubGlobal('fetch', mockFeed());
+    const origin = 'https://aha-sesac-production-deployment.vercel.app';
+    const app = createApp({ pool, env: { ...testEnv, APP_URL: DEVELOPMENT_URL }, cronSecret: 'test-secret', cronDeploymentOrigin: origin });
+    const response = await app.request(`${origin}/api/cron/geeknews`, { headers: { authorization: 'Bearer test-secret' } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ inserted: 1 });
+  });
+  it('Production 고유 origin이 있어도 다른 Preview 주소와 운영 APP_URL은 수집하지 않는다', async () => {
+    const fetcher = mockFeed(); vi.stubGlobal('fetch', fetcher);
+    const origin = 'https://aha-sesac-production-deployment.vercel.app';
+    for (const [appUrl, requestUrl] of [[DEVELOPMENT_URL, 'https://aha-sesac-preview.vercel.app'], ['https://aha-sesac.vercel.app', origin]]) {
+      const app = createApp({ pool, env: { ...testEnv, APP_URL: appUrl! }, cronSecret: 'test-secret', cronDeploymentOrigin: origin });
+      expect((await app.request(`${requestUrl}/api/cron/geeknews`, { headers: { authorization: 'Bearer test-secret' } })).status).toBe(404);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it('Preview에는 배포 고유 origin을 전달하지 않아 유효한 bearer로도 수집할 수 없다', async () => {
+    const fetcher = mockFeed(); vi.stubGlobal('fetch', fetcher);
+    const app = createApp({ pool, env: { ...testEnv, APP_URL: DEVELOPMENT_URL }, cronSecret: 'test-secret' });
+    expect((await app.request('https://aha-sesac-preview.vercel.app/api/cron/geeknews', { headers: { authorization: 'Bearer test-secret' } })).status).toBe(404);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
   it('세션 없이 올바른 bearer만 수집하고 결과를 반환한다', async () => {
     vi.stubGlobal('fetch', mockFeed());
     const app = createApp({ pool, env: { ...testEnv, APP_URL: DEVELOPMENT_URL }, cronSecret: 'test-secret' });

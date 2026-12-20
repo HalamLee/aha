@@ -69,6 +69,8 @@ export interface AppDeps {
   pool: Pool;
   env: AuthEnv;
   cronSecret?: string;
+  /** Vercel Production이 예약 실행에 사용하는 이 배포의 고유 origin. 서버 설정만 전달한다. */
+  cronDeploymentOrigin?: string;
   /** 서버 오류 수집(SENTRY_DSN이 있을 때만) */
   monitor?: Monitor;
   /** Slack 알림(SLACK_WEBHOOK_URL이 있을 때만) */
@@ -79,7 +81,7 @@ export interface AppDeps {
   sentryHookSecret?: string;
 }
 
-export function createApp({ pool, env, cronSecret, monitor, slack, stage = 'local', sentryHookSecret }: AppDeps): Hono<AppEnv> {
+export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor, slack, stage = 'local', sentryHookSecret }: AppDeps): Hono<AppEnv> {
   const appUrl = env.APP_URL;
   const auth = createAuth(pool, env);
   const deps: RouteDeps = { pool, auth, appUrl, slack, stage };
@@ -131,7 +133,8 @@ export function createApp({ pool, env, cronSecret, monitor, slack, stage = 'loca
   // Vercel 예약 요청은 세션 쿠키가 없으므로 별도 비밀 값으로 확인한다.
   app.get('/api/cron/geeknews', async (c) => {
     if (c.req.method !== 'GET') return c.json({ error: { code: 'method_not_allowed' } }, 405);
-    if (appUrl !== DEVELOPMENT_URL || new URL(c.req.url).origin !== DEVELOPMENT_URL) return c.notFound();
+    const origin = new URL(c.req.url).origin;
+    if (appUrl !== DEVELOPMENT_URL || (origin !== DEVELOPMENT_URL && origin !== cronDeploymentOrigin)) return c.notFound();
     const expected = Buffer.from(`Bearer ${cronSecret ?? ''}`);
     const supplied = Buffer.from(c.req.header('authorization') ?? '');
     if (!cronSecret?.trim() || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {

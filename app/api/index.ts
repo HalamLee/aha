@@ -40,6 +40,8 @@ async function liveApp() {
     pool: createPool(DATABASE_URL),
     env: authEnv,
     cronSecret: process.env.CRON_SECRET,
+    cronDeploymentOrigin: process.env.VERCEL_ENV === 'production' && process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}` : undefined,
     monitor,
     slack: webhook ? slackSender(webhook) : undefined,
     stage: stageOf(appEnv),
