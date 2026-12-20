@@ -387,17 +387,16 @@ describe('Clarity(화면 녹화·히트맵)', () => {
     a.track('logout')
     expect(scripts()).toBe(1)
     expect(clarityScripts().length).toBe(0)
-    expect(document.getElementById('root')!.hasAttribute('data-clarity-mask')).toBe(false)
   })
 
-  it('ID가 있으면 clarity.ms 태그를 한 번 불러오고, 화면 전체를 가려요', async () => {
+  it('ID가 있으면 clarity.ms 태그를 한 번 불러오고, 화면은 가리지 않아요', async () => {
     withRoot()
     const a = await load({ VITE_CLARITY_ID: 'abc123xyz9' })
     a.track('logout')
     a.track('logout')
     expect(clarityScripts().length).toBe(1)
     expect(clarityScripts()[0]!.getAttribute('src')).toBe('https://www.clarity.ms/tag/abc123xyz9')
-    expect(document.getElementById('root')!.getAttribute('data-clarity-mask')).toBe('true')
+    expect(document.getElementById('root')!.hasAttribute('data-clarity-mask')).toBe(false)
   })
 
   it('모양이 이상한 ID는 주소에 넣지 않아요', async () => {

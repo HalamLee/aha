@@ -250,12 +250,11 @@ const CLARITY_ID = /^[a-z0-9]{6,16}$/i
 
 /**
  * Microsoft Clarity: 클릭·스크롤·마우스 움직임을 화면 녹화·히트맵으로 봐요(ANALYTICS 4.7절).
- * - 화면 전체를 가려서(data-clarity-mask) 글자·입력 내용·이름·사진이 녹화에 남지 않게 해요. 대시보드 마스킹 설정과 따로 코드에서도 걸어 둬요.
+ * - 실명제 서비스라 화면을 일부러 가리지 않아요(사용자 결정 2026-12-21). 비밀번호 같은 민감 입력란은 Clarity가 기본으로 가려요.
  * - 사용자는 내부 회원 ID로만 구분해요(identify). 이름·이메일은 보내지 않아요.
  */
 function startClarity(id: string) {
   if (!CLARITY_ID.test(id) || typeof document === 'undefined') return
-  document.getElementById('root')?.setAttribute('data-clarity-mask', 'true')
   const w = window as unknown as { clarity?: ClarityFn }
   w.clarity = w.clarity ?? function () { (w.clarity!.q = w.clarity!.q ?? []).push(arguments) }
   const s = document.createElement('script')

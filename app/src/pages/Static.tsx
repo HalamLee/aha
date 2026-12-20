@@ -63,7 +63,7 @@ export const Privacy = () => (
 
     <h2>3. 이용 통계와 오류 수집</h2>
     <p>서비스 개선을 위해 Google Analytics 4와 Amplitude로 이용 통계를 분석해요. 회원은 무작위로 만든 내부 회원 번호로만 구분하고, 이름, 이메일, 성별, 거주 지역, 사진, 글·댓글 내용은 보내지 않아요.</p>
-    <p>화면을 어떻게 쓰는지 알아보려고 Microsoft Clarity로 클릭, 스크롤, 마우스 움직임을 기록하고, 이를 화면 녹화와 히트맵으로 분석해요. 화면에 보이는 글자, 입력한 내용, 이름, 사진은 가려서(마스킹) 저장되게 설정했고, 회원은 내부 회원 번호로만 구분해요. 이름, 이메일, 글·댓글 내용은 보내지 않아요.</p>
+    <p>화면을 어떻게 쓰는지 알아보려고 Microsoft Clarity로 클릭, 스크롤, 마우스 움직임을 기록하고, 이를 화면 녹화와 히트맵으로 분석해요. 화면에 보이는 내용(이름, 사진, 글·댓글, 프로필 등)이 녹화에 그대로 담길 수 있어요. 비밀번호 같은 민감한 입력란은 Clarity가 기본으로 가려요. 회원은 내부 회원 번호로만 구분하고, 이름과 이메일을 따로 보내지는 않아요.</p>
     <p>서비스 오류를 찾아 고치기 위해 오류가 나면 Sentry로 오류 정보(오류 문구, 발생 위치, 검색어를 뺀 화면 주소, 브라우저·기기 정보)를 보내요. 이름, 이메일, 쿠키, 글·댓글 내용, 검색어는 보내지 않고, 오류 문구 속 이메일·전화번호 같은 값은 가려서 보내요. IP 주소는 Sentry에 저장되지 않게 설정했어요. Sentry로는 화면 녹화(세션 리플레이)를 하지 않아요.</p>
 
     <h2>4. 제3자 제공</h2>
@@ -76,7 +76,7 @@ export const Privacy = () => (
       [<>Neon Inc. (<a href="mailto:privacy@neon.tech">privacy@neon.tech</a>)</>, '데이터베이스 운영', '싱가포르', '1장의 회원 정보, 글·댓글', '탈퇴 또는 위탁 계약 종료 시까지'],
       [<>Google LLC (<Out href="https://support.google.com/policies/contact/general_privacy_form">개인정보 문의 양식</Out>)</>, '이용 통계 분석(Google Analytics 4)', '미국', '내부 회원 번호, 이용 기록, 쿠키·기기 정보', 'GA4 14개월'],
       [<>Amplitude, Inc. (<a href="mailto:privacy@amplitude.com">privacy@amplitude.com</a>)</>, '이용 통계 분석', '미국', '내부 회원 번호, 이용 기록, 기기 정보', '서비스 종료 또는 위탁 계약 종료 시까지'],
-      [<>Microsoft Corporation (<Out href="https://privacy.microsoft.com/ko-kr/privacystatement">개인정보처리방침</Out>)</>, '이용 화면 분석(Microsoft Clarity)', '미국 등 Microsoft 서버', '내부 회원 번호, 클릭·스크롤·마우스 움직임 기록, 글자를 가린 화면 녹화, 쿠키·기기 정보', '녹화 30일, 집계 13개월'],
+      [<>Microsoft Corporation (<Out href="https://privacy.microsoft.com/ko-kr/privacystatement">개인정보처리방침</Out>)</>, '이용 화면 분석(Microsoft Clarity)', '미국 등 Microsoft 서버', '내부 회원 번호, 클릭·스크롤·마우스 움직임 기록, 화면 녹화, 쿠키·기기 정보', '녹화 30일, 집계 13개월'],
       [<>Functional Software, Inc. (Sentry, <a href="mailto:compliance@sentry.io">compliance@sentry.io</a>)</>, '서비스 오류 수집·분석', '미국', '오류 정보(오류 문구, 발생 위치, 화면 주소, 브라우저·기기 정보)', '30일(2027년 1월 3일까지의 체험 기간에 생긴 기록은 최대 90일)'],
       [<>Slack Technologies, LLC (<a href="mailto:privacy@slack.com">privacy@slack.com</a>)</>, '운영진 알림 전달(문의/건의 새 글, 가입·가입 신청, 서비스 오류)', '미국', '문의/건의 글의 작성자 이름, 제목, 내용, 글 링크 / 가입·가입 신청한 사람의 이름, 이메일, 회원 구분', '운영진이 지우거나 Slack 워크스페이스의 보관 기간이 지날 때까지'],
     ]} />
