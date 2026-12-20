@@ -190,3 +190,10 @@ it('이미지 공고 수정 주소를 바로 열면 상세의 원문 본문을 �
   expect($<HTMLTextAreaElement>('#jf-content').value).toBe('원문')
   expect($<HTMLTextAreaElement>('#jf-images').value).toBe('https://i.ibb.co/a.png')
 })
+
+it('구글에서 /login으로 돌아온 로그인한 사람은 로그인 화면에 남지 않아요', async () => {
+  await open('/login')
+  for (let i = 0; i < 4; i++) await hop()
+  expect(window.location.pathname).not.toBe('/login')
+  expect($('#main').textContent).not.toContain('구글 계정으로 시작해요')
+})

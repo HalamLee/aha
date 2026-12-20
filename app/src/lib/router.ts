@@ -61,9 +61,11 @@ export function useRoute(): Route {
   const [route, setRoute] = useState(parse)
   useEffect(() => {
     const on = () => { setRoute(parse()); window.scrollTo(0, 0) }
-    const query = () => setRoute(parse())
+    const query = () => setRoute((prev) => { const next = parse(); return next.href === prev.href ? prev : next })
     window.addEventListener('popstate', on)
     window.addEventListener(QUERY_EVENT, query)
+    // 주소 알림은 바로 와서, 안쪽 화면의 효과(로그인 화면의 이동 등)가 여기서 듣기 전에 옮겼을 수 있어요
+    query()
     return () => { window.removeEventListener('popstate', on); window.removeEventListener(QUERY_EVENT, query) }
   }, [])
   return route
