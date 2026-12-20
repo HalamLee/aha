@@ -1,4 +1,4 @@
-> **2026-12-19 환경 분리:** 운영 `aha-sesac`과 개발계 `aha-sesac-dev`는 별도 Vercel 프로젝트·Neon DB·OAuth 클라이언트·인증 비밀 키를 사용해요. 개발계는 분석 꺼짐·운영 키 없음, `VITE_APP_ENV=preview`로 개발계 띠 표시. 각 프로젝트 Production 슬롯에만 해당 DB 연결. 기존 운영 개발계 쿼리는 새 개발계 주소로 이동. 아래의 과거 "개발계 URL도 운영 DB 공유" 설명은 이 결정으로 대체해요.
+> **2026-12-19 환경 분리:** 운영 `aha-sesac`과 개발계 `aha-sesac-dev`는 별도 Vercel 프로젝트·Neon DB·OAuth 클라이언트·인증 비밀 키를 사용해요. 개발계는 전용 수집처(GA4 `아하 개발계`·Amplitude `aha-dev`)로 분석·운영 키 없음, `VITE_APP_ENV=preview`로 개발계 띠 표시. 각 프로젝트 Production 슬롯에만 해당 DB 연결. 기존 운영 개발계 쿼리는 새 개발계 주소로 이동. 아래의 과거 "개발계 URL도 운영 DB 공유" 설명은 이 결정으로 대체해요.
 
 > **2026-12-19 사용자 결정 변경:** 채용공고 홈 카드·목록·상세는 비로그인과 승인 대기도 열람할 수 있어요. 숨김·삭제 공고는 공개하지 않으며 스크랩은 기존 로그인·프로필·승인 권한을 유지해요. 아래의 과거 채용 잠금 규칙보다 이 결정이 우선해요.
 
@@ -755,7 +755,7 @@ Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻�
 | (P1) `CRON_SECRET` | 긱뉴스 크론용 | 비밀 |
 | `VITE_GA4_ID` | ⑥의 GA4 측정 ID(`G-`로 시작) [사용자 결정, 2026-12-19] | 공개 값(브라우저에 보임) |
 | `VITE_AMPLITUDE_KEY` | ⑦의 Amplitude **`aha-prod`** 프로젝트 API Key | 공개 값. **Secret Key는 절대 넣지 않음** |
-| `VITE_ANALYTICS_ENABLED` | 운영은 `true`, 개발계는 `false` | 아님 |
+| `VITE_ANALYTICS_ENABLED` | 운영·개발계 모두 `true`(키는 서로 달라요) | 아님 |
 | `VITE_APP_ENV` | 운영은 `production`, 개발계는 `preview` | 아님 |
 | `VITE_DEV_URL` | 운영에만 개발계 주소 지정. 개발계에는 넣지 않음 | 아님 |
 
@@ -778,7 +778,7 @@ Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻�
 
 **⑦ Amplitude (A 단계에서 배포 전에, ANALYTICS 9.2절 순서 그대로)** [사용자 결정, 2026-12-19]
 - [ ] 조직 만들기, 데이터 저장 지역 **US**(처음에만 고를 수 있음. 처리방침에 적음).
-- [ ] 프로젝트 두 개: **`aha-prod`**(운영 → `VITE_AMPLITUDE_KEY` Production 값), **`aha-dev`**(로컬 확인용 → 개발자 `.env.local`에만).
+- [ ] 프로젝트 두 개: **`aha-prod`**(운영 → `VITE_AMPLITUDE_KEY` Production 값), **`aha-dev`**(개발계 배포와 로컬 확인용).
 - [ ] 각 프로젝트 시간대 Asia/Seoul. **API Key만** 쓰고 Secret Key는 복사하지 않아요.
 
 ---

@@ -11,7 +11,7 @@
 ## 배포
 
 - `HalamLee/aha`에 연결된 세 Vercel 프로젝트가 자동 배포한다. 모두 Root Directory는 `app`이다.
-- 개발계: `dev` push → `aha-sesac-dev` → `https://aha-sesac-dev.vercel.app`, live 모드·별도 개발계 DB·분석 꺼짐.
+- 개발계: `dev` push → `aha-sesac-dev` → `https://aha-sesac-dev.vercel.app`, live 모드·별도 개발계 DB·분석은 개발계 전용 수집처(GA4 `아하 개발계`, Amplitude `aha-dev`)로만.
 - 운영: `main` 병합 → `aha-sesac` → `https://aha-sesac.vercel.app`, live 모드·운영 DB·정식 운영 호스트에서만 분석 수집.
 - 데모: `main` 병합 → `aha-prototype` → `https://aha-prototype-zeta.vercel.app`, demo 모드·분석 꺼짐·실제 DB 없음.
 - `app/vercel.json`의 빌드는 타입 검사 → 테스트 → 해당 환경 마이그레이션 → 화면 빌드 순서다. 실패하면 원인을 해결하고 다시 push한다. 검증을 건너뛰어 배포하지 않는다.
