@@ -27,7 +27,7 @@ async function liveApp() {
   // 하나라도 없거나 모양이 틀리면 이름만 알리고 멈춘다(값은 로그에 남지 않는다).
   const env = readEnv(['DATABASE_URL', 'APP_URL', 'BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']);
   const { DATABASE_URL, ...authEnv } = env;
-  return createApp({ pool: createPool(DATABASE_URL), env: authEnv });
+  return createApp({ pool: createPool(DATABASE_URL), env: authEnv, cronSecret: process.env.CRON_SECRET });
 }
 
 export default readAppMode() === 'live' ? await liveApp() : offApp();

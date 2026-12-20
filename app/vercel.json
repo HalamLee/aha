@@ -3,6 +3,7 @@
   "framework": "vite",
   "buildCommand": "pnpm typecheck && pnpm run test --maxWorkers=2 && pnpm migrate --deploy && pnpm build",
   "fluid": true,
+  "crons": [{ "path": "/api/cron/geeknews", "schedule": "0 22 * * *" }],
   "regions": ["sin1"],
   "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }],
   "headers": [

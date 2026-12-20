@@ -14,6 +14,8 @@
  * 경로를 바꾸면 BEFORE_CONSENT·BODY_LIMITS의 글자도 함께 바꿔야 한다(matchedRoutes의 경로 패턴과 글자 그대로 비교).
  */
 import { Hono, type Context } from 'hono';
+import { timingSafeEqual } from 'node:crypto';
+import { collectGeekNews, DEVELOPMENT_URL } from './collect/geeknews.js';
 import { bodyLimit } from 'hono/body-limit';
 import { matchedRoutes } from 'hono/route';
 import type { Pool } from 'pg';
@@ -64,9 +66,10 @@ const isFromElsewhere = (c: Context, appUrl: string): boolean =>
 export interface AppDeps {
   pool: Pool;
   env: AuthEnv;
+  cronSecret?: string;
 }
 
-export function createApp({ pool, env }: AppDeps): Hono<AppEnv> {
+export function createApp({ pool, env, cronSecret }: AppDeps): Hono<AppEnv> {
   const appUrl = env.APP_URL;
   const auth = createAuth(pool, env);
   const deps: RouteDeps = { pool, auth, appUrl };
@@ -111,6 +114,25 @@ export function createApp({ pool, env }: AppDeps): Hono<AppEnv> {
   app.get('/api/health', (c) => c.json({ ok: true }));
   app.route('/api/auth', authRoutes(auth, appUrl));
   app.all('/api/auth/*', (c) => c.notFound());
+
+  // Vercel 예약 요청은 세션 쿠키가 없으므로 별도 비밀 값으로 확인한다.
+  app.get('/api/cron/geeknews', async (c) => {
+    if (c.req.method !== 'GET') return c.json({ error: { code: 'method_not_allowed' } }, 405);
+    if (appUrl !== DEVELOPMENT_URL || new URL(c.req.url).origin !== DEVELOPMENT_URL) return c.notFound();
+    const expected = Buffer.from(`Bearer ${cronSecret ?? ''}`);
+    const supplied = Buffer.from(c.req.header('authorization') ?? '');
+    if (!cronSecret?.trim() || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+      return c.json({ error: { code: 'unauthorized' } }, 401);
+    }
+    try {
+      const result = await collectGeekNews(pool);
+      console.info(JSON.stringify({ event: 'geeknews_collected', ...result }));
+      return c.json({ ok: true, ...result });
+    } catch {
+      console.error('geeknews_collection_failed');
+      return c.json({ error: { code: 'feed_unavailable' } }, 502);
+    }
+  });
 
   // 5. 세션이 있으면 요청한 사람을 붙인다. 없으면 null이고, 주소별 검사가 막는다.
   app.use('/api/*', async (c, next) => {
