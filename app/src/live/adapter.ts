@@ -108,7 +108,8 @@ export function toComment(c: LiveComment): Comment {
 }
 
 export const toJob = (j: LiveJob): Job => ({ ...j, content: j.content ?? '' })
-export const toNews = (n: LiveNews): News => ({ ...n, content: n.content ?? '' })
+export const newsBody = (n: LiveNews) => ({ content: n.content ?? '', insight: n.insight })
+export const toNews = (n: LiveNews): News => ({ ...n, ...newsBody(n) })
 /** 스크랩할 때 저장해 둔 정보(채용: 회사·제목·마감일·링크, 소식: 매체·제목·분류·발행일·링크) */
 const toScrap = (s: LiveScrap, meId: string): Scrap => ({ userId: meId, type: s.type, targetId: s.targetId, at: s.at, ...(s.saved ? { saved: { ...s.saved } } : {}) })
 

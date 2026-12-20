@@ -10,7 +10,7 @@ import { stateOf, typeOf } from '../store/selectors'
 import type { Actions, Store } from '../store/types'
 import { api, ApiError, setApiUser } from './api'
 import { NEXT_KEY, takeNext } from './next'
-import { adapt, heartList, profileInput, toJob, toNews, toPost } from './adapter'
+import { adapt, heartList, newsBody, profileInput, toJob, toNews, toPost } from './adapter'
 import type {
   BootstrapResponse, JobResponse, LiveProfile, NewsResponse, PostResponse, SignInError, ViewResponse, HeartResponse,
 } from './contract'
@@ -89,8 +89,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number>(undefined)
   const seq = useRef(0)
-  /** 상세에서 받은 원문 본문. bootstrap에는 본문이 없어서 다시 받아도 지워지지 않게 따로 들고 있어요 */
-  const contents = useRef({ job: new Map<string, string>(), news: new Map<string, string>() })
+  /** 상세에서 받은 원문 본문과 소식 콜아웃. bootstrap에는 본문이 없어서 다시 받아도 지워지지 않게 따로 들고 있어요 */
+  const contents = useRef({ job: new Map<string, string>(), news: new Map<string, ReturnType<typeof newsBody>>() })
 
   // 화면 갱신은 모두 이 두 함수로만 해요(최신 값을 ref에서 바로 읽을 수 있게).
   const commit = useCallback((next: LiveState) => { liveRef.current = next; setLive(next) }, [])
@@ -116,7 +116,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
     const db: Db = {
       ...a.db,
       jobs: a.db.jobs.map((j) => (job.has(j.id) ? { ...j, content: job.get(j.id)! } : j)),
-      news: a.db.news.map((x) => (news.has(x.id) ? { ...x, content: news.get(x.id)! } : x)),
+      news: a.db.news.map((x) => (news.has(x.id) ? { ...x, ...news.get(x.id) } : x)),
     }
     const sameUser = liveRef.current?.sessionId === a.sessionId
     setApiUser(a.sessionId)
@@ -318,12 +318,13 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         } catch { /* 본문 없이 원문 링크만 보여요 */ }
       },
       loadNews: async (id) => {
-        if (contents.current.news.has(id)) return
+        if (contents.current.news.has(id)) return true
         try {
           const { news } = await api<NewsResponse>('GET', `/api/news/${id}`)
-          contents.current.news.set(id, news.content ?? '')
+          contents.current.news.set(id, newsBody(news))
           editDb((d) => ({ ...d, news: d.news.map((n) => (n.id === id ? toNews(news) : n)) }))
-        } catch { /* 본문 없이 원문 링크만 보여요 */ }
+          return true
+        } catch { return false }
       },
       saveJob: async (i, id) => {
         const call = () => (id ? api<JobResponse>('PUT', `/api/admin/jobs/${id}`, i) : api<JobResponse>('POST', '/api/admin/jobs', i))
@@ -333,7 +334,7 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       setJobHidden: async (id, hidden) => { await run('공고를 바꾸지', () => api('PUT', `/api/admin/jobs/${id}/hidden`, { hidden }), { local: (d) => A.setJobHidden(d, id, hidden) }) },
       saveNews: async (i, id) => {
         const call = () => (id ? api<NewsResponse>('PUT', `/api/admin/news/${id}`, i) : api<NewsResponse>('POST', '/api/admin/news', i))
-        await run('소식을 저장하지', call, { local: (d) => A.saveNews(d, i, id), done: (r) => contents.current.news.set(r.news.id, i.content) })
+        await run('소식을 저장하지', call, { local: (d) => A.saveNews(d, i, id), done: (r) => contents.current.news.set(r.news.id, newsBody(r.news)) })
       },
       deleteNews: async (id) => { await run('소식을 지우지', () => api('DELETE', `/api/admin/news/${id}`), { local: (d) => A.deleteNews(d, id) }) },
       setNewsHidden: async (id, hidden) => { await run('소식을 바꾸지', () => api('PUT', `/api/admin/news/${id}/hidden`, { hidden }), { local: (d) => A.setNewsHidden(d, id, hidden) }) },

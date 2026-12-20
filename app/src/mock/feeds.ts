@@ -39,10 +39,11 @@ export const seedJobs = (): Job[] =>
     hidden: false, ...extra,
   }))
 
-type N = [id: string, cat: News['category'], outlet: string, date: string, title: string, summary?: string]
+type N = [id: string, cat: News['category'], outlet: string, date: string, title: string, summary?: string, insight?: string]
 
 const N_ROWS: N[] = [
-  ['n01', 'fintech', '핀테크 한입', '2026-12-18T06:30', '마이데이터 2.0, 기획자가 알아 둘 세 가지 변화', '전송 요구 범위가 넓어지고, 동의 화면 기준이 바뀌고, 데이터 정확도 책임이 커져요.'],
+  ['n01', 'fintech', '핀테크 한입', '2026-12-18T06:30', '마이데이터 2.0, 기획자가 알아 둘 세 가지 변화', '전송 요구 범위가 넓어지고, 동의 화면 기준이 바뀌고, 데이터 정확도 책임이 커져요.',
+    '연결할 수 있는 기관이 늘면 사용자가 직접 판단해야 하는 항목도 많아져요.\n- 동의 화면에서 각 정보가 어디에 쓰이는지 한 문장으로 설명해 보세요.\n- 연동이 끝난 뒤에도 마지막 갱신 시각과 오류 신고 경로를 찾을 수 있나요?'],
   ['n02', 'fintech', '페이먼츠 브리프', '2026-12-17T07:00', '오프라인 간편결제, 다음 격전지는 어디일까', '단말 보급보다 가맹점 정산 속도와 혜택 설계가 승부처가 되고 있어요.'],
   ['n03', 'fintech', '핀테크 한입', '2026-12-16T06:30', '스테이블코인 규제안, 서비스 기획에 미칠 영향', '발행·유통 요건이 정해지면 지갑 서비스의 본인 확인 흐름부터 달라져요.'],
   ['n04', 'fintech', '머니 레터', '2026-12-15T08:00', 'BNPL 연체율 지표, 이렇게 읽어요', '연체율 하나만 보면 놓치는 것들. 코호트별로 나눠 보는 법을 정리했어요.'],
@@ -65,8 +66,8 @@ const NEWS_PLATFORM: Record<string, { platform?: NewsPlatform; platformEtc?: str
 }
 
 export const seedNews = (): News[] =>
-  N_ROWS.map(([id, category, outlet, date, title, summary]) => ({
-    id, platform: category === 'dev' ? 'geeknews' : 'email', ...NEWS_PLATFORM[id], category, outlet, title, ...(summary ? { summary } : {}),
+  N_ROWS.map(([id, category, outlet, date, title, summary, insight]) => ({
+    id, platform: category === 'dev' ? 'geeknews' : 'email', ...NEWS_PLATFORM[id], category, outlet, title, ...(summary ? { summary } : {}), ...(insight ? { insight } : {}),
     url: `https://example.com/news/${id}`, content: newsContent(id), publishedAt: iso(date), collectedAt: iso(`${date.slice(0, 10)}T07:03`), hidden: false,
   }))
 

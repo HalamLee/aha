@@ -145,6 +145,25 @@ function Block({ b }: { b: NewsBlock }) {
   }
 }
 
+function NewsInsight({ text }: { text: string }) {
+  // 연속된 ‘- ’ 줄만 한 목록으로 묶고 나머지는 빈 줄까지 그대로 보여 줘요.
+  const lines: (string | string[])[] = []
+  for (const line of text.split('\n')) {
+    const last = lines.at(-1)
+    if (!line.startsWith('- ')) lines.push(line)
+    else if (Array.isArray(last)) last.push(line.slice(2))
+    else lines.push([line.slice(2)])
+  }
+  return (
+    <aside className="news-insight" aria-label="요약·기획 인사이트">
+      <span aria-hidden="true">💡</span>
+      <div>{lines.map((line, i) => Array.isArray(line)
+        ? <ul key={i}>{line.map((item, j) => <li key={j}>{item}</li>)}</ul>
+        : <div key={i}>{line || <br />}</div>)}</div>
+    </aside>
+  )
+}
+
 export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
   const feed = n.platform === 'geeknews' // 긱뉴스는 요약·본문 없이 제목·매체·발행일·원문 링크만(SPEC NEWS-03)
   return (
@@ -163,6 +182,7 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
           </div>
         )}
       </header>
+      {!feed && n.insight?.trim() && <NewsInsight text={n.insight} />}
       {!feed && <div className="doc-body">
         <Body content={n.content} limit={4000} empty="전체 내용은 원문에서 확인하세요." />
       </div>}

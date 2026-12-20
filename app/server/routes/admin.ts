@@ -16,6 +16,7 @@ import type {
   Tone,
   UserResponse,
 } from '../../src/live/contract.js';
+import { cleanInsight, hasHiddenChar, INSIGHT_MAX } from '../../src/lib/textRules.js';
 import { UNIQUE_VIOLATION } from '../errorCode.js';
 import { viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
@@ -93,6 +94,7 @@ const newsSchema = z
     url: httpUrl,
     publishedAt,
     summary: optionalText(120),
+    insight: z.string().overwrite(cleanInsight).refine((s) => chars(s) <= INSIGHT_MAX && !hasHiddenChar(s)).optional(),
     content: longText,
     hidden: z.boolean(),
   })
@@ -156,6 +158,7 @@ const newsColumns = (v: NewsInputParsed) => [
   v.content,
   v.publishedAt,
   v.hidden,
+  emptyToNull(v.insight),
 ];
 
 const isUniqueViolation = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { code?: string }).code === UNIQUE_VIOLATION;
@@ -361,8 +364,8 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     if (found) return duplicate(c, found);
     try {
       const { rows } = await pool.query<{ id: string }>(
-        `insert into news (platform, platform_etc, category, outlet, title, summary, url, content, published_at, hidden, url_key, created_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz, $10, $11, $12) returning id`,
+        `insert into news (platform, platform_etc, category, outlet, title, summary, url, content, published_at, hidden, insight, url_key, created_by)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz, $10, $11, $12, $13) returning id`,
         [...newsColumns(body.data), key, viewerOf(c).id],
       );
       const res: NewsResponse = { news: (await loadNews(pool, viewerOf(c), rows[0]!.id))! };
@@ -389,7 +392,7 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     try {
       const { rowCount } = await pool.query(
         `update news set platform = $2, platform_etc = $3, category = $4, outlet = $5, title = $6, summary = $7, url = $8,
-                         content = $9, published_at = $10::timestamptz, hidden = $11, url_key = $12, updated_at = now()
+                         content = $9, published_at = $10::timestamptz, hidden = $11, insight = $12, url_key = $13, updated_at = now()
          where id = $1 and deleted_at is null`,
         [id, ...newsColumns(body.data), key],
       );

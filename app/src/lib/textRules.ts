@@ -60,5 +60,9 @@ export function cleanText(text: string): string {
   return ONLY_JOINERS.test(cleaned) ? '' : cleaned
 }
 
+export const INSIGHT_MAX = 1500
+/** 소식 콜아웃은 여러 줄을 허용해요. 붙여 넣은 줄바꿈은 한 글자로 세요. */
+export const cleanInsight = (text: string) => cleanText(text.replace(/\r\n?/g, '\n'))
+
 /** 화면에 보여 줄 숨은 글자 오류 문구 */
 export const HIDDEN_CHAR_ERROR = '보이지 않는 특수 글자가 섞여 있어요. 지우고 다시 적어 주세요'

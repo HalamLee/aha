@@ -211,6 +211,7 @@ export interface LiveNews {
   outlet: string
   title: string
   summary?: string
+  insight?: string
   url: string
   content?: string
   publishedAt: string
@@ -360,6 +361,7 @@ export interface NewsInput {
   url: string
   publishedAt: string // YYYY-MM-DD
   summary?: string
+  insight?: string
   content: string
   hidden: boolean
 }

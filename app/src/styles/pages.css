@@ -432,6 +432,10 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc-facts dt { color: var(--color-text-muted); font-size: var(--text-sm); padding-top: 2px; }
 .doc-facts dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; font-weight: 500; }
 .doc-facts .muted, .doc .muted { color: var(--color-text-muted); font-weight: 400; font-size: var(--text-sm); }
+.news-insight { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; margin-top: 24px; padding: 18px 20px; border: 1px solid var(--lime-200); border-radius: var(--radius-lg); background: var(--lime-50); line-height: var(--leading-relaxed); white-space: pre-wrap; overflow-wrap: anywhere; }
+.news-insight > span { font-size: var(--text-body-lg); }
+.news-insight ul { list-style: disc; padding-left: 1.25em; margin: 0; }
+.news-insight li::marker { color: var(--lime-700); }
 .doc-body { margin-top: 32px; font-size: 1rem; line-height: 1.85; color: var(--gray-900); }
 .doc-label { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--color-text-muted); margin-bottom: 8px; line-height: 1.5; }
 .doc-body h2 { font-size: 1.25rem; line-height: var(--leading-tight); margin: 36px 0 12px; }
@@ -454,6 +458,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 @media (max-width: 767px) {
   .doc { padding: 24px 16px; border-radius: 0; border-left: 0; border-right: 0; margin: 0 -16px; }
   .doc-head h1 { font-size: 1.375rem; }
+  .news-insight { padding: 14px; gap: 8px; }
   .doc-facts { grid-template-columns: 1fr; gap: 2px; padding: 16px; }
   .doc-facts dd { margin-bottom: 10px; }
   .doc-body h2 { font-size: 1.1875rem; margin-top: 30px; }

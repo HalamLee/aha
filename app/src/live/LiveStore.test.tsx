@@ -152,3 +152,25 @@ it('검수 URL에서 로그인 실패 후에도 analytics=off를 유지한다', 
   expect(window.location.hash).toContain('error=access_denied')
   window.history.replaceState(null, '', '/')
 })
+
+it('소식 수정 주소를 바로 열면 상세의 콜아웃과 원문을 채우고 목록을 다시 받아도 유지해요', async () => {
+  server.role = 'ADMIN'
+  const item = { id: 'n1', platform: 'email', outlet: '기획 노트', category: 'pm', title: '결제 흐름', url: 'https://example.com/story', publishedAt: at, collectedAt: at, hidden: false }
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path === '/api/news/n1') return json(200, { news: { ...item, insight: '요약\n- 질문', content: '원문' } })
+    const response = await fakeFetch(path)
+    if (path !== '/api/bootstrap') return response
+    const body = await response.json()
+    body.db.news = [item]
+    return json(200, body)
+  })
+  await open('/admin/news/n1/edit')
+  expect($<HTMLTextAreaElement>('#nf-insight').value).toBe('요약\n- 질문')
+  expect($<HTMLTextAreaElement>('#nf-content').value).toBe('원문')
+  await settle(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+  await hop()
+  window.location.hash = '#/news/n1'
+  await hop()
+  expect($('.news-insight li').textContent).toBe('질문')
+  expect($('.doc-body').textContent).toBe('원문')
+})

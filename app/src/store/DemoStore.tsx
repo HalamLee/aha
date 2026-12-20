@@ -178,7 +178,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     setHeart: (key, on) => { edit((d, me) => ((d.hearts[key] ?? []).includes(me) === on ? d : A.toggleHeart(d, key, me))); return done },
     setScrap: (type, id, on) => { edit((d, me) => (d.scraps.some((x) => x.userId === me && x.type === type && x.targetId === id) === on ? d : A.toggleScrap(d, me, type, id)[0])); return done },
     loadJob: () => done, // 데모 더미에는 본문이 이미 있어요
-    loadNews: () => done,
+    loadNews: async () => true,
     saveJob: (i, id) => noDuplicate(dbRef.current.jobs, i.url, id) ?? (editDb((d) => A.saveJob(d, i, id)), done),
     deleteJob: (id) => { editDb((d) => A.deleteJob(d, id)); return done },
     setJobHidden: (id, h) => { editDb((d) => A.setJobHidden(d, id, h)); return done },

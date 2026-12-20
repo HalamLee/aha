@@ -153,7 +153,7 @@ export function saveJob(db: Db, input: JobInput, id?: string): Db {
 }
 export const deleteJob = (db: Db, id: string): Db => ({ ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, deletedAt: nowIso() })) })
 
-export type NewsInput = Pick<News, 'platform' | 'platformEtc' | 'outlet' | 'title' | 'url' | 'category' | 'publishedAt' | 'content' | 'hidden'> & { summary?: string }
+export type NewsInput = Pick<News, 'platform' | 'platformEtc' | 'outlet' | 'title' | 'url' | 'category' | 'publishedAt' | 'summary' | 'insight' | 'content' | 'hidden'>
 export function saveNews(db: Db, input: NewsInput, id?: string): Db {
   if (id) return { ...db, news: mapById(db.news, id, (n) => ({ ...n, ...input })) }
   const n: News = { id: uid('n'), ...input, collectedAt: nowIso() }

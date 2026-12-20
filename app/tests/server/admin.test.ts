@@ -261,6 +261,25 @@ describe('소식 등록·수정·숨김·삭제와 공개 범위', () => {
     });
   });
 
+  it('콜아웃은 상세에서만 읽고, 수정하거나 비워도 원문은 그대로다', async () => {
+    const { asAdmin, call } = await setup();
+    const content = '본'.repeat(20000);
+    const insight = '💡'.repeat(1500);
+    const created = await asAdmin('/api/admin/news', 'POST', news({ content, insight }));
+    expect(created.status).toBe(201);
+    const id = await idOfBody(created, 'news');
+    const detail = async () => ((await (await call(`/api/news/${id}`)).json()) as { news: { insight?: string; content: string } }).news;
+    expect((await detail()).insight).toBe(insight);
+    expect((await loadFeeds(pool, null)).news[0]).not.toHaveProperty('insight');
+    const edit = (value: string) => asAdmin(`/api/admin/news/${id}`, 'PUT', news({ content, insight: value }));
+    expect((await edit('  기획\u200b 관점\r\n- 다음 단계  ')).status).toBe(200);
+    expect((await detail()).insight).toBe('기획 관점\n- 다음 단계');
+    expect((await edit('  \n ')).status).toBe(200);
+    expect(await detail()).not.toHaveProperty('insight');
+    expect((await detail()).content).toBe(content);
+    expect((await pool.query('select insight from news where id = $1', [id])).rows[0].insight).toBeNull();
+  });
+
   it('화면이 보내는 T09:00:00+09:00 모양도 받는다', async () => {
     const { asAdmin } = await setup();
     const response = await asAdmin('/api/admin/news', 'POST', news({ publishedAt: '2026-12-18T09:00:00+09:00' }));
@@ -269,6 +288,8 @@ describe('소식 등록·수정·숨김·삭제와 공개 범위', () => {
 
   it.each<[string, Record<string, unknown>, string]>([
     ['긱뉴스는 고를 수 없다', { platform: 'geeknews' }, 'platform'],
+    ['콜아웃 1,501자', { insight: '가'.repeat(1501) }, 'insight'],
+    ['콜아웃에 방향 제어 문자', { insight: '설계\u202e관점' }, 'insight'],
     ['요약 121자', { summary: '가'.repeat(121) }, 'summary'],
     ['분류 없음', { category: 'sports' }, 'category'],
     ['발행일 모양 틀림', { publishedAt: '12/18' }, 'publishedAt'],

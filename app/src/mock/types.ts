@@ -145,6 +145,7 @@ export interface News {
   outlet: string
   title: string
   summary?: string
+  insight?: string
   url: string
   content: string // 붙여 넣은 원문 본문
   publishedAt: string

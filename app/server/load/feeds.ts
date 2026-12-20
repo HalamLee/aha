@@ -31,6 +31,7 @@ const JOB_COLUMNS = (a: string, withContent: boolean): string => `
 const NEWS_COLUMNS = (a: string, withContent: boolean): string => `
   ${a}.id, ${a}.platform, ${a}.platform_etc, ${a}.category, ${a}.outlet, ${a}.title, ${a}.summary, ${a}.url,
   ${withContent ? `${a}.content` : 'null::text'} as content,
+  ${withContent ? `${a}.insight` : 'null::text'} as insight,
   ${a}.published_at, ${a}.collected_at, ${a}.hidden`;
 
 interface JobRow {
@@ -60,6 +61,7 @@ interface NewsRow {
   outlet: string;
   title: string;
   summary: string | null;
+  insight: string | null;
   url: string;
   content: string | null;
   published_at: Date;
@@ -94,6 +96,7 @@ export const toNews = (r: NewsRow): LiveNews => ({
   outlet: r.outlet,
   title: r.title,
   ...(r.summary ? { summary: r.summary } : {}),
+  ...(r.insight ? { insight: r.insight } : {}),
   url: r.url,
   ...(r.content === null ? {} : { content: r.content }),
   publishedAt: r.published_at.toISOString(),

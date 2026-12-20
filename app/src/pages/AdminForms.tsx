@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { charLen } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
@@ -8,6 +8,7 @@ import {
   type Job, type JobPlatform, type News, type NewsCategory, type NewsPlatform,
 } from '../mock'
 import { navigate } from '../lib/router'
+import { cleanInsight, hasHiddenChar, HIDDEN_CHAR_ERROR, INSIGHT_MAX } from '../lib/textRules'
 import { nowIso, todayYmd } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import type { JobInput, NewsInput } from '../store/types'
@@ -215,22 +216,36 @@ export function JobForm({ id }: { id?: string }) {
 
 interface NewsDraft {
   platform: NewsPlatform | ''; platformEtc: string; outlet: string; title: string; url: string
-  category: NewsCategory | ''; publishedAt: string; summary: string; content: string; hidden: boolean
+  category: NewsCategory | ''; publishedAt: string; summary: string; insight: string; content: string; hidden: boolean
 }
 // GeekNews는 공식 피드로 자동으로 들어와서 직접 고르지 않아요
 const NEWS_PICK = NEWS_PLATFORMS.filter(([c]) => c !== 'geeknews')
 
 export function NewsForm({ id }: { id?: string }) {
-  const { db, act } = useStore()
-  const ui = useUi()
+  const { db, act, mode } = useStore()
   const item = id ? db.news.find((n) => n.id === id && n.platform !== 'geeknews' && !n.deletedAt) : undefined
+  // 실제 모드의 목록에는 원문과 콜아웃이 없어요. 상세를 받은 뒤에만 수정 폼을 채워요.
+  const [ready, setReady] = useState<boolean | null>(!id || mode === 'demo' ? true : null)
+  const editId = item?.id
+  useEffect(() => {
+    if (editId && ready === null) void act.loadNews(editId).then(setReady)
+  }, [act, editId, ready])
+  if (id && !item) return <Head title="소식 수정" desc="찾을 수 없거나, 자동으로 들어온 소식이라 고칠 수 없어요." />
+  if (!ready) return <Head title="소식 수정" desc={ready === null ? '소식을 불러오고 있어요.' : '소식을 불러오지 못했어요. 새로고침해 주세요.'} />
+  return <NewsEditor item={item} />
+}
+
+function NewsEditor({ item }: { item?: News }) {
+  const { act } = useStore()
+  const ui = useUi()
+  const id = item?.id
   const [v, setV] = useState<NewsDraft>(() => item
-    ? { platform: item.platform, platformEtc: item.platformEtc ?? '', outlet: item.outlet, title: item.title, url: item.url, category: item.category, publishedAt: item.publishedAt.slice(0, 10), summary: item.summary ?? '', content: item.content, hidden: item.hidden }
-    : { platform: '', platformEtc: '', outlet: '', title: '', url: '', category: '', publishedAt: todayYmd(), summary: '', content: '', hidden: false })
+    ? { platform: item.platform, platformEtc: item.platformEtc ?? '', outlet: item.outlet, title: item.title, url: item.url, category: item.category, publishedAt: item.publishedAt.slice(0, 10), summary: item.summary ?? '', insight: item.insight ?? '', content: item.content, hidden: item.hidden }
+    : { platform: '', platformEtc: '', outlet: '', title: '', url: '', category: '', publishedAt: todayYmd(), summary: '', insight: '', content: '', hidden: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const dup = useDuplicate(v.url)
-  if (id && !item) return <Head title="소식 수정" desc="찾을 수 없거나, 자동으로 들어온 소식이라 고칠 수 없어요." />
+  const insight = cleanInsight(v.insight)
   const set = <K extends keyof NewsDraft>(k: K, val: NewsDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof NewsDraft) => (ev: { target: { value: string } }) => set(k, ev.target.value as never)
 
@@ -242,6 +257,7 @@ export function NewsForm({ id }: { id?: string }) {
     ['#nf-date', !v.publishedAt && REQUIRED],
     ['#nf-title', !v.title.trim() && REQUIRED],
     ['#nf-url', urlError(v.url)],
+    ['#nf-insight', charLen(insight) > INSIGHT_MAX ? '1,500자까지 적을 수 있어요' : hasHiddenChar(insight) && HIDDEN_CHAR_ERROR],
     ['#nf-content', !v.content.trim() && REQUIRED],
   ]
   const e = Object.fromEntries(errs.map(([sel, msg]) => [sel.slice(1).replace(/ button$/, ''), tried && msg]))
@@ -253,7 +269,7 @@ export function NewsForm({ id }: { id?: string }) {
     if (failed.length) return focusFirst(failed)
     const input: NewsInput = {
       platform: v.platform as NewsPlatform, platformEtc: v.platform === 'etc' ? v.platformEtc.trim() : undefined,
-      outlet: v.outlet.trim(), title: v.title.trim(), url: v.url.trim(), category: v.category as NewsCategory, summary: v.summary.trim() || undefined,
+      outlet: v.outlet.trim(), title: v.title.trim(), url: v.url.trim(), category: v.category as NewsCategory, summary: v.summary.trim() || undefined, insight: insight || undefined,
       content: v.content.trim(), hidden: v.hidden, publishedAt: `${v.publishedAt.slice(0, 10)}T09:00:00+09:00`,
     }
     // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 두고 저장소가 실패 토스트를 띄워요(QA-ADMIN-03·04)
@@ -265,7 +281,7 @@ export function NewsForm({ id }: { id?: string }) {
 
   const preview: News = {
     id: 'preview', platform: v.platform || 'etc', platformEtc: v.platform ? v.platformEtc : '플랫폼', category: v.category as NewsCategory, outlet: v.outlet, title: v.title,
-    summary: v.summary.trim() || undefined, url: v.url, content: v.content, publishedAt: v.publishedAt ? `${v.publishedAt}T09:00:00+09:00` : '',
+    summary: v.summary.trim() || undefined, insight: insight || undefined, url: v.url, content: v.content, publishedAt: v.publishedAt ? `${v.publishedAt}T09:00:00+09:00` : '',
     collectedAt: item?.collectedAt ?? nowIso(), hidden: v.hidden,
   }
 
@@ -288,10 +304,15 @@ export function NewsForm({ id }: { id?: string }) {
               <textarea className="textarea" id="nf-summary" style={{ minHeight: 88 }} maxLength={120} placeholder="수강생이 왜 읽으면 좋은지 한 줄로 써 주세요" value={v.summary} onChange={on('summary')} />
             </Field>
           </Section>
-          <Section n={3} title="원문 본문" desc="수강생이 상세 화면에서 읽는 내용이에요. 뉴스레터·글 본문을 그대로 붙여 넣어요.">
+          <Section n={3} title="인사이트 콜아웃" desc="본문 위에 상자로 보여요. 요약과 기획 관점을 적어 주세요.">
+            <Field id="nf-insight" label="인사이트 콜아웃" full count={`${charLen(insight).toLocaleString('ko-KR')} / 1,500`} error={e['nf-insight']}>
+              <textarea className="textarea" id="nf-insight" rows={6} placeholder="‘- ’로 시작하는 줄은 목록으로 보여요." aria-invalid={!!e['nf-insight']} value={v.insight} onChange={on('insight')} />
+            </Field>
+          </Section>
+          <Section n={4} title="원문 본문" desc="수강생이 상세 화면에서 읽는 내용이에요. 뉴스레터·글 본문을 그대로 붙여 넣어요.">
             <ContentField id="nf-content" kind="뉴스레터·글" value={v.content} onChange={(c) => set('content', c)} error={e['nf-content']} />
           </Section>
-          <Section n={4} title="게시 상태"><Publish hidden={v.hidden} onChange={(h) => set('hidden', h)} /></Section>
+          <Section n={5} title="게시 상태"><Publish hidden={v.hidden} onChange={(h) => set('hidden', h)} /></Section>
           <Actions back="/admin/news" onSave={save} label={id ? '저장' : '등록'} />
         </form>
       </EditLayout>

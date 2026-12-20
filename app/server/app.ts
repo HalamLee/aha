@@ -3,7 +3,7 @@
  *
  * 1. 모든 /api 응답 Cache-Control: no-store(사진만 예외)
  * 2. GET·HEAD가 아닌 요청은 Origin === APP_URL, 본문은 application/json(403 bad_origin / bad_content_type)
- * 3. 본문 크기: 기본 64KB, 게시글 128KB, 프로필(사진 포함) 256KB(413 too_long)
+ * 3. 본문 크기: 기본 64KB, 게시글·소식 128KB, 프로필(사진 포함) 256KB(413 too_long)
  * 4. 로그인 없이 되는 주소: /api/health, /api/auth/* 세 개. bootstrap과 news/:id는 세션이 있으면 읽고, 없어도 통과
  * 5. 세션이 있으면 viewer를 붙인다. 정지면 세션을 지우고 403 suspended, X-User-Id가 다르면 409 account_changed,
  *    동의 전이면 BEFORE_CONSENT 주소만(403 needs_consent)
@@ -39,6 +39,9 @@ const DEFAULT_BODY_BYTES = 64 * KB;
 const BODY_LIMITS: Record<string, number> = {
   'POST /api/posts': 128 * KB,
   'PUT /api/posts/:id': 128 * KB,
+  // 원문 20,000자와 콜아웃 1,500자를 함께 보내면 64KB를 넘을 수 있어요.
+  'POST /api/admin/news': 128 * KB,
+  'PUT /api/admin/news/:id': 128 * KB,
   'PUT /api/me/profile': 256 * KB,
 };
 
