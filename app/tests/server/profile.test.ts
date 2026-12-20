@@ -139,6 +139,7 @@ describe('수강생 프로필', () => {
     ['경력 없음과 다른 직무를 함께', { ...STUDENT, photo: PHOTO, prevJobs: ['none', 'pm'] }, 'prevJobs'],
     ['희망 직무에 경력 없음', { ...STUDENT, photo: PHOTO, wantJobs: ['none'] }, 'wantJobs'],
     ['희망 직무 없음', { ...STUDENT, photo: PHOTO, wantJobs: [] }, 'wantJobs'],
+    ['무관과 다른 도메인', { ...STUDENT, photo: PHOTO, wantDomains: ['any', 'fintech'] }, 'wantDomains'],
     ['같은 코드 두 번', { ...STUDENT, photo: PHOTO, wantDomains: ['fintech', 'fintech'] }, 'wantDomains'],
     ['기타를 골랐는데 글이 없음', { ...STUDENT, photo: PHOTO, prevJobs: ['etc'] }, 'prevJobEtc'],
     ['이름 없음', { ...STUDENT, photo: PHOTO, name: '   ' }, 'name'],

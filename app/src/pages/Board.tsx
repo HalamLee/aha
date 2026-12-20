@@ -42,13 +42,14 @@ export default function Board({ route }: { route: Route }) {
   const page = Math.min(wantPage, pages) // 쪽 번호가 범위를 넘으면 마지막 쪽으로
   const shown = [...(page === 1 ? pinned : []), ...normal.slice((page - 1) * PER_PAGE, page * PER_PAGE)]
   const catName = cat ? CATEGORY_NAME[cat] : ''
+  const noPosts = shown.length === 0 && term.length < 2 // 빈 화면에 [첫 글 쓰기]가 있어요
 
   return (
     <div className="container page">
       <div className="board-top">
         <h1>게시판</h1>
         {/* 비로그인은 글을 쓸 수 없어서 글쓰기 버튼을 숨겨요. 로그인은 아래 안내 띠 버튼 하나로 해요 */}
-        {state === 'guest' ? null : state === 'pending'
+        {state === 'guest' || noPosts ? null : state === 'pending'
           ? <div className="write-row hide-mobile"><span className="hint"><Icon name="lock" size="sm" />승인 후 쓸 수 있어요</span><button className="btn btn-primary" onClick={write}><Icon name="pen" />글쓰기</button></div>
           : state === 'noprofile'
           ? <div className="write-row hide-mobile"><span className="hint"><Icon name="lock" size="sm" />프로필 등록 후 쓸 수 있어요</span><button className="btn btn-primary" onClick={write}><Icon name="pen" />글쓰기</button></div>

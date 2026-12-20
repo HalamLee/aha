@@ -16,7 +16,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { MeResponse, UserType } from '../../src/live/contract.js';
 import { cleanText, hasHiddenChar, nameProblem } from '../../src/lib/textRules.js';
-import { DOMAINS, JOBS, MAJORS, REGIONS } from '../../src/mock/codes.js';
+import { DOMAINS, JOBS, MAJORS, REGIONS, WANT_DOMAINS } from '../../src/mock/codes.js';
 import { needConsent, needLogin, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadMe } from '../load/members.js';
@@ -36,7 +36,7 @@ const PREV_JOBS = codesOf(JOBS);
 const WANT_JOBS = PREV_JOBS.filter((code) => code !== 'none');
 // 이전 도메인은 전공도 고를 수 있다(화면 ProfileForm의 PREV_DOMAINS).
 const PREV_DOMAINS = [...codesOf(DOMAINS), ...codesOf(MAJORS)];
-const WANT_DOMAINS = codesOf(DOMAINS);
+const WANT_DOMAIN_CODES = codesOf(WANT_DOMAINS);
 
 /** 목록 안의 코드만, 겹치지 않게 */
 const codeList = (allowed: string[], min = 0) =>
@@ -86,7 +86,7 @@ const studentSchema = z
     prevDomainEtc: etcText,
     wantJobs: codeList(WANT_JOBS, 1),
     wantJobEtc: etcText,
-    wantDomains: codeList(WANT_DOMAINS),
+    wantDomains: codeList(WANT_DOMAIN_CODES).refine((codes) => !codes.includes('any') || codes.length === 1, 'any goes alone'),
     wantDomainEtc: etcText,
     sido: z.string().refine((sido) => Object.hasOwn(REGIONS, sido), 'unknown sido'),
     sigungu: z.string(),

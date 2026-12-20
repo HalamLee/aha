@@ -15,6 +15,9 @@ export const DOMAINS: [string, string][] = [
   ['manufacturing', '제조'], ['etc', '기타(직접 입력)'],
 ]
 
+// '무관'은 희망 도메인에서만 고를 수 있어요(채용 공고 도메인·필터에는 없어요)
+export const WANT_DOMAINS: [string, string][] = [...DOMAINS.slice(0, -1), ['any', '무관'], ...DOMAINS.slice(-1)]
+
 export const MAJORS: [string, string][] = [
   ['major_business', '경영·경제 전공'], ['major_engineering', '공학 전공'], ['major_humanities', '인문·사회 전공'],
   ['major_science', '자연과학 전공'], ['major_arts', '예체능·디자인 전공'],
@@ -22,7 +25,7 @@ export const MAJORS: [string, string][] = [
 
 const toMap = (list: [string, string][]) => Object.fromEntries(list)
 const JOB_NAME = toMap(JOBS)
-const DOMAIN_NAME = { ...toMap(DOMAINS), ...toMap(MAJORS) }
+const DOMAIN_NAME = { ...toMap(WANT_DOMAINS), ...toMap(MAJORS) }
 
 export const jobName = (code: string, etc?: string) => (code === 'etc' && etc ? etc : JOB_NAME[code] ?? code)
 export const domainName = (code: string, etc?: string) => (code === 'etc' && etc ? etc : DOMAIN_NAME[code] ?? code)

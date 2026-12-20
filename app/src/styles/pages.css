@@ -47,6 +47,7 @@
 .hero-sub { margin: 16px 0 28px; font-size: var(--text-body-lg); color: var(--lime-800); max-width: 440px; }
 .greet { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
 .greet h1 { font-size: 1.5rem; }
+.greet .write-row { margin-left: auto; }
 .home-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
 /* 홈은 남은 화면 높이를 카드가 채워서, 글이 없어도 게시판 영역이 처음부터 최대 크기로 보여요. */
 #main:has(> .home-page) { display: flex; flex-direction: column; }
@@ -309,6 +310,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .form-card { background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: 32px; }
 .fsec + .fsec { margin-top: 36px; padding-top: 32px; border-top: 1px solid var(--color-border); }
 .fsec h2 { font-size: var(--text-h3); }
+.fsec h2 + .field { margin-top: 20px; }
 .fsec .fdesc { font-size: var(--text-sm); color: var(--color-text-sub); margin: 6px 0 20px; }
 .fsec .field + .field { margin-top: 24px; }
 .fsec.optional { background: var(--gray-50); margin-left: -16px; margin-right: -16px; padding: 24px 16px; border-radius: var(--radius-lg); border-top: 0; }
@@ -398,7 +400,8 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .member-card .status { font-size: var(--text-body); color: var(--color-text-sub); background: var(--color-surface-sunken); border-radius: var(--radius-md); padding: 10px 14px; overflow-wrap: anywhere; }
 .member-card .status.none { color: var(--color-text-muted); }
 .mc-rows { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px 12px; font-size: var(--text-sm); align-items: start; }
-.mc-rows dt { color: var(--color-text-muted); padding-top: 3px; }
+.mc-rows dt { color: var(--color-text-muted); }
+.mc-rows dt, .mc-rows dd, .mc-group dt { line-height: 20px; } /* 태그 높이에 맞춰 라벨과 값의 가운데를 맞춰요 */
 .mc-rows dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .mc-loc { display: inline-flex; align-items: center; gap: 4px; }
 .mc-posts { margin-top: auto; border-top: 1px solid var(--color-border); padding-top: 14px; }
@@ -539,7 +542,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .mc-group.want { background: var(--lime-50, #ebfbee); }
 .mc-group h3 { font-size: var(--text-xs, 12px); font-weight: 700; color: var(--color-text-sub); margin-bottom: 8px; }
 .mc-group dl { margin: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px 10px; font-size: var(--text-sm); align-items: start; }
-.mc-group dt { color: var(--color-text-muted); padding-top: 3px; }
+.mc-group dt { color: var(--color-text-muted); }
 .mc-group dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .tag.tag-empty { background: transparent; border: 1px dashed var(--gray-400); color: var(--color-text-muted); }
 .select[aria-invalid="true"] { border-color: var(--color-danger); box-shadow: 0 0 0 3px rgba(224, 49, 49, .12); }
@@ -630,5 +633,4 @@ tr.is-focus td { animation: row-focus 2.8s ease-out; }
 /* 카드·관리 표의 빈 상태는 각 영역 안에서 가운데에 놓아요. */
 .empty-inline { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 144px; padding: 24px 16px; text-align: center; color: var(--color-text-sub); }
 .home-card > .empty-inline { flex: 1; }
-.home-card .hl > .empty-inline { min-height: 144px; justify-content: center; }
 .data-table td.empty-inline-cell { padding: 0; white-space: normal; }

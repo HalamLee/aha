@@ -62,14 +62,16 @@ function JobCard() {
   return (
     <section className="card home-card">
       <SectionHead icon="briefcase" title="채용 공고" to="/jobs" section="job_card" />
-      <ul className="hl">
-        {jobs.length === 0 ? <li className="empty-inline"><span className="help">곧 공고를 모아 올게요</span></li> : jobs.map(({ job }) => (
-          <li key={job.id}>
-            <a href={`#/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
-            <Dday deadline={job.deadline} closed={job.recruitClosed} />
-          </li>
-        ))}
-      </ul>
+      {jobs.length === 0 ? <p className="help empty-inline">곧 공고를 모아 올게요</p> : (
+        <ul className="hl">
+          {jobs.map(({ job }) => (
+            <li key={job.id}>
+              <a href={`#/jobs/${job.id}`} onClick={homeClick('job_card', 'item')}><span className="hl-co">{job.company}</span><span className="hl-t">{job.title}</span></a>
+              <Dday deadline={job.deadline} closed={job.recruitClosed} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -80,13 +82,15 @@ function NewsCard() {
   return (
     <section className="card home-card">
       <SectionHead icon="news" title="소식" to="/news" section="news_card" />
-      <ul className="hl">
-        {news.length === 0 ? <li className="empty-inline"><span className="help">곧 소식을 모아 올게요</span></li> : news.map((n) => (
-          <li key={n.id}>
-            <a href={`#/news/${n.id}`} onClick={homeClick('news_card', 'item')}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
-          </li>
-        ))}
-      </ul>
+      {news.length === 0 ? <p className="help empty-inline">곧 소식을 모아 올게요</p> : (
+        <ul className="hl">
+          {news.map((n) => (
+            <li key={n.id}>
+              <a href={`#/news/${n.id}`} onClick={homeClick('news_card', 'item')}><NewsTag c={n.category} /><span className="hl-co">{n.outlet}</span><span className="hl-t">{n.title}</span></a>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -94,14 +98,18 @@ function NewsCard() {
 export default function Home() {
   const { me, state } = useStore()
   const guard = useGuard()
+  const write = <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new', undefined, 'post_write')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>
   return (
     <>
       {state === 'guest' && <Hero />}
       <div className="container page home-page">
+        {/* 프로필 등록 전에는 부를 이름이 없어서 인사말을 빼요 */}
         {state !== 'guest' && (
-          <div className="greet">
-            <h1>{displayName(me)}님, 오늘은 누구랑 이야기해 볼까요?</h1>
-            {state !== 'pending' && <a className="btn btn-primary hide-mobile" href="#/board/new" onClick={(e) => { e.preventDefault(); if (guard('profile', '/board/new', undefined, 'post_write')) navigate('/board/new') }}><Icon name="pen" />글쓰기</a>}
+          <div className={`greet${state === 'noprofile' ? ' hide-mobile' : ''}`}>
+            {state !== 'noprofile' && <h1>{displayName(me)}님, 오늘은 누구랑 이야기해 볼까요?</h1>}
+            {state === 'noprofile'
+              ? <div className="write-row"><span className="hint"><Icon name="lock" size="sm" />프로필 등록 후 쓸 수 있어요</span>{write}</div>
+              : state !== 'pending' && write}
           </div>
         )}
         <div className="home-cards"><BoardCard /><JobCard /><NewsCard /></div>

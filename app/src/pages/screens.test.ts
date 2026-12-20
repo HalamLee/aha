@@ -105,6 +105,13 @@ describe('홈', () => {
     expect(box.querySelector('.greet')!.textContent).toContain('글쓰기')
   })
 
+  it('프로필 등록 전 홈은 인사말 없이 글쓰기 안내만 보여요', async () => {
+    useAs('noprofile')
+    await show(createElement(Home))
+    expect(box.querySelector('.greet h1')).toBeNull()
+    expect(box.querySelector('.greet')!.textContent).toContain('프로필 등록 후 쓸 수 있어요')
+  })
+
   it('승인 대기 홈에는 [글쓰기]가 없어요', async () => {
     useAs('pending')
     await show(createElement(Home))

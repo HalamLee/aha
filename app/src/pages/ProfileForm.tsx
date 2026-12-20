@@ -4,7 +4,7 @@ import { Avatar, charLen } from '../components/bits'
 import { MemberCard } from '../components/MemberCard'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
-import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gender, type Goal, type Profile, type User } from '../mock'
+import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, WANT_DOMAINS, type Gender, type Goal, type Profile, type User } from '../mock'
 import { prevScreen, takeHint, track } from '../lib/analytics'
 import { MAX_PHOTO_BYTES, photoToDataUrl } from '../lib/photo'
 import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR, nameError } from '../lib/textRules'
@@ -216,7 +216,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
       )}
       <div className="form-layout"><div>
         <div className="form-card">
-          <section className="fsec"><h2>기본 정보</h2><p className="fdesc">카드 맨 위에 보이는 정보예요.</p>
+          <section className="fsec"><h2>기본 정보</h2>
             <div className="field photo-field" id="ff-photo">
               <span className="label">프로필 사진<span className="req">*</span></span>
               <div className="photo-row">
@@ -243,7 +243,6 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               <span className="label" id="gd-l">성별<span className="req">*</span></span>
               <Seg<Gender> name="gender" label="성별" value={d.gender} onChange={(v) => set('gender', v)} options={[['f', '여성'], ['m', '남성']]} />
               {err('gender')}
-              <p className="help">수강생 카드에 보여요.</p>
             </div>
             <div className="field" id="ff-region">
               <span className="label">거주 지역<span className="req">*</span></span>
@@ -258,7 +257,6 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
                 </select>
               </div>
               {err('region')}
-              <p className="help">수강생 카드에 보여요.</p>
             </div>
             </>}
             <div className="field" id="ff-status">
@@ -289,7 +287,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               {err('wantJobs')}
             </div>
             <div id="ff-wantDomains">
-              <Picker label="희망 도메인" options={DOMAINS} value={d.wantDomains} onChange={(v) => set('wantDomains', v)} etc={d.wantDomainEtc} onEtc={(v) => set('wantDomainEtc', v)} etcInvalid={etcBad('wantDomains', d.wantDomains, d.wantDomainEtc)} />
+              <Picker label="희망 도메인" options={WANT_DOMAINS} exclusive="any" value={d.wantDomains} onChange={(v) => set('wantDomains', v)} etc={d.wantDomainEtc} onEtc={(v) => set('wantDomainEtc', v)} etcInvalid={etcBad('wantDomains', d.wantDomains, d.wantDomainEtc)} />
               {err('wantDomains')}
             </div>
           </section>
