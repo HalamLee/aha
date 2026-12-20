@@ -111,7 +111,7 @@ export interface Signup {
 export function signupMessage(stage: Stage, appUrl: string, signup: Signup): SlackMessage {
   const student = signup.type === 'STUDENT';
   const heading = `[${STAGE_NAME[stage]}] ${student ? '수강생 가입' : '강사·매니저 가입 신청'}`;
-  const link = student ? linkBlock(`${appUrl}/admin/members`, '회원 관리 보기') : linkBlock(`${appUrl}/admin/approvals`, '승인하러 가기');
+  const link = student ? linkBlock(`${appUrl}/admin/users`, '회원 관리 보기') : linkBlock(`${appUrl}/admin/approvals`, '승인하러 가기');
   const type = { STUDENT: '수강생', INSTRUCTOR: '강사', MANAGER: '매니저' }[signup.type];
   const blocks: SlackBlock[] = [
     { type: 'header', text: plain(heading) },

@@ -154,7 +154,7 @@ describe('가입 Slack 알림', () => {
     expect(blockTexts(slack.sent[0]!)).toEqual([
       { type: 'plain_text', text: '[개발계] 수강생 가입', emoji: false },
       { type: 'plain_text', text: '이름: 윤하늘\n이메일: student@example.com\n구분: 수강생', emoji: false },
-      { type: 'mrkdwn', text: `<${APP_URL}/admin/members|회원 관리 보기>` },
+      { type: 'mrkdwn', text: `<${APP_URL}/admin/users|회원 관리 보기>` },
     ]);
   });
 
