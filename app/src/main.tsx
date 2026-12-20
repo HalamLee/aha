@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { UiProvider } from './components/Ui'
+import { startSentry } from './lib/sentry'
 import { AppStoreProvider } from './store/AppStore'
 import './styles/tokens.css'
 import './styles/components.css'
@@ -17,7 +18,7 @@ if (devUrl && new URLSearchParams(window.location.search).get('analytics') === '
   target.search = window.location.search
   target.hash = window.location.hash
   window.location.replace(target.href)
-} else createRoot(document.getElementById('root')!).render(
+} else createRoot(document.getElementById('root')!, startSentry()).render(
   <StrictMode>
     <AppStoreProvider>
       <UiProvider>

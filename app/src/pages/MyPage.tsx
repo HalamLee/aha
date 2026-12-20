@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { Avatar, CatTag, Dday, Empty, NewsTag } from '../components/bits'
+import { Avatar, CatTag, Dday, DomainTag, Empty, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useLogout } from '../components/Layout'
 import { MemberCard } from '../components/MemberCard'
@@ -14,7 +14,7 @@ import { authorName } from '../store/selectors'
 
 type Tab = 'posts' | 'jobs' | 'news' | 'mine'
 
-const TAB_LABEL: Record<Tab, string> = { posts: '스크랩한 글', jobs: '스크랩한 채용 공고', news: '스크랩한 소식', mine: '내가 쓴 글·댓글' }
+const TAB_LABEL: Record<Tab, string> = { posts: '스크랩한 글', jobs: '스크랩한 채용공고', news: '스크랩한 소식', mine: '내가 쓴 글·댓글' }
 const TAB_PATH: Record<Tab, string> = { posts: '/me/scraps', jobs: '/me/scraps/jobs', news: '/me/scraps/news', mine: '/me/activity' }
 
 export default function MyPage({ path }: { path: string }) {
@@ -82,7 +82,7 @@ export default function MyPage({ path }: { path: string }) {
         ) : <section className="my-content">
           <nav className="tabs" aria-label="마이페이지 탭">
             {tabLink('posts', '스크랩한 글', <span className="cnt">{postScraps.length}</span>)}
-            {tabLink('jobs', '스크랩한 채용 공고', <span className="cnt">{jobScraps.length}</span>)}
+            {tabLink('jobs', '스크랩한 채용공고', <span className="cnt">{jobScraps.length}</span>)}
             {tabLink('news', '스크랩한 소식', <span className="cnt">{newsScraps.length}</span>)}
             {tabLink('mine', '내가 쓴 글·댓글', <span className="cnt">{myPosts.length + myComments.length}</span>)}
           </nav>
@@ -106,6 +106,7 @@ export default function MyPage({ path }: { path: string }) {
                   <div className="t">
                     {j ? <a href={`#/jobs/${j.id}`}>{j.title}</a> : <a href={s.saved?.url} target="_blank" rel="noopener noreferrer">{s.saved?.title}</a>}
                     <span>{j ? j.company : `${s.saved?.company ?? ''} · 마감된 공고`}</span>
+                    <DomainTag domain={j?.domain} />
                   </div>
                   {url && <a className="btn btn-secondary btn-sm" href={url} target="_blank" rel="noopener noreferrer" onClick={() => track('job_click', { job_id: s.targetId, click_location: 'my_scraps' })}>원문 보기<Icon name="external" size="sm" /></a>}
                   <button className="btn btn-ghost btn-sm" aria-label="스크랩 해제" onClick={() => unscrap('job', s.targetId)}><Icon name="bookmark" size="sm" />해제</button>
@@ -113,7 +114,7 @@ export default function MyPage({ path }: { path: string }) {
                 )
               })}
             </ul>
-          ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="#/jobs">채용 보기</a>} />)}
+          ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용공고 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="#/jobs">채용공고 보기</a>} />)}
           {tab === 'news' && (newsScraps.length ? (
             <ul className="scrap-list">
               {newsScraps.map(({ s, news: n }) => (

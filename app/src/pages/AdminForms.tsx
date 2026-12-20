@@ -8,10 +8,12 @@ import {
   type Job, type JobPlatform, type News, type NewsCategory, type NewsPlatform,
 } from '../mock'
 import { navigate } from '../lib/router'
+import { urlKey } from '../../server/urlKey'
 import { cleanInsight, hasHiddenChar, HIDDEN_CHAR_ERROR, INSIGHT_MAX } from '../lib/textRules'
 import { nowIso, todayYmd } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import type { JobInput, NewsInput } from '../store/types'
+import { IMAGE_MAX, isImageUrl } from '../lib/imageUrls'
 import { JobArticle, NewsArticle } from './FeedDetail'
 
 // 관리자 새 공고·새 소식 등록 화면. 사람이 붙여 넣어도 되고, Claude가 ego 브라우저로 이 폼을 채워도 돼요.
@@ -25,24 +27,27 @@ const REQUIRED = '필수 항목이에요'
 const urlError = (s: string) => (!s.trim() ? REQUIRED : !isUrl(s) && 'https:// 또는 http://로 시작하는 주소를 넣어 주세요.')
 
 /**
- * 같은 원문 링크로 저장을 막았을 때(409 duplicate_url, SPEC ADMIN-01 "중복"): 입력은 그대로 두고 링크 칸 아래에 알려요.
+ * 같은 원문 링크로 저장을 막았을 때(409 duplicate_url, SPEC ADMIN-01 "중복"): 입력은 그대로 두고 겹친 링크 칸 아래에 알려요.
+ * 칸은 서버가 준 field(url 또는 links.N, 없으면 url)예요. valueOf(field)는 그 칸의 지금 값이에요.
  * [그 공고 열기]는 새 탭으로 열어서 쓰던 내용이 사라지지 않아요. 링크를 고치면 안내가 사라져요.
  */
-function useDuplicate(url: string) {
+function useDuplicate(valueOf: (field: string) => string | undefined) {
   const ui = useUi()
-  const [dup, setDup] = useState<{ url: string; id?: string } | null>(null)
-  /** 중복이면 true(안내를 띄웠어요). 다른 실패면 false(저장소가 이미 실패 토스트를 띄웠어요) */
-  const caught = (e: unknown) => {
-    if (!(e instanceof ApiError) || e.code !== 'duplicate_url') return false
-    setDup({ url, id: e.id })
+  const [dup, setDup] = useState<{ field: string; url: string; id?: string } | null>(null)
+  /** 중복이면 겹친 칸 이름(안내를 띄웠어요). 다른 실패면 null(저장소가 이미 실패 토스트를 띄웠어요) */
+  const caught = (e: unknown): string | null => {
+    if (!(e instanceof ApiError) || e.code !== 'duplicate_url') return null
+    const field = e.field ?? 'url'
+    setDup({ field, url: valueOf(field) ?? '', id: e.id })
     ui.toast('이미 등록된 링크예요')
-    return true
+    return field
   }
-  const shown = dup && dup.url === url ? dup : null
-  const message = (path: string, open: string): ReactNode => shown && (
-    <>이미 등록된 링크예요.{shown.id && <> <a href={`#${path}/${shown.id}`} target="_blank" rel="noopener noreferrer">{open}</a></>}</>
-  )
-  return { caught, message, active: !!shown }
+  const shown = (field: string) => (dup && dup.field === field && dup.url === valueOf(field) ? dup : null)
+  const message = (field: string, path: string, open: string): ReactNode => {
+    const d = shown(field)
+    return d && <>이미 등록된 링크예요.{d.id && <> <a href={`#${path}/${d.id}`} target="_blank" rel="noopener noreferrer">{open}</a></>}</>
+  }
+  return { caught, message, active: (field: string) => !!shown(field) }
 }
 
 export const Head = ({ title, desc, action }: { title: string; desc: string; action?: ReactNode }) => (
@@ -118,26 +123,85 @@ function Actions({ back, onSave, label }: { back: string; onSave: () => void | P
   return <div className="adm-actions"><a className="btn btn-secondary btn-lg" href={`#${back}`}>취소</a><button type="submit" className="btn btn-strong btn-lg" onClick={(e) => { e.preventDefault(); onSave() }}>{label}</button></div>
 }
 
-// ── 채용 공고 ──
+// ── 채용공고 ──
 
+interface LinkDraft { platform: JobPlatform | ''; platformEtc: string; url: string }
 interface JobDraft {
-  platform: JobPlatform | ''; platformEtc: string; company: string; title: string; url: string
-  role: string; career: string; location: string; domain: string; always: boolean; deadline: string; content: string; hidden: boolean
+  platform: JobPlatform | ''; platformEtc: string; company: string; title: string; url: string; links: LinkDraft[]
+  role: string; career: string; location: string; domain: string; always: boolean; deadline: string; postedOn: string; employment: string; content: string; images: string; hidden: boolean
+}
+/** 추가 원문 링크는 대표 링크 빼고 7개까지(서버와 같아요) */
+const LINKS_MAX = 7
+const NO_LINK: LinkDraft = { platform: '', platformEtc: '', url: '' }
+const SAME_LINK = '이미 넣은 링크와 같아요'
+
+/** 추가 원문 링크 한 줄: 플랫폼 · (기타면 이름) · 주소 · [삭제] */
+function LinkRow({ i, link, onChange, onRemove, error, dupMessage }: {
+  i: number; link: LinkDraft; onChange: (l: LinkDraft) => void; onRemove: () => void; error: { platform?: string | false; etc?: string | false; url?: ReactNode }; dupMessage: ReactNode
+}) {
+  const id = `jf-link-${i}`
+  const urlError = error.url || dupMessage
+  return (
+    <div className="link-row" id={id} role="group" aria-label={`추가 링크 ${i + 1}`}>
+      <div className="link-row-fields">
+        <select className="select" id={`${id}-platform`} aria-label="플랫폼" aria-invalid={!!error.platform} value={link.platform} onChange={(ev) => onChange({ ...link, platform: ev.target.value as JobPlatform })}>
+          <option value="">플랫폼</option>{JOB_PLATFORMS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+        </select>
+        {link.platform === 'etc' && <input className="input" id={`${id}-etc`} aria-label="플랫폼 이름" maxLength={20} placeholder="플랫폼 이름" aria-invalid={!!error.etc} value={link.platformEtc} onChange={(ev) => onChange({ ...link, platformEtc: ev.target.value })} />}
+        <input className="input" id={`${id}-url`} aria-label="원문 링크" placeholder="https://" aria-invalid={!!urlError} value={link.url} onChange={(ev) => onChange({ ...link, url: ev.target.value })} />
+        <button type="button" className="btn btn-secondary" aria-label={`삭제 · 추가 링크 ${i + 1}`} onClick={onRemove}><Icon name="x" size="sm" /></button>
+      </div>
+      {[error.platform, error.etc, urlError].filter(Boolean).slice(0, 1).map((m, k) => <p key={k} className="field-error"><Icon name="alert" size="sm" />{m}</p>)}
+    </div>
+  )
+}
+
+/** 이미지 주소 칸: 한 줄에 하나. 빈 줄은 버려요 */
+const imageLines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean)
+const imagesError = (lines: string[]) => {
+  if (lines.length > IMAGE_MAX) return `이미지 주소는 ${IMAGE_MAX}개까지예요`
+  const bad = lines.findIndex((l) => !isImageUrl(l))
+  return bad >= 0 && `${bad + 1}번째 주소는 넣을 수 없어요. 사람인·잡코리아처럼 허용한 곳의 https 이미지 주소만 돼요`
 }
 
 export function JobForm({ id }: { id?: string }) {
+  const { db, act, mode } = useStore()
+  const found = !!id && db.jobs.some((j) => j.id === id && !j.deletedAt)
+  // 실제 모드의 목록에는 원문 본문이 없어요. 상세를 받은 뒤에만 수정 폼을 채워요(이미지 공고는 빈 본문으로도 저장돼서 덮어쓸 수 있어요)
+  const [ready, setReady] = useState<boolean | null>(!id || mode === 'demo' ? true : null)
+  useEffect(() => {
+    if (found && ready === null) void act.loadJob(id!).then(setReady)
+  }, [act, found, id, ready])
+  if (id && !found) return <Head title="채용공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
+  if (!ready) return <Head title="채용공고 수정" desc={ready === null ? '공고를 불러오고 있어요.' : '공고를 불러오지 못했어요. 새로고침해 주세요.'} />
+  return <JobEditor id={id} />
+}
+
+function JobEditor({ id }: { id?: string }) {
   const { db, act } = useStore()
   const ui = useUi()
   const job = id ? db.jobs.find((j) => j.id === id && !j.deletedAt) : undefined
   const [v, setV] = useState<JobDraft>(() => job
-    ? { platform: job.platform, platformEtc: job.platformEtc ?? '', company: job.company, title: job.title, url: job.url, role: job.role, career: job.career, location: job.location, domain: job.domain, always: !job.deadline, deadline: job.deadline ?? '', content: job.content, hidden: job.hidden }
-    : { platform: '', platformEtc: '', company: '', title: '', url: '', role: 'service_planning', career: 'check', location: '', domain: '', always: false, deadline: '', content: '', hidden: false })
+    ? { employment: job.employment ?? '', platform: job.platform, platformEtc: job.platformEtc ?? '', company: job.company, title: job.title, url: job.url, links: (job.links ?? []).map((l) => ({ platform: l.platform, platformEtc: l.platformEtc ?? '', url: l.url })), role: job.role, career: job.career, location: job.location, domain: job.domain, always: !job.deadline, deadline: job.deadline ?? '', postedOn: job.postedOn ?? '', content: job.content, images: (job.imageUrls ?? []).join('\n'), hidden: job.hidden }
+    : { employment: '', platform: '', platformEtc: '', company: '', title: '', url: '', links: [], role: 'service_planning', career: 'check', location: '', domain: '', always: false, deadline: '', postedOn: '', content: '', images: '', hidden: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
-  const dup = useDuplicate(v.url)
-  if (id && !job) return <Head title="채용 공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
+  const dup = useDuplicate((f) => (f === 'url' ? v.url : f.startsWith('links.') ? v.links[Number(f.slice(6))]?.url : undefined))
+  if (id && !job) return <Head title="채용공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
   const set = <K extends keyof JobDraft>(k: K, val: JobDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof JobDraft) => (e: { target: { value: string } }) => set(k, e.target.value as never)
+  const setLink = (i: number, l: LinkDraft) => setV((p) => ({ ...p, links: p.links.map((x, k) => (k === i ? l : x)) }))
+  const removeLink = (i: number) => setV((p) => ({ ...p, links: p.links.filter((_, k) => k !== i) }))
+
+  // 추가 링크 줄마다의 오류. 대표 링크나 앞 줄과 표준 모양이 같으면 막아요(서버도 400)
+  const keyOf = (u: string) => (isUrl(u) ? urlKey(u.trim()) : null)
+  const linkErrs = v.links.map((l, i) => ({
+    platform: !l.platform && REQUIRED,
+    etc: l.platform === 'etc' && !l.platformEtc.trim() && REQUIRED,
+    url: urlError(l.url) || ([v.url, ...v.links.slice(0, i).map((x) => x.url)].some((u) => keyOf(u) !== null && keyOf(u) === keyOf(l.url)) && SAME_LINK),
+  }))
+
+  const images = imageLines(v.images)
 
   // 화면에 보이는 순서대로 적어야 첫 빈 칸을 찾아요
   const errs: [string, string | false][] = [
@@ -146,9 +210,13 @@ export function JobForm({ id }: { id?: string }) {
     ['#jf-company', !v.company.trim() && REQUIRED],
     ['#jf-title', !v.title.trim() && REQUIRED],
     ['#jf-url', urlError(v.url)],
+    ...linkErrs.flatMap((le, i): [string, string | false][] => [
+      [`#jf-link-${i}-platform`, le.platform], [`#jf-link-${i}-etc`, le.etc], [`#jf-link-${i}-url`, le.url],
+    ]),
     ['#jf-domain', !v.domain && REQUIRED],
     ['#jf-deadline', !v.always && !v.deadline && '마감일을 고르거나 ‘상시 채용’을 체크해 주세요'],
-    ['#jf-content', !v.content.trim() && REQUIRED],
+    ['#jf-content', !v.content.trim() && !images.length && REQUIRED],
+    ['#jf-images', imagesError(images)],
   ]
   const e = Object.fromEntries(errs.map(([sel, msg]) => [sel.slice(1).replace(/ button$/, ''), tried && msg]))
   const failed = errs.filter(([, m]) => m).map(([s]) => s)
@@ -160,11 +228,16 @@ export function JobForm({ id }: { id?: string }) {
     const input: JobInput = {
       platform: v.platform as JobPlatform, platformEtc: v.platform === 'etc' ? v.platformEtc.trim() : undefined,
       company: v.company.trim(), title: v.title.trim(), url: v.url.trim(), role: v.role, career: v.career, location: v.location.trim(),
-      domain: v.domain, deadline: v.always ? undefined : v.deadline, content: v.content.trim(), hidden: v.hidden,
+      domain: v.domain, deadline: v.always ? undefined : v.deadline, postedOn: v.postedOn, employment: v.employment.trim(), content: v.content.trim(), imageUrls: images, hidden: v.hidden,
+      links: v.links.map((l) => ({ platform: l.platform as JobPlatform, ...(l.platform === 'etc' ? { platformEtc: l.platformEtc.trim() } : {}), url: l.url.trim() })),
     }
     // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 두고 저장소가 실패 토스트를 띄워요(QA-ADMIN-03·04)
     setBusy(true)
-    try { await act.saveJob(input, id) } catch (err) { if (dup.caught(err)) focusFirst(['#jf-url']); return } finally { setBusy(false) }
+    try { await act.saveJob(input, id) } catch (err) {
+      const field = dup.caught(err)
+      if (field) focusFirst([field === 'url' ? '#jf-url' : `#jf-link-${field.slice(6)}-url`])
+      return
+    } finally { setBusy(false) }
     navigate('/admin/jobs')
     ui.toast(`${v.hidden ? '숨김으로 ' : ''}${id ? '저장' : '등록'}했어요`)
   }
@@ -172,12 +245,13 @@ export function JobForm({ id }: { id?: string }) {
   const preview: Job = {
     id: 'preview', platform: v.platform || 'etc', platformEtc: v.platform ? v.platformEtc : '플랫폼', company: v.company, title: v.title,
     role: v.role, career: v.career, location: v.location, deadline: v.always ? undefined : v.deadline || undefined, domain: v.domain, url: v.url,
-    content: v.content, postedAt: job?.postedAt ?? nowIso(), collectedAt: job?.collectedAt ?? nowIso(), hidden: v.hidden,
+    links: v.links.filter((l) => l.platform).map((l) => ({ platform: l.platform as JobPlatform, platformEtc: l.platformEtc, url: l.url })),
+    postedOn: v.postedOn || undefined, employment: v.employment.trim() || undefined, content: v.content, imageUrls: images, postedAt: job?.postedAt ?? nowIso(), collectedAt: job?.collectedAt ?? nowIso(), hidden: v.hidden,
   }
 
   return (
     <>
-      <Head title={id ? '채용 공고 수정' : '새 채용 공고'} desc="채용 플랫폼의 공고를 그대로 붙여 넣어 등록해요. Claude가 이 폼을 채워 줘도 돼요." />
+      <Head title={id ? '채용공고 수정' : '새 채용공고'} desc="채용 플랫폼의 공고를 그대로 붙여 넣어 등록해요. Claude가 이 폼을 채워 줘도 돼요." />
       <EditLayout preview={<JobArticle job={preview} preview />}>
         <form noValidate onSubmit={(ev) => { ev.preventDefault(); save() }}>
           <Section n={1} title="기본 정보" desc="어느 플랫폼에서 가져온 공고인지 고르고, 공고 제목과 원문 주소를 적어요.">
@@ -185,7 +259,16 @@ export function JobForm({ id }: { id?: string }) {
             {v.platform === 'etc' && <Field id="jf-pe" label="플랫폼 이름" req full count={`${charLen(v.platformEtc)} / 20`} error={e['jf-pe']}><input className="input" id="jf-pe" maxLength={20} placeholder="예: 링크드인" aria-invalid={!!e['jf-pe']} value={v.platformEtc} onChange={on('platformEtc')} /></Field>}
             <Field id="jf-company" label="회사" req full count={`${charLen(v.company)} / 40`} error={e['jf-company']}><input className="input" id="jf-company" maxLength={40} aria-invalid={!!e['jf-company']} value={v.company} onChange={on('company')} /></Field>
             <Field id="jf-title" label="공고 제목" req full error={e['jf-title']}><input className="input" id="jf-title" maxLength={100} aria-invalid={!!e['jf-title']} value={v.title} onChange={on('title')} /></Field>
-            <Field id="jf-url" label="원문 링크" req full error={e['jf-url'] || dup.message('/jobs', '그 공고 열기')}><input className="input" id="jf-url" placeholder="https://" aria-invalid={!!e['jf-url'] || dup.active} value={v.url} onChange={on('url')} /></Field>
+            <Field id="jf-url" label="원문 링크" req full error={e['jf-url'] || dup.message('url', '/jobs', '그 공고 열기')}><input className="input" id="jf-url" placeholder="https://" aria-invalid={!!e['jf-url'] || dup.active('url')} value={v.url} onChange={on('url')} /></Field>
+            <div className="field full" id="jf-links">
+              <span className="label" id="jf-links-l">추가 원문 링크<span className="opt">선택</span></span>
+              <p className="help">같은 공고가 다른 플랫폼에도 올라와 있으면 새 공고를 만들지 말고 여기에 링크만 더해요. 위 원문 링크가 대표 링크예요.</p>
+              {v.links.map((l, i) => (
+                <LinkRow key={i} i={i} link={l} onChange={(x) => setLink(i, x)} onRemove={() => removeLink(i)}
+                  error={tried ? linkErrs[i]! : {}} dupMessage={dup.message(`links.${i}`, '/jobs', '그 공고 열기')} />
+              ))}
+              {v.links.length < LINKS_MAX && <div><button type="button" className="btn btn-secondary" onClick={() => set('links', [...v.links, NO_LINK])}><Icon name="plus" size="sm" />링크 추가</button></div>}
+            </div>
           </Section>
           <Section n={2} title="조건" desc="목록의 필터와 정렬에 쓰여요.">
             <Field id="jf-role" label="직무"><select className="select" id="jf-role" value={v.role} onChange={on('role')}>{JOB_ROLES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></Field>
@@ -194,6 +277,8 @@ export function JobForm({ id }: { id?: string }) {
               <select className="select" id="jf-domain" aria-invalid={!!e['jf-domain']} value={v.domain} onChange={on('domain')}><option value="">골라 주세요</option>{DOMAINS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
             </Field>
             <Field id="jf-location" label="근무지" count={`${charLen(v.location)} / 30`}><input className="input" id="jf-location" maxLength={30} placeholder="예: 서울 강남구" value={v.location} onChange={on('location')} /></Field>
+            <Field id="jf-employment" label="고용형태" help="원문에 적힌 대로 짧게 적어요. 예: 정규직, 계약직 1년. 모르면 비워 두세요."><input className="input" id="jf-employment" maxLength={30} value={v.employment} onChange={on('employment')} /></Field>
+            <Field id="jf-posted" label="게시일" help="원문에 적힌 공고 게시일(등록일)이에요. 모르면 비워 두세요."><input className="input" id="jf-posted" type="date" value={v.postedOn} onChange={on('postedOn')} /></Field>
             <Field id="jf-deadline" label="마감일" req full error={e['jf-deadline']}>
               <div className="deadline-row">
                 <input className="input" id="jf-deadline" type="date" disabled={v.always} aria-invalid={!!e['jf-deadline']} value={v.deadline} onChange={on('deadline')} />
@@ -203,6 +288,9 @@ export function JobForm({ id }: { id?: string }) {
           </Section>
           <Section n={3} title="원문 본문" desc="수강생이 상세 화면에서 읽는 내용이에요. 회사 소개·주요 업무·자격 요건·우대 사항 등을 한꺼번에 붙여 넣어요.">
             <ContentField id="jf-content" kind="채용 플랫폼" value={v.content} onChange={(c) => set('content', c)} error={e['jf-content']} />
+            <Field id="jf-images" label="이미지 주소" full error={e['jf-images']} help={`본문이 그림인 공고만 써요. 그림의 원본 주소(https)를 한 줄에 하나씩 ${IMAGE_MAX}개까지 붙여 넣어요. 파일은 저장하지 않고, 넣으면 위 원문 본문은 비워도 돼요.`}>
+              <textarea className="textarea" id="jf-images" rows={3} aria-invalid={!!e['jf-images']} placeholder="https://" value={v.images} onChange={on('images')} />
+            </Field>
           </Section>
           <Section n={4} title="게시 상태"><Publish hidden={v.hidden} onChange={(h) => set('hidden', h)} /></Section>
           <Actions back="/admin/jobs" onSave={save} label={id ? '저장' : '등록'} />
@@ -244,7 +332,7 @@ function NewsEditor({ item }: { item?: News }) {
     : { platform: '', platformEtc: '', outlet: '', title: '', url: '', category: '', publishedAt: todayYmd(), summary: '', insight: '', content: '', hidden: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
-  const dup = useDuplicate(v.url)
+  const dup = useDuplicate((f) => (f === 'url' ? v.url : undefined))
   const insight = cleanInsight(v.insight)
   const set = <K extends keyof NewsDraft>(k: K, val: NewsDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof NewsDraft) => (ev: { target: { value: string } }) => set(k, ev.target.value as never)
@@ -297,7 +385,7 @@ function NewsEditor({ item }: { item?: News }) {
             <Field id="nf-outlet" label="뉴스레터 이름" req count={`${charLen(v.outlet)} / 30`} error={e['nf-outlet']}><input className="input" id="nf-outlet" maxLength={30} placeholder="예: 핀테크 한입" aria-invalid={!!e['nf-outlet']} value={v.outlet} onChange={on('outlet')} /></Field>
             <Field id="nf-date" label="발행일" req error={e['nf-date']}><input className="input" id="nf-date" type="date" aria-invalid={!!e['nf-date']} value={v.publishedAt} onChange={on('publishedAt')} /></Field>
             <Field id="nf-title" label="제목" req full error={e['nf-title']}><input className="input" id="nf-title" maxLength={150} placeholder="원문 제목을 그대로 적어 주세요" aria-invalid={!!e['nf-title']} value={v.title} onChange={on('title')} /></Field>
-            <Field id="nf-url" label="원문 링크" req full error={e['nf-url'] || dup.message('/news', '그 소식 열기')}><input className="input" id="nf-url" placeholder="https://" aria-invalid={!!e['nf-url'] || dup.active} value={v.url} onChange={on('url')} /></Field>
+            <Field id="nf-url" label="원문 링크" req full error={e['nf-url'] || dup.message('url', '/news', '그 소식 열기')}><input className="input" id="nf-url" placeholder="https://" aria-invalid={!!e['nf-url'] || dup.active('url')} value={v.url} onChange={on('url')} /></Field>
           </Section>
           <Section n={2} title="한 줄 요약" desc="목록 카드에 보여요. 원문 문장을 복사하지 말고 직접 써 주세요.">
             <Field id="nf-summary" label="한 줄 요약" full count={`${charLen(v.summary)} / 120`}>

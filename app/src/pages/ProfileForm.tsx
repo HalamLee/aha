@@ -4,9 +4,10 @@ import { Avatar, charLen } from '../components/bits'
 import { MemberCard } from '../components/MemberCard'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
-import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gender, type Goal, type Profile, type User } from '../mock'
+import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, WANT_DOMAINS, type Gender, type Goal, type Profile, type User } from '../mock'
 import { prevScreen, takeHint, track } from '../lib/analytics'
-import { MAX_PHOTO_BYTES, photoToDataUrl } from '../lib/photo'
+import { PhotoCropper } from '../components/PhotoCropper'
+import { loadPhoto, MAX_PHOTO_BYTES } from '../lib/photo'
 import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR, nameError } from '../lib/textRules'
 import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { useTrackOnce } from '../lib/useTrackOnce'
@@ -94,6 +95,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
   const [tried, setTried] = useState(false)
   const [saved, setSaved] = useState(false) // 저장 직후에는 아래 되돌려 보내기를 하지 않아요
   const fileRef = useRef<HTMLInputElement>(null)
+  const [picked, setPicked] = useState<ImageBitmap | null>(null) // 자르는 중인 사진
 
   useEffect(() => {
     if (saved) return
@@ -182,24 +184,30 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     }, () => setSaved(false))
   }
   const preview: User = { ...me, type: ptype, profile: { ...d, goal: d.goal ?? undefined, gender: d.gender ?? undefined, name: d.name.trim() || memberName(me) || '이름', registeredAt: '', updatedAt: '' } }
+  // 파일 이름·크기·주소는 보내지 않고 결과 종류만 보내요(ANALYTICS 4.2)
+  const trackPhoto = (result: 'success' | 'invalid_type' | 'too_large' | 'upload_error') => track('profile_photo_upload', { result, context: mode === 'create' ? 'onboarding' : 'profile_edit' })
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // 같은 파일을 다시 골라도 반응하게
     if (!file) return
-    const r = await photoToDataUrl(file)
-    // 파일 이름·크기·주소는 보내지 않고 결과 종류만 보내요(ANALYTICS 4.2)
-    track('profile_photo_upload', {
-      result: r.ok ? 'success' : !file.type.startsWith('image/') ? 'invalid_type' : file.size > MAX_PHOTO_BYTES ? 'too_large' : 'upload_error',
-      context: mode === 'create' ? 'onboarding' : 'profile_edit',
-    })
-    if (r.ok) set('photo', r.dataUrl)
-    else ui.toast(r.reason)
+    const r = await loadPhoto(file)
+    if (r.ok) return setPicked(r.image)
+    trackPhoto(!file.type.startsWith('image/') ? 'invalid_type' : file.size > MAX_PHOTO_BYTES ? 'too_large' : 'upload_error')
+    ui.toast(r.reason)
+  }
+  const closeCrop = () => { picked?.close(); setPicked(null) }
+  const applyCrop = (dataUrl: string | null) => {
+    closeCrop()
+    trackPhoto(dataUrl ? 'success' : 'upload_error')
+    if (dataUrl) set('photo', dataUrl)
+    else ui.toast('사진을 읽지 못했어요. 다른 사진으로 해 보세요')
   }
   const err = (k: ErrKey) => tried && errs[k] && <p className="field-error" role="alert"><Icon name="alert" size="sm" />{errs[k]}</p>
   const etcBad = (k: ErrKey, codes: string[], etc?: string) => tried && !!errs[k] && (etcMissing(codes, etc) || etcHidden(codes, etc))
 
   return (
     <div className="container page">
+      {picked && <PhotoCropper image={picked} onCancel={closeCrop} onApply={applyCrop} />}
       {mode === 'create' ? (
         <div className="onb-head">
           <h1>{converted ? '수강생으로 가입됐어요' : '나를 소개하는 카드를 만들어요'}</h1>
@@ -216,19 +224,20 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
       )}
       <div className="form-layout"><div>
         <div className="form-card">
-          <section className="fsec"><h2>기본 정보</h2><p className="fdesc">카드 맨 위에 보이는 정보예요.</p>
+          <section className="fsec"><h2>기본 정보</h2>
             <div className="field photo-field" id="ff-photo">
               <span className="label">프로필 사진<span className="req">*</span></span>
+              <p className="help">자신을 나타낼 수 있는 사진을 설정해주세요.</p>
               <div className="photo-row">
                 <span className="photo-box">{d.photo ? <Avatar user={preview} size="xl" /> : <span className="photo-empty"><Icon name="user" size="lg" /></span>}</span>
                 <div>
                   <input ref={fileRef} type="file" accept="image/*" className="sr-only" aria-label="프로필 사진 파일 고르기" tabIndex={-1} onChange={onPhoto} />
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()}><Icon name="plus" size="sm" />{d.photo ? '사진 바꾸기' : '사진 올리기'}</button>
-                  <p className="help">이미지 파일(5MB 이하)만 올릴 수 있어요. 가운데를 정사각형으로 잘라 보여요.</p>
+                  <p className="help">이미지 파일(5MB 이하)만 올릴 수 있어요. 고른 뒤 크기와 위치를 맞춰 자를 수 있어요.</p>
                 </div>
               </div>
             </div>
-            <NameField value={d.name} error={tried ? errs.name : undefined} onChange={(value) => { if ([...value].length <= 20) set('name', value) }} />
+            <NameField value={d.name} error={tried ? errs.name : undefined} onChange={(value) => set('name', value)} />
             {!student && (
               <div className="field">
                 <span className="label">회원 구분</span>
@@ -243,7 +252,6 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               <span className="label" id="gd-l">성별<span className="req">*</span></span>
               <Seg<Gender> name="gender" label="성별" value={d.gender} onChange={(v) => set('gender', v)} options={[['f', '여성'], ['m', '남성']]} />
               {err('gender')}
-              <p className="help">수강생 카드에 보여요.</p>
             </div>
             <div className="field" id="ff-region">
               <span className="label">거주 지역<span className="req">*</span></span>
@@ -258,7 +266,6 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
                 </select>
               </div>
               {err('region')}
-              <p className="help">수강생 카드에 보여요.</p>
             </div>
             </>}
             <div className="field" id="ff-status">
@@ -289,7 +296,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
               {err('wantJobs')}
             </div>
             <div id="ff-wantDomains">
-              <Picker label="희망 도메인" options={DOMAINS} value={d.wantDomains} onChange={(v) => set('wantDomains', v)} etc={d.wantDomainEtc} onEtc={(v) => set('wantDomainEtc', v)} etcInvalid={etcBad('wantDomains', d.wantDomains, d.wantDomainEtc)} />
+              <Picker label="희망 도메인" options={WANT_DOMAINS} exclusive="any" value={d.wantDomains} onChange={(v) => set('wantDomains', v)} etc={d.wantDomainEtc} onEtc={(v) => set('wantDomainEtc', v)} etcInvalid={etcBad('wantDomains', d.wantDomains, d.wantDomainEtc)} />
               {err('wantDomains')}
             </div>
           </section>

@@ -1,4 +1,4 @@
-// 채용 공고·소식의 "원문" 더미예요. 실제 서비스에서는 수집한 원문을 그대로 저장해 두고 보여 줘요.
+// 채용공고·소식의 "원문" 더미예요. 실제 서비스에서는 수집한 원문을 그대로 저장해 두고 보여 줘요.
 // 회사·뉴스레터는 모두 가상이고 링크는 example.com이에요. id는 feeds.ts의 공고·소식 id와 같아요.
 
 export interface JobRaw {
@@ -175,10 +175,10 @@ export const JOB_RAW: Record<string, JobRaw> = {
 // ── 소식 원문: 뉴스레터 메일 본문처럼 소제목·목록·링크가 있어요 ──
 
 export type NewsBlock =
-  | { t: 'h'; text: string }
+  | { t: 'h'; text: string; sub?: true }
   | { t: 'p'; text: string }
   | { t: 'ul'; items: string[] }
-  | { t: 'ol'; items: string[] }
+  | { t: 'ol'; items: string[]; start?: number }
   | { t: 'quote'; text: string }
   | { t: 'link'; label: string; url: string }
 

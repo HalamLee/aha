@@ -38,9 +38,9 @@ function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   if ((x = m('/board/:id/edit'))) return { title: '글 수정', el: <Write key={x.id} route={route} editId={x.id} /> }
   if ((x = m('/board/:id'))) return { title: '게시글', el: <PostPage key={x.id} id={x.id} /> }
   if (path === '/members') return { title: '수강생', el: <Members route={route} /> }
-  if (path === '/jobs') return { title: '채용', el: <Jobs /> }
+  if (path === '/jobs') return { title: '채용공고', el: <Jobs /> }
   // 브라우저 탭 제목에 회사·글 제목을 넣지 않아요 (IA 7절)
-  if ((x = m('/jobs/:id'))) return { title: '채용 공고', el: <JobDetail key={x.id} id={x.id} /> }
+  if ((x = m('/jobs/:id'))) return { title: '채용공고', el: <JobDetail key={x.id} id={x.id} /> }
   if (path === '/news') return { title: '소식', el: <News route={route} /> }
   if ((x = m('/news/:id'))) return { title: '소식', el: <NewsDetail key={x.id} id={x.id} /> }
   if (path === '/me/profile/edit') return { title: '프로필 수정', el: <ProfileForm key={userId} route={route} mode="edit" /> }
@@ -50,7 +50,7 @@ function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
   if (path === '/admin' || path.startsWith('/admin/')) {
     // 관리자가 아니면 관리자 화면이 있다는 것도 드러내지 않아요 → 404
-    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/notices', '/admin/approvals', '/admin/users'].includes(path)
+    const known = ['/admin', '/admin/jobs', '/admin/jobs/new', '/admin/news', '/admin/news/new', '/admin/posts', '/admin/notices', '/admin/approvals', '/admin/users'].includes(path)
     const edit = m('/admin/jobs/:id/edit') ?? m('/admin/news/:id/edit')
     if (isAdmin && (known || edit)) return { title: '관리자', el: <Admin path={path} id={edit?.id} focus={route.query.get('focus') ?? undefined} /> }
   }

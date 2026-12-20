@@ -115,6 +115,13 @@ export interface ScrapSaved {
 export type JobPlatform = 'wanted' | 'saramin' | 'jobkorea' | 'remember' | 'rocketpunch' | 'jumpit' | 'company' | 'etc'
 export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'etc'
 
+/** 같은 공고가 다른 플랫폼에도 올라왔을 때 더하는 원문 링크(대표 링크 url은 따로) */
+export interface JobLink {
+  platform: JobPlatform
+  platformEtc?: string // platform이 'etc'일 때 직접 적은 이름
+  url: string
+}
+
 export interface Job {
   id: string
   platform: JobPlatform // 어느 채용 플랫폼에서 왔는지
@@ -127,7 +134,11 @@ export interface Job {
   deadline?: string // YYYY-MM-DD, 없으면 상시
   recruitClosed?: boolean // 원문에서 모집이 마감된 공고
   domain: string // 정렬용, 화면에는 안 보여요
-  url: string
+  url: string // 대표 원문 링크(스크랩·job_click이 써요)
+  links?: JobLink[] // 추가 원문 링크(SPEC ADMIN-01). 예전 데모 데이터에는 없어요
+  postedOn?: string // YYYY-MM-DD 원문 게시일(모르면 없음)
+  employment?: string // 고용형태(예: '계약직 1년')
+  imageUrls?: string[] // 본문 그림의 원본 주소(SPEC ADMIN-01). 파일은 저장하지 않아요
   content: string // 붙여 넣은 원문 본문(회사 소개·주요 업무·자격 요건 등 전부 한 덩어리)
   postedAt: string
   collectedAt: string // 아하에 등록한 시각

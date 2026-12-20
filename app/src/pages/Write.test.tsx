@@ -58,6 +58,17 @@ it('아무것도 쓰지 않았으면 묻지 않고 나가요', async () => {
   expect(h.ui.confirm).not.toHaveBeenCalled()
 })
 
+it('주소로 카테고리만 골라진 빈 글쓰기(관리자 문의)는 묻지 않고 나가요', async () => {
+  window.location.hash = '#/board/new?category=ask'
+  await hop()
+  const route = { path: '/board/new', query: new URLSearchParams('category=ask'), href: '/board/new?category=ask' }
+  await settle(async () => root.render(<Write route={route} />))
+  window.location.hash = '#/jobs'
+  await hop()
+  expect(window.location.hash).toBe('#/jobs')
+  expect(h.ui.confirm).not.toHaveBeenCalled()
+})
+
 it('등록 요청 중에는 [등록]이 잠겨서 한 번만 보내요', async () => {
   let done!: (id: string) => void
   const createPost = vi.fn(() => new Promise<string>((r) => { done = r }))

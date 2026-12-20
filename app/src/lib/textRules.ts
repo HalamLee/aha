@@ -27,11 +27,13 @@ export function nameProblem(name: string): 'reserved' | 'hidden_char' | 'no_lett
 /** 화면에 보여 줄 이름 오류 문구 */
 export const NAME_NOT_ALLOWED = '이 이름은 쓸 수 없어요.'
 
+export const NAME_MAX = 5
+
 /** 가입·프로필에서 같은 이름 오류를 보여 줘요. */
 export function nameError(value: string): string | undefined {
   const name = value.trim()
   if (!name) return '이름을 적어 주세요'
-  if ([...name].length > 20) return '이름은 20자까지 적을 수 있어요'
+  if ([...name].length > NAME_MAX) return `이름은 ${NAME_MAX}자까지 적을 수 있어요`
   if (nameProblem(name)) return NAME_NOT_ALLOWED
 }
 

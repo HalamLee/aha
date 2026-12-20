@@ -315,12 +315,13 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         })
       },
       loadJob: async (id) => {
-        if (contents.current.job.has(id)) return
+        if (contents.current.job.has(id)) return true
         try {
           const { job } = await api<JobResponse>('GET', `/api/jobs/${id}`)
           contents.current.job.set(id, job.content ?? '')
           editDb((d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === id ? toJob(job) : j)) }))
-        } catch { /* 본문 없이 원문 링크만 보여요 */ }
+          return true
+        } catch { return false /* 본문 없이 원문 링크만 보여요 */ }
       },
       loadNews: async (id) => {
         if (contents.current.news.has(id)) return true

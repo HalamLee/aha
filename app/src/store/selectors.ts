@@ -113,11 +113,11 @@ export function jobList(db: Db) {
   return { open, closed }
 }
 
-/** HOME-01: 마감 안 된 것 중 D-7 안 먼저 5개 (홈 카드 높이를 게시판 카드와 맞춰요) */
+/** HOME-01: 마감 안 된 것 중 D-7 안 먼저(개수는 카드 높이에 따라 화면이 잘라요) */
 export function homeJobs(db: Db) {
   const { open } = jobList(db)
   const soon = open.filter((x) => x.dl.days <= 7).sort((a, b) => a.dl.days - b.dl.days)
-  return [...soon, ...open.filter((x) => x.dl.days > 7)].slice(0, 5)
+  return [...soon, ...open.filter((x) => x.dl.days > 7)]
 }
 
 const liveNews = (db: Db) => db.news.filter((n) => !n.hidden && !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
@@ -130,13 +130,13 @@ export function newsList(db: Db, category: string | null): News[] {
   return all.filter((n) => n.category !== 'dev' || ++dev <= 3)
 }
 
-/** HOME-01: 핀테크 2 · PM 1 · 개발 1, 모자라면 다른 분류 최신 글로 채워 5개까지 */
+/** HOME-01: 핀테크 2 · PM 1 · 개발 1, 그 아래는 남은 글을 최신순으로(개수는 화면이 잘라요) */
 export function homeNews(db: Db): News[] {
   const all = liveNews(db)
   const want: [News['category'], number][] = [['fintech', 2], ['pm', 1], ['dev', 1]]
   const picked = want.flatMap(([c, n]) => all.filter((x) => x.category === c).slice(0, n))
   const rest = all.filter((x) => !picked.includes(x))
-  return [...picked, ...rest].slice(0, 5)
+  return [...picked, ...rest]
 }
 
 export const failedSources = (db: Db) => db.sources.filter((s) => s.status === 'fail')

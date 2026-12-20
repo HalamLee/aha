@@ -36,7 +36,14 @@ export function computeNotifications(db: Db, me: User): Notif[] {
   const commentById = new Map(db.comments.map((c) => [c.id, c]))
   const out: Notif[] = []
 
-  // ① 내 글에 달린 댓글 · 내 댓글에 달린 답글(내 이름을 @로 부른 답글 포함)
+  // 내가 답글을 단 묶음(원댓글 id → 내 첫 답글 시각). 삭제한 답글은 참여로 보지 않아요.
+  const joinedAt = new Map<string, number>()
+  for (const c of db.comments) {
+    if (c.deletedAt || c.authorId !== me.id || !c.parentId) continue
+    joinedAt.set(c.parentId, Math.min(joinedAt.get(c.parentId) ?? Infinity, Date.parse(c.createdAt)))
+  }
+
+  // ① 내 글에 달린 댓글 · 내 댓글에 달린 답글(내 이름을 @로 부른 답글 포함) · 내가 참여한 묶음의 새 답글
   for (const c of db.comments) {
     if (c.deletedAt || c.authorId === me.id) continue
     const post = db.posts.find((p) => p.id === c.postId)
@@ -45,13 +52,15 @@ export function computeNotifications(db: Db, me: User): Notif[] {
     const toMyComment = !!parent && !parent.deletedAt && parent.authorId === me.id
     const mentionsMe = !!c.parentId && c.body.startsWith(`@${name}`)
     const isReply = toMyComment || mentionsMe
-    if (!isReply && post.authorId !== me.id) continue
+    const onMyPost = post.authorId === me.id
+    const inMyThread = !!c.parentId && Date.parse(c.createdAt) > (joinedAt.get(c.parentId) ?? Infinity)
+    if (!isReply && !onMyPost && !inMyThread) continue
     out.push({
       id: `comment:${c.id}`,
-      kind: isReply ? 'reply' : 'comment',
+      kind: isReply || !onMyPost ? 'reply' : 'comment',
       at: c.createdAt,
       who: authorName(db, c),
-      lead: isReply ? '님이 내 댓글에 답글을 남겼어요' : '님이 내 글에 댓글을 남겼어요',
+      lead: isReply ? '님이 내 댓글에 답글을 남겼어요' : onMyPost ? '님이 내 글에 댓글을 남겼어요' : '님이 내가 참여한 대화에 답글을 남겼어요',
       snippet: c.body.trim(),
       context: post.title,
       to: `/board/${post.id}?c=${c.id}`,
@@ -59,7 +68,7 @@ export function computeNotifications(db: Db, me: User): Notif[] {
     })
   }
 
-  // ② 스크랩한 채용 공고 마감
+  // ② 스크랩한 채용공고 마감
   const today = `${todayYmd()}T00:00:00+09:00`
   for (const s of db.scraps) {
     if (s.userId !== me.id || s.type !== 'job') continue

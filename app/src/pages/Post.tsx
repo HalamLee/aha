@@ -13,12 +13,12 @@ import { fullTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { ADMIN_NAME, authorLabel, authorOf, canEdit, displayName, heartsOf, isScrapped } from '../store/selectors'
 
-// SCR-BOARD-02 게시글 상세 (BOARD-03·06·09·10, MEM-03, ADMIN-03)
+// SCR-BOARD-02 게시글 상세 (BOARD-03·06·09·10, MEM-03)
 
 function Missing({ deleted }: { deleted?: boolean }) {
   useTrackOnce('missing', () => track('error_view', { error_type: 'not_found' }))
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <Empty icon="message" title={deleted ? '삭제된 글이에요' : '찾을 수 없는 글이에요'} desc="목록에서 다른 글을 둘러보세요."
         action={<a className="btn btn-secondary" href="#/board">목록으로</a>} />
     </div>
@@ -84,7 +84,7 @@ export default function PostPage({ id }: { id: string }) {
   })
 
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <a className="back" href="#/board"><Icon name="chevron-left" size="sm" />목록으로</a>
       <article className="post">
         <header className="post-head">
@@ -104,9 +104,10 @@ export default function PostPage({ id }: { id: string }) {
                 </div>
               </div>
             </div>
-            {(editable || state === 'admin') && (
+            {/* 남의 글 삭제는 여기서 하지 않고 관리자 화면(게시글 관리)에서 해요 */}
+            {editable && (
               <div className="owner">
-                {editable && <a className="btn btn-ghost btn-sm" href={`#/board/${post.id}/edit`}><Icon name="pen" size="sm" />수정</a>}
+                <a className="btn btn-ghost btn-sm" href={`#/board/${post.id}/edit`}><Icon name="pen" size="sm" />수정</a>
                 <button className="btn btn-danger btn-sm" onClick={remove}><Icon name="trash" size="sm" />삭제</button>
               </div>
             )}

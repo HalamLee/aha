@@ -1,7 +1,7 @@
 import { jobContent, jobRawPlatform, newsContent } from './articles'
 import type { Job, JobPlatform, News, NewsPlatform, Source } from './types'
 
-// 채용 공고 14개 · 소식 15개(핀테크·PM·개발 각 5개) · 자동 수집 출처 1개(GeekNews).
+// 채용공고 14개 · 소식 15개(핀테크·PM·개발 각 5개) · 자동 수집 출처 1개(GeekNews).
 // 회사·매체는 모두 가상이고 원문 링크는 example.com이에요.
 
 const iso = (local: string) => `${local}:00+09:00`
@@ -10,7 +10,9 @@ type J = [id: string, company: string, title: string, role: string, career: stri
 
 const J_ROWS: J[] = [
   ['j01', '온새미로페이', '간편결제 서비스 기획자 (신입·주니어)', 'service_planning', 'new', '서울 강남구', '2026-12-21', 'fintech', '2026-12-15'],
-  ['j02', '바름자산', '자산관리 앱 PO', 'pm_po', 'y1_3', '서울 영등포구', '2026-12-31', 'fintech', '2026-12-14'],
+  // 같은 공고가 다른 플랫폼에도 올라온 예(추가 원문 링크, SPEC ADMIN-01)
+  ['j02', '바름자산', '자산관리 앱 PO', 'pm_po', 'y1_3', '서울 영등포구', '2026-12-31', 'fintech', '2026-12-14',
+    { links: [{ platform: 'wanted', url: 'https://example.com/jobs/j02-wanted' }, { platform: 'jumpit', url: 'https://example.com/jobs/j02-jumpit' }] }],
   ['j03', '루프머니', '그로스 서비스 기획 인턴', 'service_planning', 'intern', '서울 성동구', null, 'fintech', '2026-12-13'],
   ['j04', '한올카드', '카드 혜택 서비스 기획 (계약직)', 'service_planning', 'any', '서울 중구', '2026-12-31', 'finance', '2026-12-12'],
   ['j05', '새벽페이', '오프라인 결제 단말 서비스 기획', 'service_planning', 'y1_3', '경기 성남시', '2026-12-19', 'fintech', '2026-12-16'],
@@ -26,16 +28,16 @@ const J_ROWS: J[] = [
   ['j14', '세움페이', '결제 서비스 기획 인턴', 'service_planning', 'intern', '서울 영등포구', '2027-01-10', 'fintech', '2026-12-17'],
 ]
 
-// 플랫폼은 더미 원문에 적힌 것을 따르되, 리멤버·회사 페이지·기타(직접 입력)도 섞어 둬요.
+// 플랫폼은 더미 원문에 적힌 것을 따르되, 회사 페이지·기타(직접 입력)도 섞어 둬요.
 const JOB_PLATFORM: Record<string, { platform?: JobPlatform; platformEtc?: string }> = {
-  j06: { platform: 'remember' }, j11: { platform: 'company' }, j12: { platform: 'etc', platformEtc: '링크드인' }, j14: { platform: 'company' },
+  j06: { platform: 'wanted' }, j11: { platform: 'company' }, j12: { platform: 'etc', platformEtc: '링크드인' }, j14: { platform: 'company' },
 }
 
 export const seedJobs = (): Job[] =>
   J_ROWS.map(([id, company, title, role, career, location, deadline, domain, posted, extra]) => ({
     id, platform: jobRawPlatform(id) as JobPlatform, ...JOB_PLATFORM[id], company, title, role, career, location,
     ...(deadline ? { deadline } : {}), domain,
-    url: `https://example.com/jobs/${id}`, content: jobContent(id), postedAt: iso(`${posted}T09:00`), collectedAt: iso(`${posted}T11:02`),
+    url: `https://example.com/jobs/${id}`, links: [], postedOn: posted, content: jobContent(id), postedAt: iso(`${posted}T09:00`), collectedAt: iso(`${posted}T11:02`),
     hidden: false, ...extra,
   }))
 

@@ -98,7 +98,7 @@ it('회원 관리로 넘어오면 그 사람 줄이 강조되고, 거기서 정�
 })
 
 
-it.each([['/admin/jobs', 'jobs', '채용 공고'], ['/admin/news', 'news', '소식']])('관리 목록 %s이 비어 있으면 등록 안내를 보여요', async (path, list, label) => {
+it.each([['/admin/jobs', 'jobs', '채용공고'], ['/admin/news', 'news', '소식']])('관리 목록 %s이 비어 있으면 등록 안내를 보여요', async (path, list, label) => {
   const db = createSeed()
   if (list === 'jobs') db.jobs = []
   else db.news = []

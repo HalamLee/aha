@@ -35,7 +35,7 @@ export interface Actions {
   setHeart(key: string, on: boolean): Promise<void>
   setScrap(type: ScrapType, id: string, on: boolean): Promise<void>
   /** 채용·소식 상세의 원문 본문(content)을 받아 db에 끼워 넣어요(데모에서는 아무것도 안 해요) */
-  loadJob(id: string): Promise<void>
+  loadJob(id: string): Promise<boolean> // 원문 본문을 받았으면 true
   /** 소식 수정 폼은 상세 조회가 성공한 뒤에만 열어요. */
   loadNews(id: string): Promise<boolean>
   saveJob(i: JobInput, id?: string): Promise<void>

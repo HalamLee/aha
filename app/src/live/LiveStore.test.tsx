@@ -174,3 +174,19 @@ it('소식 수정 주소를 바로 열면 상세의 콜아웃과 원문을 채�
   expect($('.news-insight li').textContent).toBe('질문')
   expect($('.doc-body').textContent).toBe('원문')
 })
+
+it('이미지 공고 수정 주소를 바로 열면 상세의 원문 본문을 받은 뒤 채워요(빈 본문으로 덮어쓰지 않아요)', async () => {
+  server.role = 'ADMIN'
+  const item = { id: 'j1', platform: 'saramin', company: '가상', title: '가상 공고', role: 'service_planning', career: 'check', location: '', domain: 'fintech', url: 'https://example.com/jobs/1', links: [], imageUrls: ['https://i.ibb.co/a.png'], recruitClosed: false, postedAt: at, collectedAt: at, hidden: false }
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path === '/api/jobs/j1') return json(200, { job: { ...item, content: '원문' } })
+    const response = await fakeFetch(path)
+    if (path !== '/api/bootstrap') return response
+    const body = await response.json()
+    body.db.jobs = [item]
+    return json(200, body)
+  })
+  await open('/admin/jobs/j1/edit')
+  expect($<HTMLTextAreaElement>('#jf-content').value).toBe('원문')
+  expect($<HTMLTextAreaElement>('#jf-images').value).toBe('https://i.ibb.co/a.png')
+})

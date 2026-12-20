@@ -4,6 +4,7 @@ import { Empty } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
 import { PostList } from '../components/PostList'
+import SearchBox from '../components/SearchBox'
 import { useGuard } from '../components/useGuard'
 import { CATEGORY_NAME, type Category } from '../mock'
 import { navigate, type Route } from '../lib/router'
@@ -42,13 +43,14 @@ export default function Board({ route }: { route: Route }) {
   const page = Math.min(wantPage, pages) // 쪽 번호가 범위를 넘으면 마지막 쪽으로
   const shown = [...(page === 1 ? pinned : []), ...normal.slice((page - 1) * PER_PAGE, page * PER_PAGE)]
   const catName = cat ? CATEGORY_NAME[cat] : ''
+  const noPosts = shown.length === 0 && term.length < 2 // 빈 화면에 [첫 글 쓰기]가 있어요
 
   return (
     <div className="container page">
       <div className="board-top">
         <h1>게시판</h1>
         {/* 비로그인은 글을 쓸 수 없어서 글쓰기 버튼을 숨겨요. 로그인은 아래 안내 띠 버튼 하나로 해요 */}
-        {state === 'guest' ? null : state === 'pending'
+        {state === 'guest' || noPosts ? null : state === 'pending'
           ? <div className="write-row hide-mobile"><span className="hint"><Icon name="lock" size="sm" />승인 후 쓸 수 있어요</span><button className="btn btn-primary" onClick={write}><Icon name="pen" />글쓰기</button></div>
           : state === 'noprofile'
           ? <div className="write-row hide-mobile"><span className="hint"><Icon name="lock" size="sm" />프로필 등록 후 쓸 수 있어요</span><button className="btn btn-primary" onClick={write}><Icon name="pen" />글쓰기</button></div>
@@ -69,10 +71,7 @@ export default function Board({ route }: { route: Route }) {
           <a className="btn btn-strong btn-sm" href="#/login?next=%2Fboard" onClick={() => track('login_click', { entry_point: 'gate' })}>Google로 로그인</a>
         </div>
       )}
-      {state !== 'guest' && <div className="board-tools">
-        <label className="search"><span className="sr-only">제목 검색</span><Icon name="search" /><input className="input" placeholder="제목으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        {term.length === 1 && <span className="help">두 글자 이상 입력해 주세요</span>}
-      </div>}
+      {state !== 'guest' && <SearchBox label="제목 검색" placeholder="제목으로 찾기" value={q} onChange={setQ} />}
       {shown.length > 0 ? <PostList posts={shown} /> : term.length >= 2
         ? <Empty icon="search" title="검색 결과가 없어요" desc="다른 낱말로 찾아보세요." action={<button className="btn btn-secondary" onClick={() => setQ('')}>검색 지우기</button>} />
         : <Empty icon="message" title={`아직 ${catName ? `${catName} ` : ''}글이 없어요`} desc={EMPTY_DESC[cat ?? 'all']}

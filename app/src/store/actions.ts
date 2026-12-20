@@ -1,4 +1,4 @@
-import type { Category, Comment, Db, Job, News, Post, Profile, Role, Scrap, ScrapSaved, UserType } from '../mock'
+import type { Category, Comment, Db, Job, JobLink, News, Post, Profile, Role, Scrap, ScrapSaved, UserType } from '../mock'
 import { nowIso } from '../lib/time'
 import { urlKey } from '../../server/urlKey'
 
@@ -135,7 +135,8 @@ export function toggleScrap(db: Db, userId: string, type: Scrap['type'], targetI
 export const setJobHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, hidden })) })
 export const setNewsHidden = (db: Db, id: string, hidden: boolean): Db => ({ ...db, news: mapById(db.news, id, (n) => ({ ...n, hidden })) })
 
-export type JobInput = Pick<Job, 'platform' | 'platformEtc' | 'company' | 'title' | 'url' | 'role' | 'career' | 'location' | 'domain' | 'content' | 'hidden'> & { deadline?: string }
+/** 서버 JobInput과 같아요: postedOn ''은 비우기, 고칠 때 links·postedOn·imageUrls를 빼면 그대로 둬요 */
+export type JobInput = Pick<Job, 'platform' | 'platformEtc' | 'company' | 'title' | 'url' | 'role' | 'career' | 'location' | 'domain' | 'content' | 'hidden' | 'employment'> & { deadline?: string; postedOn?: string; links?: JobLink[]; imageUrls?: string[] }
 /**
  * 같은 원문 링크(꼬리표를 뗀 표준 모양, 서버와 같은 urlKey)로 이미 있는 채용·소식의 ID. 숨기거나 지운 것도 겹치면 막아요(SPEC ADMIN-01).
  * 고치는 중인 그 글(exceptId)은 빼요. 없으면 undefined
@@ -145,10 +146,37 @@ export function duplicateOf(list: { id: string; url: string }[], url: string, ex
   return key === null ? undefined : list.find((x) => x.id !== exceptId && urlKey(x.url) === key)?.id
 }
 
+/**
+ * 채용공고의 대표·추가 원문 링크 중 다른 공고(숨김·지운 것 포함)의 대표·추가 링크와 겹치는 첫 번째(서버 409와 같아요).
+ * field는 겹친 칸: 대표 링크면 'url', 추가 링크면 'links.N'
+ */
+export function jobDuplicateOf(
+  jobs: { id: string; url: string; links?: JobLink[] }[],
+  input: { url: string; links?: JobLink[] },
+  exceptId?: string,
+): { id: string; field: string } | undefined {
+  const keysOf = (j: { url: string; links?: JobLink[] }) => [j.url, ...(j.links ?? []).map((l) => l.url)].map((u) => urlKey(u))
+  const mine = keysOf(input)
+  for (const [i, key] of mine.entries()) {
+    const found = key === null ? undefined : jobs.find((j) => j.id !== exceptId && keysOf(j).includes(key))
+    if (found) return { id: found.id, field: i === 0 ? 'url' : `links.${i - 1}` }
+  }
+  return undefined
+}
+
 export function saveJob(db: Db, input: JobInput, id?: string): Db {
-  if (id) return { ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, ...input, deadline: input.deadline || undefined })) }
+  const { postedOn, links, imageUrls, ...rest } = input
+  if (id) {
+    return {
+      ...db,
+      jobs: mapById(db.jobs, id, (j) => ({
+        ...j, ...rest, deadline: rest.deadline || undefined,
+        links: links ?? j.links, imageUrls: imageUrls ?? j.imageUrls, postedOn: postedOn === undefined ? j.postedOn : postedOn || undefined,
+      })),
+    }
+  }
   const now = nowIso()
-  const job: Job = { id: uid('j'), ...input, deadline: input.deadline || undefined, postedAt: now, collectedAt: now }
+  const job: Job = { id: uid('j'), ...rest, deadline: rest.deadline || undefined, links: links ?? [], imageUrls: imageUrls ?? [], postedOn: postedOn || undefined, postedAt: now, collectedAt: now }
   return { ...db, jobs: [job, ...db.jobs] }
 }
 export const deleteJob = (db: Db, id: string): Db => ({ ...db, jobs: mapById(db.jobs, id, (j) => ({ ...j, deletedAt: nowIso() })) })

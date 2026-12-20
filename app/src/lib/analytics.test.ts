@@ -180,7 +180,7 @@ describe('주소 → 화면 ID', () => {
       ['/board/p9/edit', 'SCR-BOARD-04'], ['/board/p9', 'SCR-BOARD-02'], ['/members?focus=u1', 'SCR-MEM-01'],
       ['/jobs', 'SCR-JOB-01'], ['/jobs/j1', 'SCR-JOB-02'], ['/news/n1', 'SCR-NEWS-02'], ['/me/scraps/jobs', 'SCR-MY-01'],
       ['/me/profile', 'SCR-MY-01'], ['/me/profile/edit', 'SCR-MY-02'], ['/admin/jobs/j1/edit', 'SCR-ADMIN-02'], ['/admin', 'SCR-ADMIN-06'],
-      ['/admin/notices', 'SCR-ADMIN-07'], ['/admin/approvals', 'SCR-ADMIN-08'],
+      ['/admin/posts', 'SCR-ADMIN-09'], ['/admin/notices', 'SCR-ADMIN-07'], ['/admin/approvals', 'SCR-ADMIN-08'],
       ['/admin/staff', 'SCR-ETC-03'], // 강사·매니저 관리 화면은 없어졌어요(가입 승인으로 합쳐짐)
       ['/no/such/page', 'SCR-ETC-03'],
     ]
@@ -192,6 +192,22 @@ describe('주소 → 화면 ID', () => {
     a.pageView('/jobs'); a.pageView('/jobs'); a.pageView('/news'); a.pageView('/jobs')
     await a.analyticsReady()
     expect(amp.track.mock.calls.map(c => c[1].page_path)).toEqual(['/jobs', '/news', '/jobs'])
+  })
+})
+
+describe('검색어는 보내지 않아요', () => {
+  it('채용공고 목록 주소의 q는 page_path·page_location에서 빼고, q만 바뀌면 page_view를 다시 보내지 않아요', async () => {
+    const a = await load()
+    window.location.hash = '#/jobs?career=new&q=%ED%86%A0%EC%8A%A4'
+    a.pageView('/jobs?career=new&q=%ED%86%A0%EC%8A%A4')
+    a.pageView('/jobs?career=new&q=%EB%A6%AC%EB%94%94')
+    a.pageView('/onboarding/profile?next=%2Fjobs%3Fq%3D%25ED%2586%25A0')
+    await a.analyticsReady()
+    expect(amp.track.mock.calls.map(c => c[1].page_path)).toEqual(['/jobs?career=new', '/onboarding/profile?next=%2Fjobs'])
+    const sent = JSON.stringify(gtagCalls())
+    expect(sent).not.toMatch(/q=|%3Dq|%ED%86%A0|%EB%A6%AC|%25ED/i)
+    expect(gtagCalls().filter(c => c[0] === 'set').at(-1)?.[1]).toMatchObject({ page_location: expect.stringContaining('#/onboarding/profile?next=%2Fjobs') })
+    window.location.hash = ''
   })
 })
 

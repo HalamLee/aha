@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import type { Approval, Role, UserType } from '../../src/live/contract.js';
 import { runMigrations } from '../../scripts/runMigrations.js';
-import { createApp } from '../../server/app.js';
+import { createApp, type AppDeps } from '../../server/app.js';
 import { createPool } from '../../server/db.js';
 import { cookiesOf, installFakeGoogle, signInWithGoogle, type GooglePerson } from '../../server/fakeGoogle.js';
 import { ensureMember } from '../../server/guards.js';
@@ -105,9 +105,9 @@ export interface JoinOptions {
 }
 
 /** 앱 하나와, 그 앱을 화면처럼 부르는 함수들. 앱을 한 번 부르기 전에는 app.get(...)으로 시험용 주소를 더할 수 있다. */
-export function openApp(pool: pg.Pool) {
+export function openApp(pool: pg.Pool, extra: Omit<AppDeps, 'pool' | 'env'> = {}) {
   installFakeGoogle();
-  const app = createApp({ pool, env: testEnv });
+  const app = createApp({ pool, env: testEnv, ...extra });
 
   const call = (path: string, { method = 'GET', cookie, body, headers }: Call = {}) =>
     app.request(path, {

@@ -79,7 +79,7 @@ SeSAC 영등포 핀테크 기획자 과정의 수강생이<br/>
 | **용도** | 가상 데이터로 화면·역할별 동작 체험 | 실제 로그인·등록·수정·삭제 기능 시험 | 실제 사용자의 가입·교류·정보 이용 |
 | **로그인** | Google 로그인 없이 데모 전환 도구 사용 | Google 로그인 · 개발계 전용 OAuth 클라이언트 | Google 로그인 · 운영 전용 OAuth 클라이언트 |
 | **데이터 저장** | 브라우저에 가상 데이터 저장 | 별도 Neon 개발계 DB | Neon 운영 DB |
-| **GA4 · Amplitude** | 수집하지 않음 | 수집하지 않음 | 수집 |
+| **GA4 · Amplitude** | 수집하지 않음 | 개발계 전용 수집처에 수집 | 운영 수집처에 수집 |
 | **화면 표시** | 데모 안내 · 데모 상태 전환 도구 | 상단 **개발계 환경** 안내 | 실제 서비스 화면 |
 | **운영 데이터에 영향** | 없음 | 없음 | 작성·수정·삭제가 실제 반영됨 |
 
@@ -95,7 +95,7 @@ SeSAC 영등포 핀테크 기획자 과정의 수강생이<br/>
 
 [**aha-sesac-dev.vercel.app**](https://aha-sesac-dev.vercel.app/#/)
 
-운영과 같은 코드의 실제 모드지만 **Vercel 프로젝트·DB·인증 비밀 키·OAuth 클라이언트·로그인 세션을 분리**했습니다. 개발계에서 작성·수정·삭제한 글·공고·프로필은 운영에 반영되지 않습니다. 브라우저 종류나 URL 쿼리에 관계없이 GA4·Amplitude 수집을 끄고 운영 분석 키도 넣지 않습니다.
+운영과 같은 코드의 실제 모드지만 **Vercel 프로젝트·DB·인증 비밀 키·OAuth 클라이언트·로그인 세션을 분리**했습니다. 개발계에서 작성·수정·삭제한 글·공고·프로필은 운영에 반영되지 않습니다. 이용 통계는 개발계 전용 수집처로만 보내며 운영 분석 키는 넣지 않습니다(`?analytics=off`를 붙인 주소에서는 보내지 않습니다).
 
 운영 계정으로 로그인했더라도 개발계에서는 별도로 Google 로그인해야 합니다. 처음 관리자는 같은 Google 계정으로 두 환경 모두 관리자 권한을 갖도록 지정했습니다. 프로필·사진·게시물·로그인 세션은 복사하지 않았으므로, 개발계 프로필은 따로 등록합니다.
 
@@ -109,7 +109,7 @@ SeSAC 영등포 핀테크 기획자 과정의 수강생이<br/>
 
 예전에 안내한 [운영 주소의 `?analytics=off` 링크](https://aha-sesac.vercel.app/?analytics=off#/)도 **새 개발계 환경으로 자동 이동**합니다. 앞으로는 개발계 전용 주소를 직접 사용하면 됩니다.
 
-분석 이벤트 전송 자체를 시험할 때는 로컬의 별도 `aha-dev` 프로젝트를 사용합니다. 개발계 환경에는 운영 통계가 쌓이지 않습니다. 자세한 규칙은 [분석 설계](docs/ANALYTICS.md), 환경 설정은 [배포 계획](docs/LIVE-PLAN.md)에 있습니다.
+개발계의 이용 통계는 GA4 속성 `아하 개발계`와 Amplitude 프로젝트 `aha-dev`에서 확인합니다. 운영 통계(`aha-prod`)와 섞이지 않습니다. 자세한 규칙은 [분석 설계](docs/ANALYTICS.md), 환경 설정은 [배포 계획](docs/LIVE-PLAN.md)에 있습니다.
 
 같은 코드에서 데모는 `VITE_APP_MODE=demo`, 개발계·운영은 `VITE_APP_MODE=live`로 구분하고, 개발계와 운영의 차이는 프로젝트별 환경 변수와 DB 연결로 관리합니다.
 
@@ -126,7 +126,7 @@ SeSAC 영등포 핀테크 기획자 과정의 수강생이<br/>
 
 각 배포는 **타입 검사 → 테스트 → 해당 환경 DB 마이그레이션 → 화면 빌드**를 실행합니다. 검사나 빌드가 실패하면 기존 배포가 유지되며, 원인을 고친 뒤 다시 push합니다. 코드는 같아도 환경 변수·DB·로그인 설정은 각 프로젝트 설정을 사용합니다.
 
-GA4와 Amplitude는 **정식 운영 호스트 `aha-sesac.vercel.app`에서만** 켜집니다. 데모·개발계·미리보기·개별 배포 주소에서는 수집하지 않습니다. 운영 주소에서 한 관리자 활동은 `is_admin` 속성과 함께 기록되며 자동 제외되지 않습니다.
+GA4와 Amplitude는 **운영과 개발계가 서로 다른 수집처**를 씁니다. 운영 수집처에는 정식 운영 호스트 `aha-sesac.vercel.app`의 기록만 들어갑니다. 데모와 미리보기 배포는 수집하지 않습니다. 관리자 활동은 `is_admin` 속성과 함께 기록되며 자동 제외되지 않습니다.
 
 ## 기술 구성
 
@@ -168,6 +168,8 @@ cd app
 pnpm dev:live
 ```
 
+로컬 DB 대신 **개발계 DB**로 띄우려면 터미널 1에서 `pnpm dev:server` 대신 `pnpm dev:server:devdb`를 실행합니다. `app/.env.devdb.local`(저장소에 올라가지 않음)에 `APP_URL=http://localhost:5192`, `BETTER_AUTH_SECRET`(아무 32자 이상), 개발계의 `DATABASE_URL`(Neon 콘솔), `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`(Google Cloud 콘솔)을 넣고, 개발계 OAuth 클라이언트의 승인된 리디렉션 URI에 `http://localhost:5192/api/auth/callback/google`을 추가합니다. 화면에서 바꾼 내용은 개발계에 그대로 남습니다.
+
 화면은 `http://localhost:5192`입니다. 운영 환경 변수의 이름은 [`.env.example`](app/.env.example), 배포 절차는 [LIVE-PLAN](docs/LIVE-PLAN.md)을 참고하세요. 환경 변수 값과 로컬 DB는 저장소·배포 업로드에 포함하지 않습니다.
 
 ### 확인 명령
@@ -203,4 +205,5 @@ aha/
 | 채용공고·뉴스레터를 어떻게 모으고 관리하는가 | [CONTENT-SOURCES](docs/CONTENT-SOURCES.md) |
 | 로그인·DB·운영 배포는 어떻게 구성하는가 | [LIVE-PLAN](docs/LIVE-PLAN.md) |
 | 통계를 어떻게 수집하고 검수하는가 | [ANALYTICS](docs/ANALYTICS.md) |
+| 오류 수집과 Slack 알림은 어떻게 동작하는가 | [MONITORING](docs/MONITORING.md) |
 | 무엇을 테스트했는가 | [QA](docs/QA.md) · [보안 검토](docs/SECURITY-REVIEW.md) |

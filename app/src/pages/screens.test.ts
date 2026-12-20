@@ -63,7 +63,9 @@ describe('채용', () => {
   })
 
   it('쪽 번호는 주소(?page=)에서 읽고, 쪽 링크에도 남겨요', async () => {
-    useAs('approved')
+    const db = createSeed()
+    db.jobs = db.jobs.map((j) => ({ ...j, deadline: '2099-12-31', recruitClosed: false })) // 첫 탭이 2쪽 이상이 되게
+    useAs('approved', {}, db)
     window.location.hash = '#/jobs?page=2'
     await show(createElement(Jobs))
     expect(box.querySelector('.pager [aria-current="page"]')!.textContent).toBe('2')
@@ -105,6 +107,13 @@ describe('홈', () => {
     expect(box.querySelector('.greet')!.textContent).toContain('글쓰기')
   })
 
+  it('프로필 등록 전 홈은 인사말 없이 글쓰기 안내만 보여요', async () => {
+    useAs('noprofile')
+    await show(createElement(Home))
+    expect(box.querySelector('.greet h1')).toBeNull()
+    expect(box.querySelector('.greet')!.textContent).toContain('프로필 등록 후 쓸 수 있어요')
+  })
+
   it('승인 대기 홈에는 [글쓰기]가 없어요', async () => {
     useAs('pending')
     await show(createElement(Home))
@@ -137,7 +146,7 @@ it('가입 동의는 실명 없이 진행할 수 없고 잘못된 이름에 초�
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  for (const value of ['', '   ', '관리자', '김\u200b하윤', '가'.repeat(21)]) {
+  for (const value of ['', '   ', '관리자', '김\u200b하윤', '가'.repeat(6)]) {
     await type(value)
     await click(box.querySelector('button'))
     expect(consent).not.toHaveBeenCalled()

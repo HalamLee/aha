@@ -6,7 +6,7 @@ import { DemoStoreProvider } from '../store/DemoStore'
 import { useStore } from '../store/AppStore'
 import type { Db } from '../mock'
 import { JobForm, NewsForm } from './AdminForms'
-import { NewsDetail } from './FeedDetail'
+import { NewsArticle, NewsDetail } from './FeedDetail'
 
 // QA-ADMIN-04·QA-BOARD-07: 같은 원문 링크면 저장하지 않고 입력을 그대로 둬요. 필수 칸 문구는 "필수 항목이에요"
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -56,7 +56,7 @@ afterEach(async () => {
   box.remove()
 })
 
-describe('JobForm 새 채용 공고', () => {
+describe('JobForm 새 채용공고', () => {
   it('빈 칸으로 [등록]하면 필수 칸 아래 "필수 항목이에요"가 떠요', async () => {
     await render(<JobForm />)
     await click(buttonOf('등록'))
@@ -133,4 +133,21 @@ describe('소식 인사이트 콜아웃', () => {
     expect(box.querySelector('.news-insight')).toBeNull()
     expect(box.querySelector('.doc-body')?.textContent).toContain('기존 본문')
   })
+})
+
+
+it('긱뉴스는 인사이트 아래에 편집 본문을 보여 주고 빈 본문은 숨겨요', async () => {
+  await render(<NewsForm />)
+  const n = { ...db!.news[0]!, platform: 'geeknews' as const, summary: '복제하지 않는 원문 요약', content: '[주요 내용]\n읽기 좋게 정리한 설명\n\n- 출처를 확인해 보세요', insight: '기획자 의견\n- 사용자 권한을 먼저 확인해 보세요' }
+  await render(<NewsArticle n={n} preview />)
+  expect(box.querySelector('.news-insight')?.textContent).toContain('사용자 권한을 먼저 확인해 보세요')
+  const body = box.querySelector('.doc-body')!
+  expect(body.querySelector('h2')?.textContent).toBe('주요 내용')
+  expect(body.textContent).toContain('읽기 좋게 정리한 설명')
+  expect(body.querySelector('li')?.textContent).toBe('출처를 확인해 보세요')
+  expect(body.previousElementSibling?.className).toBe('news-insight')
+  expect(box.querySelector('.doc-lead')).toBeNull()
+  await render(<NewsArticle n={{ ...n, insight: '  ', content: '  ' }} preview />)
+  expect(box.querySelector('.news-insight')).toBeNull()
+  expect(box.querySelector('.doc-body')).toBeNull()
 })

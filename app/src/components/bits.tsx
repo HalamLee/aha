@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
-import { CATEGORY_NAME, CATEGORY_TAG, NEWS_CATEGORY_NAME, NEWS_CATEGORY_TAG, type Category, type NewsCategory, type User } from '../mock'
+import { CATEGORY_NAME, CATEGORY_TAG, jobDomainName, NEWS_CATEGORY_NAME, NEWS_CATEGORY_TAG, type Category, type NewsCategory, type User } from '../mock'
 import { deadlineOf } from '../lib/time'
 import { memberName } from '../store/selectors'
 import { Icon, type IconName } from './Icon'
@@ -22,6 +22,8 @@ export function Avatar({ user, size = 'md' }: { user?: User; size?: AvatarSize }
 
 export const CatTag = ({ c }: { c: Category }) => <span className={`tag ${CATEGORY_TAG[c]}`}>{CATEGORY_NAME[c]}</span>
 export const NewsTag = ({ c }: { c: NewsCategory }) => <span className={`tag ${NEWS_CATEGORY_TAG[c]}`}>{NEWS_CATEGORY_NAME[c]}</span>
+/** 채용 카드의 도메인 태그. 기타·빈 값은 보여 주지 않아요(SPEC JOB-01) */
+export const DomainTag = ({ domain }: { domain?: string }) => (domain && domain !== 'etc' ? <span className="tag tag-info tag-domain">{jobDomainName(domain)}</span> : null)
 // 팀원 공유용 'P1' 표시는 화면에 보이지 않게 해요(자리만 남겨 두어 나중에 다시 켤 수 있어요)
 export const P1 = (_: { children?: ReactNode }) => null
 

@@ -42,7 +42,7 @@ const EVENT_PROPS: ReadonlySet<string> = new Set([
   'deleted_by', 'comment_count', 'is_reply', 'is_on_own_post', 'post_author_is_admin', 'has_replies', 'target_type',
   'search_target', 'term_length', 'result_count',
   // 4.4 스크랩·채용·소식·홈
-  'target_id', 'job_id', 'job_role', 'career_level', 'job_domain', 'is_closed', 'has_body', 'job_platform',
+  'target_id', 'job_id', 'job_role', 'career_level', 'job_domain', 'is_closed', 'has_body', 'job_platform', 'link_platform',
   'click_location', 'news_id', 'news_category', 'news_platform', 'content_type', 'content_id', 'is_expanded',
   'list_type', 'page', 'job_domains', 'domain_count', 'action', 'section',
   // 4.4.1 알림센터
@@ -126,6 +126,7 @@ const SCREENS: ReadonlyArray<readonly [string, string]> = [
   ['/admin/news/new', 'SCR-ADMIN-04'],
   ['/admin/news/:id/edit', 'SCR-ADMIN-04'],
   ['/admin/users', 'SCR-ADMIN-05'],
+  ['/admin/posts', 'SCR-ADMIN-09'],
   ['/admin/notices', 'SCR-ADMIN-07'],
   ['/admin/approvals', 'SCR-ADMIN-08'],
   ['/privacy', 'SCR-ETC-01'],
@@ -262,15 +263,32 @@ export function track(name: string, props?: Props): void {
   void ampReady.then(amp => { amp?.track(name, clean) })
 }
 
+/** 주소에 담긴 검색어(q)를 빼요(로그인·등록 뒤 돌아올 next 안의 것도). 검색어는 보내지 않아요(ANALYTICS 1절) */
+function withoutSearch(href: string): string {
+  const at = href.indexOf('?')
+  if (at < 0) return href
+  const query = new URLSearchParams(href.slice(at + 1))
+  const next = query.get('next')
+  const cleanNext = next && withoutSearch(next)
+  if (!query.has('q') && cleanNext === next) return href
+  query.delete('q')
+  if (cleanNext) query.set('next', cleanNext)
+  const rest = query.toString()
+  return rest ? `${href.slice(0, at)}?${rest}` : href.slice(0, at)
+}
+
 /** 화면(주소)이 바뀔 때 page_view 1번. 같은 주소로 연달아 부르면 한 번만 세요 */
 export function pageView(href: string, title?: string): void {
   if (!analyticsEnabled()) return
-  if (href === lastHref) return
-  lastHref = href
+  const path = withoutSearch(href)
+  // gtag.js가 스스로 붙이는 주소(page_location)에도 검색어가 남지 않게 덮어써요
+  if (start()) gtag('set', { page_location: `${window.location.origin}${window.location.pathname}${window.location.search}#${path}` })
+  if (path === lastHref) return
+  lastHref = path
   prevScreenId = screenId
-  screenId = screenIdOf(href)
+  screenId = screenIdOf(path)
   track('page_view', {
-    page_path: href,
+    page_path: path,
     page_title: title ?? (typeof document !== 'undefined' ? document.title : undefined),
   })
 }

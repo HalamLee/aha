@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent, type MouseEvent } from 'react'
+import { Component, lazy, Suspense, useEffect, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import { CatTag, charLen, Empty } from '../components/bits'
 import { track } from '../lib/analytics'
 import { BODY_LIMIT, bodyToEditorHtml, bodyToSave } from '../lib/richtext'
@@ -10,9 +10,23 @@ import { useStore } from '../store/AppStore'
 import { canEdit } from '../store/selectors'
 import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR } from '../lib/textRules'
+import { reloadOnFail } from '../lib/lazyReload'
 
 // 편집기(Tiptap)는 글쓰기·수정 화면에서만 쓰니까 그때 내려받아요(첫 화면이 무거워지지 않게)
-const RichEditor = lazy(() => import('../components/RichEditor'))
+const RichEditor = lazy(reloadOnFail(() => import('../components/RichEditor')))
+
+/** 새로고침해도 편집기를 못 불러오면 흰 화면 대신 안내를 보여요 */
+class EditorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <p className="field-error" role="alert"><Icon name="alert" size="sm" />편집기를 불러오지 못했어요.
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.location.reload()}>새로고침</button></p>
+    )
+  }
+}
 
 // SCR-BOARD-03 글쓰기 · SCR-BOARD-04 글 수정 (BOARD-04·05)
 // 관리자 모드(?as=admin, 관리자 화면의 [공지 등록]): 카테고리는 공지로 정해지고 "관리자"로 올라가요. 일반 글쓰기에서는 공지를 고를 수 없어요.
@@ -63,7 +77,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
     return chars.slice(0, max).join('')
   }
 
-  const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) || (adminMode && pinned !== !!editing.pinned) : !!((!adminMode && cat) || title.trim() || hasText || pinned)
+  const dirty = editing ? cat !== editing.category || title !== editing.title || (baseBody !== null && body !== baseBody) || (adminMode && pinned !== !!editing.pinned) : !!((!adminMode && cat && cat !== preset) || title.trim() || hasText || pinned)
   // 작성 중에 메뉴·링크·뒤로 가기로 나가려 하면 확인을 받아요(SPEC 3절). 새로고침·탭 닫기는 브라우저 확인 창이에요
   const allowLeave = useLeaveGuard(dirty, (go) => ui.confirm({ title: '작성 중인 내용이 사라져요. 나갈까요?', ok: '나가기', onOk: go }))
 
@@ -153,10 +167,10 @@ export default function Write({ route, editId }: { route: Route; editId?: string
         </div>
         <div className="field">
           <label className="label" htmlFor="bd" onClick={(e) => { e.preventDefault(); document.getElementById('bd')?.focus() }}>본문<span className="req">*</span></label>
-          <Suspense fallback={<div className="rte" aria-busy="true"><div className="rte-bar" /><div className="rte-content" /></div>}>
+          <EditorBoundary><Suspense fallback={<div className="rte" aria-busy="true"><div className="rte-bar" /><div className="rte-content" /></div>}>
             <RichEditor id="bd" initialHtml={initialBody} invalid={tried && errs.body} notify={(m) => ui.toast(m)} onReady={setBaseBody}
               onChange={(html, n, text) => { setBody(html); setBLen(n); setHasText(text) }} />
-          </Suspense>
+          </Suspense></EditorBoundary>
           {tried && errs.body && <p className="field-error"><Icon name="alert" size="sm" />{REQUIRED}</p>}
           <p className={`count${bLen >= BODY_LIMIT ? ' over' : ''}`} aria-live="polite">{bLen.toLocaleString()} / 5,000</p>
         </div>

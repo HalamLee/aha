@@ -1,4 +1,4 @@
-> **2026-12-19 환경 분리:** 운영 `aha-sesac`과 개발계 `aha-sesac-dev`는 별도 Vercel 프로젝트·Neon DB·OAuth 클라이언트·인증 비밀 키를 사용해요. 개발계는 분석 꺼짐·운영 키 없음, `VITE_APP_ENV=preview`로 개발계 띠 표시. 각 프로젝트 Production 슬롯에만 해당 DB 연결. 기존 운영 개발계 쿼리는 새 개발계 주소로 이동. 아래의 과거 "개발계 URL도 운영 DB 공유" 설명은 이 결정으로 대체해요.
+> **2026-12-19 환경 분리:** 운영 `aha-sesac`과 개발계 `aha-sesac-dev`는 별도 Vercel 프로젝트·Neon DB·OAuth 클라이언트·인증 비밀 키를 사용해요. 개발계는 전용 수집처(GA4 `아하 개발계`·Amplitude `aha-dev`)로 분석·운영 키 없음, `VITE_APP_ENV=preview`로 개발계 띠 표시. 각 프로젝트 Production 슬롯에만 해당 DB 연결. 기존 운영 개발계 쿼리는 새 개발계 주소로 이동. 아래의 과거 "개발계 URL도 운영 DB 공유" 설명은 이 결정으로 대체해요.
 
 > **2026-12-19 사용자 결정 변경:** 채용공고 홈 카드·목록·상세는 비로그인과 승인 대기도 열람할 수 있어요. 숨김·삭제 공고는 공개하지 않으며 스크랩은 기존 로그인·프로필·승인 권한을 유지해요. 아래의 과거 채용 잠금 규칙보다 이 결정이 우선해요.
 
@@ -338,10 +338,14 @@ app/
 | `content` | `text not null default '' check (char_length(content) <= 20000)` |
 | `hidden` | `boolean not null default false` |
 | `posted_at`, `collected_at` | `timestamptz not null default now()` |
+| `posted_on` | `date` (010에서 추가. 원문 게시일, 모르면 null. `posted_at`(아하 등록 시각)과 달라요) |
+| `image_urls` | `text[] not null default '{}'` (011에서 추가. 본문 그림의 원본 주소 0~10개. 파일은 저장하지 않아요. https·허용 호스트 검사는 서버) |
 | `created_by` | `text references member(user_id) on delete set null` |
 | `updated_at`, `deleted_at` | `timestamptz` |
 
 인덱스: `job (deadline) where deleted_at is null and not hidden`, `job (platform, collected_at)`(수집 현황).
+
+**`job_link`** (010, 추가 원문 링크 — 같은 공고가 다른 플랫폼에도 올라온 경우): `job_id uuid references job(id) on delete cascade`, `position smallint check (1~7)`, `platform`(job과 같은 8개), `platform_etc (≤20)`, `url (≤500, http/https)`, `url_key text not null unique`, `created_at`, 기본 키 `(job_id, position)`. 대표 링크는 `job.url`에 그대로 두고 추가 링크만 여기에 둬요. `job.url_key`와 `job_link.url_key` 사이의 중복은 표가 달라 unique로 막을 수 없어서, 서버가 채용 저장마다 `pg_advisory_xact_lock(hashtext('job_url_key'))`을 잡은 트랜잭션 안에서 두 표를 함께 확인해요.
 
 **`news`** — 타입 `News`: `id`, `platform check in ('email','web','geeknews','etc')`, `platform_etc`, `category check in ('fintech','pm','dev')`, `outlet (1~30)`, `title (2~100)`, `summary (≤120)`, `url`, `url_key unique`, `content (≤20000)`, `published_at timestamptz not null`, `collected_at`, `hidden`, `external_id text unique`(긱뉴스 원본 ID, P1), `created_by`, `updated_at`, `deleted_at`. 인덱스 `news (published_at desc) where deleted_at is null and not hidden`.
 
@@ -438,8 +442,8 @@ app/
 
 | 메서드·경로 | 입력(zod) | 응답 |
 |---|---|---|
-| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`, `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `domain?`, `content(0~20000)`, `imageOnly?`(받기만 하고 MVP에는 "이미지 공고" 기능이 없어요), `hidden` | `{ job }` / 409 `duplicate_url` + `{ id }` |
-| `PUT /api/admin/jobs/:id` | 같음(등록 시각은 그대로) | `{ job }` |
+| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`, `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `postedOn?(YYYY-MM-DD 또는 '')`, `domain?`, `links?([{ platform, platformEtc?, url }] 0~7개, 대표·서로와 같으면 400 field links)`, `content(0~20000)`, `imageUrls?`(0~10개, https·허용 호스트만, `src/lib/imageUrls.ts`. PUT에서 빼면 그대로), `imageOnly?`(받기만 하고 버려요), `hidden`. 자세한 예: `app/.local-data/jobs-collect/UPLOAD-API.md` | `{ job }`(`links` 배열·`postedOn?` 포함) / 409 `duplicate_url` + `{ id, field }`(`field`: `url` 또는 `links.N`, 어떤 공고의 대표·추가 링크와 겹쳐도) |
+| `PUT /api/admin/jobs/:id` | 같음(등록 시각은 그대로). `links`·`postedOn`을 빼면 그대로 두고, `links: []`·`postedOn: ''`이면 비워요 | `{ job }` |
 | `PUT /api/admin/jobs/:id/hidden` | `{ hidden: boolean }` | `{ job }` |
 | `DELETE /api/admin/jobs/:id` | — | 204(`deleted_at`) |
 | `POST /api/admin/news` · `PUT /api/admin/news/:id` | ADMIN-02 표: `platform`(geeknews 불가), `platformEtc?`, `category`, `outlet(1~30)`, `title(2~100)`, `url`, `publishedAt(날짜)`, `summary?(≤120)`, `content(0~20000)`, `hidden` | `{ news }` / 409 |
@@ -572,7 +576,7 @@ interface Actions {
 | 레이트 리밋 | 4.6절 |
 | 비밀 키 | 환경 변수에만. `VITE_`로 시작하는 이름에는 비밀 값을 절대 넣지 않음(브라우저에 공개). `.env.example`에 이름만. 서버가 켜질 때 없거나 모양이 틀린 변수는 **이름만** 로그에 남기고 멈춤(참고 구현 `env.ts`) |
 | 로그 | 주소 종류·상태 코드·오류 종류만. 이메일·이름·글·쿠키·요청 본문은 남기지 않음 |
-| 응답 헤더(`vercel.json`) | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Robots-Tag: noindex, nofollow`(ETC-03), `Content-Security-Policy: frame-ancestors 'none'; img-src 'self' data: blob:` + `public/robots.txt` 수집 거부. 분석 도구를 켜므로 GA4가 이미지 요청으로 보내는 경우를 위해 `img-src`에 Google Analytics 도메인을 더할지 **확인 필요**(`script-src`·`connect-src`는 지금 CSP에 없어 막히지 않아요) [사용자 결정, 2026-12-19] |
+| 응답 헤더(`vercel.json`) | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Robots-Tag: noindex, nofollow`(ETC-03), `Content-Security-Policy: frame-ancestors 'none'; img-src 'self' data: blob:`(+ 채용 그림 공고의 허용 호스트, CONTENT-SOURCES 3.6.1) + `public/robots.txt` 수집 거부. 분석 도구를 켜므로 GA4가 이미지 요청으로 보내는 경우를 위해 `img-src`에 Google Analytics 도메인을 더할지 **확인 필요**(`script-src`·`connect-src`는 지금 CSP에 없어 막히지 않아요) [사용자 결정, 2026-12-19] |
 | 개인정보 | 응답에 이메일 없음. 사진은 등록 회원에게만. 구글 토큰 저장 안 함. 매니저·강사는 성별·거주지 등 수강생 항목을 아예 받지 않음. 분석 도구에는 속성 허용 목록만 통과(5.5절), 이름·이메일·성별·거주지·사진·글 내용 안 보냄(ANALYTICS 1절). Amplitude **Secret Key는 어디에도 넣지 않음**(API Key만, 공개 값) |
 
 ---
@@ -755,7 +759,7 @@ Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻�
 | (P1) `CRON_SECRET` | 긱뉴스 크론용 | 비밀 |
 | `VITE_GA4_ID` | ⑥의 GA4 측정 ID(`G-`로 시작) [사용자 결정, 2026-12-19] | 공개 값(브라우저에 보임) |
 | `VITE_AMPLITUDE_KEY` | ⑦의 Amplitude **`aha-prod`** 프로젝트 API Key | 공개 값. **Secret Key는 절대 넣지 않음** |
-| `VITE_ANALYTICS_ENABLED` | 운영은 `true`, 개발계는 `false` | 아님 |
+| `VITE_ANALYTICS_ENABLED` | 운영·개발계 모두 `true`(키는 서로 달라요) | 아님 |
 | `VITE_APP_ENV` | 운영은 `production`, 개발계는 `preview` | 아님 |
 | `VITE_DEV_URL` | 운영에만 개발계 주소 지정. 개발계에는 넣지 않음 | 아님 |
 
@@ -778,7 +782,7 @@ Vercel의 **Production 슬롯**은 그 프로젝트의 대표 배포라는 뜻�
 
 **⑦ Amplitude (A 단계에서 배포 전에, ANALYTICS 9.2절 순서 그대로)** [사용자 결정, 2026-12-19]
 - [ ] 조직 만들기, 데이터 저장 지역 **US**(처음에만 고를 수 있음. 처리방침에 적음).
-- [ ] 프로젝트 두 개: **`aha-prod`**(운영 → `VITE_AMPLITUDE_KEY` Production 값), **`aha-dev`**(로컬 확인용 → 개발자 `.env.local`에만).
+- [ ] 프로젝트 두 개: **`aha-prod`**(운영 → `VITE_AMPLITUDE_KEY` Production 값), **`aha-dev`**(개발계 배포와 로컬 확인용).
 - [ ] 각 프로젝트 시간대 Asia/Seoul. **API Key만** 쓰고 Secret Key는 복사하지 않아요.
 
 ---

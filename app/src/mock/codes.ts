@@ -7,13 +7,16 @@ export const JOBS: [string, string][] = [
   ['edu_research', '교육·연구'], ['public', '공공·행정'], ['etc', '기타'], ['none', '경력 없음'],
 ]
 
-// 도메인은 산업 단위 14개 코드 하나로 써요. 수강생 '이전·희망 도메인'과 채용 공고 도메인이 같은 표를 써요.
+// 도메인은 산업 단위 14개 코드 하나로 써요. 수강생 '이전·희망 도메인'과 채용공고 도메인이 같은 표를 써요.
 export const DOMAINS: [string, string][] = [
   ['fintech', '핀테크'], ['finance', '금융(은행·증권·보험·카드)'], ['commerce', '커머스'], ['edutech', '에듀테크'],
   ['healthcare', '헬스케어'], ['proptech', '프롭테크'], ['mobility', '모빌리티'], ['foodtech', '푸드테크'],
   ['content', '콘텐츠·미디어'], ['ai_saas', 'AI·SaaS'], ['game', '게임'], ['public', '공공·행정'],
   ['manufacturing', '제조'], ['etc', '기타(직접 입력)'],
 ]
+
+// '무관'은 희망 도메인에서만 고를 수 있어요(채용공고 도메인·필터에는 없어요)
+export const WANT_DOMAINS: [string, string][] = [...DOMAINS.slice(0, -1), ['any', '무관'], ...DOMAINS.slice(-1)]
 
 export const MAJORS: [string, string][] = [
   ['major_business', '경영·경제 전공'], ['major_engineering', '공학 전공'], ['major_humanities', '인문·사회 전공'],
@@ -22,10 +25,13 @@ export const MAJORS: [string, string][] = [
 
 const toMap = (list: [string, string][]) => Object.fromEntries(list)
 const JOB_NAME = toMap(JOBS)
-const DOMAIN_NAME = { ...toMap(DOMAINS), ...toMap(MAJORS) }
+const DOMAIN_NAME = { ...toMap(WANT_DOMAINS), ...toMap(MAJORS) }
 
 export const jobName = (code: string, etc?: string) => (code === 'etc' && etc ? etc : JOB_NAME[code] ?? code)
 export const domainName = (code: string, etc?: string) => (code === 'etc' && etc ? etc : DOMAIN_NAME[code] ?? code)
+
+/** 채용 필터·카드의 도메인 이름. 긴 이름만 줄여요 */
+export const jobDomainName = (code: string) => (code === 'finance' ? '금융' : code === 'etc' ? '기타' : domainName(code))
 
 export const GOAL_NAME = { edu: '교육', job: '취업', both: '교육 + 취업 둘 다' } as const
 export const GENDER_NAME = { f: '여성', m: '남성' } as const
@@ -52,6 +58,8 @@ export const CAREERS: [string, string][] = [
   ['new', '신입'], ['intern', '인턴'], ['any', '경력무관'], ['y1_3', '1~3년'], ['y3_plus', '3년↑'], ['check', '상세확인'],
 ]
 export const jobRoleName = (c: string) => toMap(JOB_ROLES)[c] ?? c
+/** 카드에 붙일 고용형태 태그. 정규직이거나 모르면 없어요(SPEC JOB-01) */
+export const employmentTag = (e = '') => (e.includes('기간제') ? '계약직' : ['인턴', '계약직', '파견', '프리랜서'].find((k) => e.includes(k)))
 export const careerName = (c: string) => toMap(CAREERS)[c] ?? c
 
 export const NEWS_CATEGORY_NAME = { fintech: '핀테크', pm: 'PM', dev: '개발' } as const
@@ -60,7 +68,7 @@ export const NEWS_CATEGORY_TAG = { fintech: 'tag-job', pm: 'tag-meet', dev: 'tag
 
 // 어느 플랫폼에서 왔는지(저장은 코드, 화면은 이름). 'etc'는 이름을 직접 적어요.
 export const JOB_PLATFORMS: [string, string][] = [
-  ['wanted', '원티드'], ['saramin', '사람인'], ['jobkorea', '잡코리아'], ['remember', '리멤버'],
+  ['wanted', '원티드'], ['saramin', '사람인'], ['jobkorea', '잡코리아'],
   ['rocketpunch', '로켓펀치'], ['jumpit', '점핏'], ['company', '회사 채용 페이지'], ['etc', '기타(직접 입력)'],
 ]
 export const NEWS_PLATFORMS: [string, string][] = [
