@@ -311,7 +311,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
           </div>
         </div>
         {!d.photo && <p className="help photo-need" role="status">프로필 사진을 올리면 {mode === 'create' ? '등록' : '저장'}할 수 있어요.</p>}
-        {mode === 'edit' && <p className="leave"><a href="/me/withdraw">회원 탈퇴</a></p>}
+        <p className="leave"><a href="/me/withdraw">회원 탈퇴</a></p>
       </div>
       <aside className="preview">
         <p className="cap"><Icon name="eye" size="sm" />다른 회원에게 이렇게 보여요</p>
