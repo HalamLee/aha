@@ -12,6 +12,7 @@
 | 서버 오류 수집 | 실제 모드 + `SENTRY_DSN`이 있을 때. `app.onError`로 온 500 오류만 | Sentry | `app/server/sentry.ts`, `app/server/app.ts` |
 | 오류 Slack 알림 | Sentry 알림 규칙 → 우리 서버 `POST /api/hooks/sentry` → Slack 수신 웹훅 | Slack 채널 | `app/server/routes/hooks.ts`, `app/server/alerts.ts` |
 | 문의/건의 새 글 알림 | `category = 'ask'` 글이 새로 저장되면(두 번 누른 같은 글은 빼고) | Slack 채널 | `app/server/routes/posts.ts`, `app/server/alerts.ts` |
+| 강사·매니저 가입 신청 알림 | 가입 동의에서 강사·매니저를 고르거나, 거절 뒤 다시 고르면 | Slack 채널(이름·이메일·구분·승인 화면 링크) | `app/server/routes/me.ts`, `app/server/alerts.ts` |
 
 - 데모(`aha-prototype`)는 Sentry가 꺼져 있어요. 조건이 빌드 때 거짓이라 Sentry 코드가 화면 묶음에서 빠지고, 서버는 `/api` 전부 404라 아무것도 보내지 않아요.
 - 개발계(`aha-sesac-dev`, `VITE_APP_ENV=preview`)는 Sentry environment가 `development`, 운영(`VITE_APP_ENV=production`)은 `production`이에요. Slack 알림 머리글이 `[운영]`·`[개발계]`로 나뉘어요.
@@ -33,7 +34,7 @@
 
 ## 3. 개인정보
 
-Sentry에는 개인정보를 보내지 않아요. Slack에는 문의/건의 글만 전달해요.
+Sentry에는 개인정보를 보내지 않아요. Slack에는 문의/건의 글과 강사·매니저 가입 신청(이름·이메일·구분)만 전달해요.
 
 | 보내지 않는 것(Sentry) | 어떻게 막나 |
 |---|---|

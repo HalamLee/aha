@@ -100,6 +100,25 @@ export function askMessage(stage: Stage, appUrl: string, post: AskPost): SlackMe
   return { text: heading, blocks: link ? [...blocks, link] : blocks };
 }
 
+export interface StaffSignup {
+  /** 가입할 때 적은 실명 */
+  name: string;
+  email: string;
+  type: 'INSTRUCTOR' | 'MANAGER';
+}
+
+/** 강사·매니저 가입 신청 알림: 이름, 이메일, 구분, 승인 화면 링크 */
+export function signupMessage(stage: Stage, appUrl: string, signup: StaffSignup): SlackMessage {
+  const heading = `[${STAGE_NAME[stage]}] 강사·매니저 가입 신청`;
+  const link = linkBlock(`${appUrl}/admin/approvals`, '승인하러 가기');
+  const type = signup.type === 'INSTRUCTOR' ? '강사' : '매니저';
+  const blocks: SlackBlock[] = [
+    { type: 'header', text: plain(heading) },
+    { type: 'section', text: plain(clip(`이름: ${signup.name}\n이메일: ${signup.email}\n구분: ${type}`, LINE_MAX * 2)) },
+  ];
+  return { text: heading, blocks: link ? [...blocks, link] : blocks };
+}
+
 /** Sentry 알림 웹훅(event_alert)에서 쓰는 칸만 */
 export interface SentryAlertEvent {
   title?: unknown;

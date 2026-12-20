@@ -17,6 +17,7 @@ import { z } from 'zod';
 import type { MeResponse, UserType } from '../../src/live/contract.js';
 import { cleanText, hasHiddenChar, nameProblem, NAME_MAX } from '../../src/lib/textRules.js';
 import { DOMAINS, JOBS, MAJORS, REGIONS, WANT_DOMAINS } from '../../src/mock/codes.js';
+import { notifyLater, signupMessage } from '../alerts.js';
 import { needConsent, needLogin, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadMe } from '../load/members.js';
@@ -230,6 +231,18 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
     return c.json(body);
   };
 
+  // 강사·매니저 신청은 운영진 Slack 채널에 알린다. 응답 뒤에 보내서 Slack이 실패해도 가입 신청은 그대로 성공한다.
+  const notifySignup = (userId: string, type: UserType) => {
+    if (type === 'STUDENT') return;
+    notifyLater(deps.slack, 'signup', async () => {
+      const { rows } = await pool.query<{ name: string; email: string }>(
+        `select m.real_name as name, u.email from member m join "user" u on u.id = m.user_id where m.user_id = $1`,
+        [userId],
+      );
+      return rows[0] ? signupMessage(deps.stage, deps.appUrl, { ...rows[0], type }) : null;
+    });
+  };
+
   // 가입 동의(AUTH-02). 동의 전에도 부를 수 있다(app.ts의 BEFORE_CONSENT).
   app.post('/consent', needLogin, async (c) => {
     const body = await readBody(c);
@@ -242,6 +255,7 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
       [viewerOf(c).id, parsed.data.type, parsed.data.termsVersion, parsed.data.name],
     );
     if (!rowCount) return fail(c, 409, 'conflict', 'already consented');
+    notifySignup(viewerOf(c).id, parsed.data.type);
     return answerMe(c);
   });
 
@@ -256,6 +270,7 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
       [viewerOf(c).id, parsed.data.type],
     );
     if (!rowCount) return fail(c, 409, 'conflict', 'only a rejected sign-up can choose the type again');
+    notifySignup(viewerOf(c).id, parsed.data.type);
     return answerMe(c);
   });
 
