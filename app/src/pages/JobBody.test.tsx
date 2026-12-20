@@ -30,7 +30,7 @@ describe('원문 본문 표시', () => {
 
   it('긴 소식은 목차·작은 소제목·머리말·글쓴이 줄·관련 기사 카드로 읽기 쉽게 나눠요', () => {
     const src = (n: number) => Array.from({ length: n }, (_, i) => `- 기사 ${i + 1}\nhttps://example.com/${i + 1}\n\n[디지털투데이 기자 기자] 설명 ${i + 1}`).join('\n\n')
-    const text = ['[이슈한입: 그린북]', '수출은 두 배,\nBy. JUNE\nⓒ 연합뉴스', '수출은 날고, 지갑은 닫히고', '📗 성장 엔진은 쌩쌩: 정부 판단이 유지됐어요.',
+    const text = ['[이슈한입: 그린북]', '수출은 두 배,\nBy. JUNE\nⓒ 연합뉴스', '수출은 날고, 지갑은 닫히고', '📗 성장 엔진은 쌩쌩: 정부 판단이 유지됐어요.', '내수는 아직 더뎌요.', '다음 달 지표를 함께 볼게요.',
       '[뉴스한입]', src(5), '[관련 원문 기사]', src(7)].join('\n\n')
     const el = body(renderToStaticMarkup(<NewsArticle n={{ ...db.news[0]!, platform: 'newsletter' as never, content: text }} preview />))
     expect([...el.querySelectorAll('.news-toc .chip')].map((b) => b.textContent)).toEqual(['이슈한입: 그린북', '뉴스한입', '관련 원문 기사'])
@@ -44,6 +44,14 @@ describe('원문 본문 표시', () => {
     expect(few!.querySelector('.news-sources-more summary')?.textContent).toBe('2개 더 보기')
     expect(many!.tagName).toBe('DETAILS')
     expect(many!.querySelectorAll('li')).toHaveLength(7)
+  })
+
+  it('링크 모음 소식은 카드를 접지 않고 한 묶음으로 다 보여 줘요', () => {
+    const links = Array.from({ length: 9 }, (_, i) => `- 기사 ${i + 1}\nhttps://example.com/${i + 1}`).join('\n\n')
+    const el = body(renderToStaticMarkup(<NewsArticle n={{ ...db.news[0]!, platform: 'newsletter' as never, content: `총 9개의 아티클\n\n${links}` }} preview />))
+    expect(el.querySelector('.news-sources details, details.news-sources')).toBeNull()
+    expect(el.querySelectorAll('.news-sources')).toHaveLength(1)
+    expect(el.querySelectorAll('.news-sources li')).toHaveLength(9)
   })
 
   it('콜아웃은 바로 위 한 줄 요약과 같은 줄을 되풀이하지 않고 머리말을 굵게 보여요', () => {

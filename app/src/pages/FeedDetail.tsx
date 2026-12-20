@@ -101,6 +101,8 @@ const REPORTER = /^\[[^\]]{2,30}기자\]\s*/
 const OPEN_SOURCES = 6
 /** 펼친 묶음에서 처음 보이는 개수. 나머지는 [n개 더 보기]로 펼쳐요 */
 const FIRST_SOURCES = 3
+/** 카드 말고 문단이 이 이하면 '링크 모음' 글이에요. 카드가 곧 본문이라 접지 않아요 */
+const DIGEST_PARAGRAPHS = 3
 
 type Source = { title: string; url: string; description?: string }
 
@@ -109,7 +111,8 @@ function SourceList({ items }: { items: Source[] }) {
 }
 
 /** 관련 기사 카드: 6개 이하는 앞 3개를 보이고 나머지는 접어요. 그보다 많으면 통째로 접어요 */
-function Sources({ items }: { items: Source[] }) {
+function Sources({ items, digest }: { items: Source[]; digest: boolean }) {
+  if (digest) return <div className="news-sources"><p className="news-sources-label">기사 {items.length}</p><SourceList items={items} /></div>
   if (items.length > OPEN_SOURCES) return <details className="news-sources"><summary>관련 기사 {items.length}개 보기</summary><SourceList items={items} /></details>
   const rest = items.slice(FIRST_SOURCES)
   return (
@@ -127,7 +130,8 @@ function NewsBlocks({ blocks }: { blocks: NewsBlock[] }) {
   const main = heads.filter((h) => !h.sub)
   const sub = heads.filter((h) => h.sub)
   const toc = main.length >= 3 ? main : main.length === 0 && sub.length >= 3 && sub.length <= 8 ? sub : []
-  const nodes: ReactNode[] = []
+  const nodes: (ReactNode | { key: number; sources: Source[] })[] = []
+  let paragraphs = 0
   let i = 0
   while (i < blocks.length) {
     const sources: Source[] = []
@@ -141,14 +145,21 @@ function NewsBlocks({ blocks }: { blocks: NewsBlock[] }) {
       i += desc === null ? 2 : 3
     }
     if (sources.length) {
-      nodes.push(<Sources key={i} items={sources} />)
+      nodes.push({ key: i, sources })
       continue
     }
     const b = blocks[i]!
+    if (b.t === 'p') paragraphs++
     nodes.push(b.t === 'h' ? <NewsHeading key={i} id={`news-h-${i}`} b={b} /> : b.t === 'p' ? <NewsPara key={i} text={b.text} /> : <Block key={i} b={b} />)
     i++
   }
-  return <>{toc.length > 0 && <NewsToc items={toc} />}{nodes}</>
+  const digest = paragraphs <= DIGEST_PARAGRAPHS
+  return (
+    <>
+      {toc.length > 0 && <NewsToc items={toc} />}
+      {nodes.map((n) => (n && typeof n === 'object' && 'sources' in n ? <Sources key={n.key} items={n.sources} digest={digest} /> : n))}
+    </>
+  )
 }
 
 /** 목차: 주소창의 # 경로를 건드리지 않게 링크 대신 버튼으로 그 소제목까지 내려가요 */
