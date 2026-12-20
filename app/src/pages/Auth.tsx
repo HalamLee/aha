@@ -87,7 +87,7 @@ function TypeChoice({ value, onChange, error }: { value: UserType | null; onChan
           <label key={v} className={value === v ? 'on' : ''}><input type="radio" className="sr-only" name="member-type" checked={value === v} onChange={() => onChange(v)} />{name}</label>
         ))}
       </div>
-      <p className="help" id="type-help">강사·매니저는 관리자 승인 뒤에 글쓰기·댓글·수강생·채용이 열려요.</p>
+      <p className="help" id="type-help">강사·매니저는 관리자가 승인해야 회원가입이 완료돼요.</p>
       {error && <p className="field-error" role="alert"><Icon name="alert" size="sm" />회원 구분을 하나 골라 주세요</p>}
     </fieldset>
   )
