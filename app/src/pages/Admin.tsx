@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
-import { Avatar, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
@@ -7,7 +7,7 @@ import { track } from '../lib/analytics'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
-import { displayName, failedSources, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
+import { displayName, failedSources, authorName, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
 
@@ -22,7 +22,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
   const { db } = useStore()
   const failed = failedSources(db).length > 0
   const waiting = pendingUsers(db).length
-  const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users' | 'pen' | 'idcard', label: string, extra?: ReactNode) => (
+  const link = (to: string, icon: 'settings' | 'briefcase' | 'news' | 'users' | 'pen' | 'idcard' | 'message', label: string, extra?: ReactNode) => (
     <a href={`#${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
   )
   return (
@@ -33,6 +33,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
           {link('/admin', 'settings', '수집 현황', failed && <span className="alert-dot static" aria-label="실패한 피드 있음" />)}
           {link('/admin/jobs', 'briefcase', '채용 공고')}
           {link('/admin/news', 'news', '소식')}
+          {link('/admin/posts', 'message', '게시글 관리')}
           {link('/admin/notices', 'pen', '공지 등록')}
           {link('/admin/approvals', 'idcard', '가입 승인', <CountBadge n={waiting} label="승인 대기" />)}
           {link('/admin/users', 'users', '회원 관리', <P1 />)}
@@ -253,6 +254,44 @@ function NewsAdmin() {
   )
 }
 
+/** ADMIN-03: 남의 글 삭제는 게시판이 아니라 여기서 해요. 공지도 함께 보여요 */
+function PostsAdmin() {
+  const { db, me, act } = useStore()
+  const ui = useUi()
+  const [q, setQ] = useState('')
+  const term = q.trim()
+  const rows = visiblePosts(db).filter((p) => p.title.includes(term))
+  const remove = (p: (typeof rows)[number]) => ui.confirm({
+    title: '글을 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
+    onOk: () => {
+      const by = p.authorId === me?.id ? 'author' : 'admin'
+      const comments = db.comments.filter((c) => c.postId === p.id && !c.deletedAt).length
+      act.deletePost(p.id, by).then(() => {
+        track('post_delete', { post_id: p.id, post_category: p.category, deleted_by: by, comment_count: comments })
+        ui.toast('삭제했어요')
+      }, () => {})
+    },
+  })
+  return (
+    <>
+      <Head title="게시글 관리" desc="게시판에 올라온 글을 제목으로 찾아 삭제해요." />
+      <label className="search" style={{ display: 'block', marginBottom: 16 }}><span className="sr-only">제목 검색</span><Icon name="search" /><input className="input" placeholder="제목으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      <div className="table-scroll"><table className="data-table">
+        <thead><tr><th>분류</th><th>제목</th><th>작성자</th><th>작성일</th><th /></tr></thead>
+        <tbody>{rows.length === 0 && <tr><td colSpan={5} className="empty-inline-cell"><p className="empty-inline">{term ? '검색 결과가 없어요.' : '아직 올라온 글이 없어요.'}</p></td></tr>}{rows.map((p) => (
+          <tr key={p.id}>
+            <td><CatTag c={p.category} /></td>
+            <td className="t"><a href={`#/board/${p.id}`}>{p.title}</a></td>
+            <td>{authorName(db, p)}</td>
+            <td className="muted">{dateOnly(p.createdAt)}</td>
+            <td style={{ whiteSpace: 'nowrap' }}><button className="btn btn-danger btn-sm" onClick={() => remove(p)}>삭제</button></td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+    </>
+  )
+}
+
 const PIN_LIMIT = 3
 
 /** 관리자 모드 글쓰기 = 공지 등록. 공지는 게시판에 다른 글과 함께 보이고, 고정은 선택이에요. */
@@ -420,6 +459,7 @@ export default function Admin({ path, id, focus }: { path: string; id?: string; 
   if (path === '/admin') body = <Collect />
   else if (path === '/admin/jobs') body = <JobsAdmin />
   else if (path === '/admin/jobs/new' || (id && path.startsWith('/admin/jobs/'))) body = <JobForm key={path} id={id} />
+  else if (path === '/admin/posts') body = <PostsAdmin />
   else if (path === '/admin/notices') body = <NoticesAdmin />
   else if (path === '/admin/approvals') body = <ApprovalsAdmin />
   else if (path === '/admin/news') body = <NewsAdmin />

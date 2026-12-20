@@ -33,7 +33,7 @@
 | `user_state` | `guest` / `no_profile` / `pending` / `member` | 이벤트 시점의 사용자 상태(SPEC 2.1절). `pending`은 강사·매니저 승인 대기. 관리자도 `member`예요. |
 | `app_env` | `production` / `local` / `preview` | 운영·로컬 분석 검증을 구분해요. 별도 개발계 프로젝트는 `preview`로 보내며 개발계 전용 수집처에 쌓여요. Vercel Preview 배포도 데모 모드로 분석이 꺼져요 |
 
-**`screen_id`에 새로 생긴 화면 ID** [사용자 결정, 2026-12-19, IA 3절에서 정했어요]: `SCR-ADMIN-07` = 공지 등록·관리(`/admin/notices`), `SCR-ADMIN-08` = 가입 승인(`/admin/approvals`). 공지 등록 글쓰기(`/board/new?as=admin`)는 글쓰기 화면과 같은 `SCR-BOARD-03`이에요. 프로토타입 코드(`src/lib/analytics.ts`)는 이 두 화면을 아직 `SCR-ADMIN-NA`로 보내요 — 코드에서 `SCR-ADMIN-07`·`SCR-ADMIN-08`로 바꿔야 해요(문서만 고쳤어요).
+**`screen_id`에 새로 생긴 화면 ID** [사용자 결정, 2026-12-19, IA 3절에서 정했어요]: `SCR-ADMIN-07` = 공지 등록·관리(`/admin/notices`), `SCR-ADMIN-08` = 가입 승인(`/admin/approvals`). 2026-12-20에 `SCR-ADMIN-09` = 게시글 관리(`/admin/posts`)를 더했어요. 공지 등록 글쓰기(`/board/new?as=admin`)는 글쓰기 화면과 같은 `SCR-BOARD-03`이에요. 프로토타입 코드(`src/lib/analytics.ts`)는 이 두 화면을 아직 `SCR-ADMIN-NA`로 보내요 — 코드에서 `SCR-ADMIN-07`·`SCR-ADMIN-08`로 바꿔야 해요(문서만 고쳤어요).
 
 ## 4. 이벤트 표
 

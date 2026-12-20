@@ -126,6 +126,7 @@ const SCREENS: ReadonlyArray<readonly [string, string]> = [
   ['/admin/news/new', 'SCR-ADMIN-04'],
   ['/admin/news/:id/edit', 'SCR-ADMIN-04'],
   ['/admin/users', 'SCR-ADMIN-05'],
+  ['/admin/posts', 'SCR-ADMIN-09'],
   ['/admin/notices', 'SCR-ADMIN-07'],
   ['/admin/approvals', 'SCR-ADMIN-08'],
   ['/privacy', 'SCR-ETC-01'],

@@ -180,7 +180,7 @@ describe('주소 → 화면 ID', () => {
       ['/board/p9/edit', 'SCR-BOARD-04'], ['/board/p9', 'SCR-BOARD-02'], ['/members?focus=u1', 'SCR-MEM-01'],
       ['/jobs', 'SCR-JOB-01'], ['/jobs/j1', 'SCR-JOB-02'], ['/news/n1', 'SCR-NEWS-02'], ['/me/scraps/jobs', 'SCR-MY-01'],
       ['/me/profile', 'SCR-MY-01'], ['/me/profile/edit', 'SCR-MY-02'], ['/admin/jobs/j1/edit', 'SCR-ADMIN-02'], ['/admin', 'SCR-ADMIN-06'],
-      ['/admin/notices', 'SCR-ADMIN-07'], ['/admin/approvals', 'SCR-ADMIN-08'],
+      ['/admin/posts', 'SCR-ADMIN-09'], ['/admin/notices', 'SCR-ADMIN-07'], ['/admin/approvals', 'SCR-ADMIN-08'],
       ['/admin/staff', 'SCR-ETC-03'], // 강사·매니저 관리 화면은 없어졌어요(가입 승인으로 합쳐짐)
       ['/no/such/page', 'SCR-ETC-03'],
     ]
