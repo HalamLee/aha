@@ -83,15 +83,43 @@ function JobFacts({ job, platform }: { job: Job; platform: string }) {
 /** 원문 본문 영역: 붙여 넣은 글을 소제목·목록·문단으로 보여 줘요. limit 글자를 넘으면 거기까지만 보이고 [더 보기]로 펼쳐요 */
 function Body({ content, empty, limit, parse }: { content: string; empty: string; limit: number; parse: (text: string) => NewsBlock[] }) {
   const [open, setOpen] = useState(false)
-  const head = open ? null : clipRaw(content, limit)
+  const head = open || limit === 0 ? null : clipRaw(content, limit)
   const blocks = parse(head ?? content)
   if (!blocks.length) return <p className="muted">{empty}</p>
   return (
     <>
-      {blocks.map((b, i) => <Block key={i} b={b} links={parse === parseJobText} />)}
+      {parse === parseRawText ? renderNewsBlocks(blocks) : blocks.map((b, i) => <Block key={i} b={b} links />)}
       {head !== null && <button type="button" className="btn btn-secondary btn-block" onClick={() => setOpen(true)}>더 보기</button>}
     </>
   )
+}
+
+function renderNewsBlocks(blocks: NewsBlock[]): ReactNode[] {
+  const nodes: ReactNode[] = []
+  let i = 0
+  while (i < blocks.length) {
+    const sources: { title: string; url: string; description?: string }[] = []
+    while (i + 1 < blocks.length) {
+      const title = blocks[i]
+      const link = blocks[i + 1]
+      if (title?.t !== 'ul' || title.items.length !== 1 || link?.t !== 'p' || !/^https?:\/\/\S+$/.test(link.text)) break
+      const description = blocks[i + 2]
+      sources.push({ title: title.items[0]!.replace(/^(?:관련 기사|원문 기사|원문|참고 기사|참고 개념):\s*/, ''), url: link.text,
+        ...(description?.t === 'p' && description.text.startsWith('[디지털투데이') ? { description: description.text } : {}) })
+      i += 2
+      if (description?.t === 'p' && description.text.startsWith('[디지털투데이')) i++
+    }
+    if (sources.length) {
+      const list = <ul className="news-source-list">{sources.map(({ title, url, description }) => <li key={`${title}:${url}`}><a href={url} target="_blank" rel="noopener noreferrer"><span>{title}</span>{description && <p>{description}</p>}<small>{new URL(url).hostname.replace(/^www\./, '')}</small><Icon name="external" size="sm" /></a></li>)}</ul>
+      nodes.push(sources.length > 1
+        ? <details className="news-sources" key={i}><summary>관련 기사 {sources.length}개 보기</summary>{list}</details>
+        : <div className="news-sources" key={i}>{list}</div>)
+      continue
+    }
+    nodes.push(<Block key={i} b={blocks[i]!} />)
+    i++
+  }
+  return nodes
 }
 
 /** 본문 그림 한 장. 원본 주소에서 바로 불러와요(파일은 저장하지 않아요). 아하 주소는 그쪽에 보내지 않아요 */
@@ -228,8 +256,8 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
         )}
       </header>
       {!feed && n.insight?.trim() && <NewsInsight text={n.insight} />}
-      {!feed && <div className="doc-body">
-        <Body parse={parseRawText} content={n.content} limit={4000} empty="전체 내용은 원문에서 확인하세요." />
+      {!feed && <div className="doc-body news-body">
+        <Body parse={parseRawText} content={n.content} limit={0} empty="전체 내용은 원문에서 확인하세요." />
       </div>}
     </article>
   )
