@@ -91,6 +91,18 @@ describe('추가 원문 링크 등록·조회', () => {
   });
 });
 
+describe('고용형태(013)', () => {
+  it('등록·상세에 그대로 오고, 수정에서 빼면 두고 빈 글자면 지운다. 30자를 넘으면 400', async () => {
+    const { asAdmin } = await setup();
+    const a = await jobOf(await asAdmin('/api/admin/jobs', 'POST', job({ employment: '계약직 1년' })));
+    expect(a.employment).toBe('계약직 1년');
+    expect((await jobOf(await asAdmin(`/api/admin/jobs/${a.id}`, 'PUT', job()))).employment).toBe('계약직 1년');
+    expect((await jobOf(await asAdmin(`/api/admin/jobs/${a.id}`, 'PUT', job({ employment: '' })))).employment).toBeUndefined();
+    const long = await asAdmin(`/api/admin/jobs/${a.id}`, 'PUT', job({ employment: '가'.repeat(31) }));
+    expect([long.status, (await errorBody(long)).field]).toEqual([400, 'employment']);
+  });
+});
+
 describe('본문 크기', () => {
   it('칸마다 최대 길이(한글 원문 20,000자 + 긴 추가 링크 7개)여도 기본 본문 한도(64KB) 안이라 등록·수정된다', async () => {
     const { asAdmin } = await setup();

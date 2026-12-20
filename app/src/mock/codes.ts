@@ -58,6 +58,8 @@ export const CAREERS: [string, string][] = [
   ['new', '신입'], ['intern', '인턴'], ['any', '경력무관'], ['y1_3', '1~3년'], ['y3_plus', '3년↑'], ['check', '상세확인'],
 ]
 export const jobRoleName = (c: string) => toMap(JOB_ROLES)[c] ?? c
+/** 카드에 붙일 고용형태 태그. 정규직이거나 모르면 없어요(SPEC JOB-01) */
+export const employmentTag = (e = '') => (e.includes('기간제') ? '계약직' : ['인턴', '계약직', '파견', '프리랜서'].find((k) => e.includes(k)))
 export const careerName = (c: string) => toMap(CAREERS)[c] ?? c
 
 export const NEWS_CATEGORY_NAME = { fintech: '핀테크', pm: 'PM', dev: '개발' } as const

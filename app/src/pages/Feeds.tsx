@@ -9,7 +9,7 @@ import JobFilters from '../components/JobFilters'
 import SearchBox from '../components/SearchBox'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
-import { careerName, DOMAINS, jobDomainName, jobRoleName, type Job, type News as NewsItem } from '../mock'
+import { careerName, employmentTag, DOMAINS, jobDomainName, jobRoleName, type Job, type News as NewsItem } from '../mock'
 import { newsDate, stampTime, withinHours } from '../lib/time'
 import { navigate, replace, replaceQuery, useRoute, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
@@ -50,11 +50,16 @@ function JobScrap({ job }: { job: Job }) {
 /** 표의 행을 누르면 상세로. 행 안의 링크·버튼은 자기 동작만 해요 */
 const openRow = (to: string) => (e: MouseEvent<HTMLTableRowElement>) => { if (!(e.target as Element).closest('a, button')) navigate(to) }
 
+function EmploymentTag({ job }: { job: Job }) {
+  const tag = employmentTag(job.employment)
+  return tag ? <span className="tag tag-outline">{tag}</span> : null
+}
+
 function JobTable({ list }: { list: Job[] }) {
   const row = (job: Job) => (
     <tr key={job.id} className={isClosed(job) ? 'closed' : undefined} onClick={openRow(`/jobs/${job.id}`)}>
       <td>{job.company}</td>
-      <td className="t">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`#/jobs/${job.id}`}>{job.title}</a></td>
+      <td className="t">{isNew(job) && <span className="new-badge">NEW</span>}<a href={`#/jobs/${job.id}`}>{job.title}</a> <EmploymentTag job={job} /></td>
       <td className="nw">{jobRoleName(job.role)}</td>
       <td className="nw">{careerName(job.career)}</td>
       <td className="nw">{job.domain && job.domain !== 'etc' ? <DomainTag domain={job.domain} /> : '-'}</td>
@@ -83,6 +88,7 @@ function JobCard({ job }: { job: Job }) {
         <div className="ic-tags">
           <span className="tag tag-job">{jobRoleName(job.role)}</span>
           <span className="tag tag-outline">{careerName(job.career)}</span>
+          <EmploymentTag job={job} />
           <DomainTag domain={job.domain} />
           {job.location && <span className="ic-loc"><Icon name="pin" size="sm" />{job.location}</span>}
         </div>

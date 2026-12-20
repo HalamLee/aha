@@ -72,6 +72,7 @@ function JobFacts({ job, platform }: { job: Job; platform: string }) {
       <Fact label="회사">{job.company}</Fact>
       <Fact label="직무">{jobRoleName(job.role)}</Fact>
       <Fact label="경력">{careerName(job.career)}</Fact>
+      {job.employment && <Fact label="고용형태">{job.employment}</Fact>}
       <Fact label="근무지">{job.location || '-'}</Fact>
       {job.postedOn && <Fact label="게시일">{shortDate(job.postedOn)}</Fact>}
       <Fact label="마감"><span>{job.deadline ? shortDate(job.deadline) : '상시 채용'}</span><Dday deadline={job.deadline} closed={job.recruitClosed} />{dl.closed && <span className="muted">지원이 끝난 공고예요</span>}</Fact>
