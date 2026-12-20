@@ -21,7 +21,7 @@ const scripts = () => document.querySelectorAll('script[src*="googletagmanager"]
 async function load(env: Record<string, string> = {}): Promise<A> {
   vi.resetModules()
   vi.unstubAllEnvs()
-  const base = { VITE_APP_MODE: 'live', VITE_ANALYTICS_ENABLED: 'true', VITE_GA4_ID: 'G-TEST123', VITE_AMPLITUDE_KEY: 'amp-test-key', VITE_APP_ENV: 'local' }
+  const base = { VITE_APP_MODE: 'live', VITE_ANALYTICS_ENABLED: 'true', VITE_GA4_ID: 'G-TEST123', VITE_AMPLITUDE_KEY: 'amp-test-key', VITE_CLARITY_ID: '', VITE_APP_ENV: 'local' }
   for (const [k, v] of Object.entries({ ...base, ...env })) vi.stubEnv(k, v)
   return import('./analytics')
 }
