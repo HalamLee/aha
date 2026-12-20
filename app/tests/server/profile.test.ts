@@ -87,16 +87,16 @@ describe('가입 동의(POST /api/me/consent)', () => {
     expect((await pool.query('select type, approval, real_name from member where user_id = $1', [id])).rows).toEqual([{ type, approval: 'pending', real_name: '윤하늘' }]);
   });
 
-  it('이름 누락·공백·예약어·숨은 문자·기호만 있는 이름·21자 이상은 거절하고 20자까지 저장한다', async () => {
+  it('이름 누락·공백·예약어·숨은 문자·기호만 있는 이름·6자 이상은 거절하고 5자까지 저장한다', async () => {
     const { call, join, meOf } = opened();
     const { cookie } = await join('name@example.com', { consented: false, profile: false });
     const submit = (name?: string) => call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT', name } });
-    for (const name of [undefined, '', '  ', '관 리 자', '김\u200b하윤', '김\n하윤', '!!', '가'.repeat(21)]) {
+    for (const name of [undefined, '', '  ', '관 리 자', '김\u200b하윤', '김\n하윤', '!!', '가'.repeat(6)]) {
       const response = await submit(name);
       expect(response.status).toBe(400);
       expect(await fieldOf(response)).toBe('name');
     }
-    expect((await meOf(await submit('가'.repeat(20)))).realName).toBe('가'.repeat(20));
+    expect((await meOf(await submit('가'.repeat(5)))).realName).toBe('가'.repeat(5));
   });
 
   it('약관 버전이 없거나 20자를 넘으면 400, 로그인하지 않았으면 401', async () => {

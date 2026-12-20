@@ -146,7 +146,7 @@ it('가입 동의는 실명 없이 진행할 수 없고 잘못된 이름에 초�
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  for (const value of ['', '   ', '관리자', '김\u200b하윤', '가'.repeat(21)]) {
+  for (const value of ['', '   ', '관리자', '김\u200b하윤', '가'.repeat(6)]) {
     await type(value)
     await click(box.querySelector('button'))
     expect(consent).not.toHaveBeenCalled()

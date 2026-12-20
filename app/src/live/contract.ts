@@ -286,7 +286,7 @@ export interface BootstrapResponse {
 // ── 입력(요청 본문) ─────────────────────────────────────
 
 export interface ConsentInput {
-  name: string // 가입 실명, 1~20자
+  name: string // 가입 실명, 1~5자
   termsVersion: string // 1~20자
   /** 회원 구분(필수). 수강생은 바로 가입, 강사·매니저는 승인 대기 */
   type: UserType

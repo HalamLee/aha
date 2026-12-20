@@ -227,6 +227,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
           <section className="fsec"><h2>기본 정보</h2>
             <div className="field photo-field" id="ff-photo">
               <span className="label">프로필 사진<span className="req">*</span></span>
+              <p className="help">자신을 나타낼 수 있는 사진을 설정해주세요.</p>
               <div className="photo-row">
                 <span className="photo-box">{d.photo ? <Avatar user={preview} size="xl" /> : <span className="photo-empty"><Icon name="user" size="lg" /></span>}</span>
                 <div>
@@ -236,7 +237,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
                 </div>
               </div>
             </div>
-            <NameField value={d.name} error={tried ? errs.name : undefined} onChange={(value) => { if ([...value].length <= 20) set('name', value) }} />
+            <NameField value={d.name} error={tried ? errs.name : undefined} onChange={(value) => set('name', value)} />
             {!student && (
               <div className="field">
                 <span className="label">회원 구분</span>

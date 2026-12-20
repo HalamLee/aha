@@ -15,7 +15,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { MeResponse, UserType } from '../../src/live/contract.js';
-import { cleanText, hasHiddenChar, nameProblem } from '../../src/lib/textRules.js';
+import { cleanText, hasHiddenChar, nameProblem, NAME_MAX } from '../../src/lib/textRules.js';
 import { DOMAINS, JOBS, MAJORS, REGIONS, WANT_DOMAINS } from '../../src/mock/codes.js';
 import { needConsent, needLogin, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
@@ -61,7 +61,7 @@ const staffShape = {
   name: z
     .string()
     .trim()
-    .refine((text) => chars(text) >= 1 && chars(text) <= 20 && !NEWLINE.test(text), 'name must be 1~20 chars')
+    .refine((text) => chars(text) >= 1 && chars(text) <= NAME_MAX && !NEWLINE.test(text), `name must be 1~${NAME_MAX} chars`)
     // 관리자 사칭(예약어)과 글자 방향 뒤집기·폭 없는 글자(SECURITY-REVIEW L4)
     .refine((text) => nameProblem(text) === null, 'name is not allowed'),
   status: z
