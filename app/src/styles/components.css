@@ -18,6 +18,10 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* 화면을 세로로 채워서, 내용이 적어도 푸터가 화면 하단에 붙도록 해요. */
+#root { min-height: 100dvh; display: flex; flex-direction: column; }
+#main { flex: 1 0 auto; width: 100%; }
+
 h1, h2, h3, h4, p { margin: 0; }
 h1 { font-size: var(--text-h1); line-height: var(--leading-tight); font-weight: var(--weight-bold); letter-spacing: -0.02em; }
 h2 { font-size: var(--text-h2); line-height: var(--leading-tight); font-weight: var(--weight-bold); letter-spacing: -0.015em; }

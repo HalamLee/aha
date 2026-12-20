@@ -48,6 +48,10 @@
 .greet { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; }
 .greet h1 { font-size: 1.5rem; }
 .home-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
+/* 홈은 남은 화면 높이를 카드가 채워서, 글이 없어도 게시판 영역이 처음부터 최대 크기로 보여요. */
+#main:has(> .home-page) { display: flex; flex-direction: column; }
+.home-page { flex: 1 0 auto; width: 100%; display: flex; flex-direction: column; }
+.home-page .home-cards { flex: 1 0 auto; }
 .home-card { padding: 24px 24px 12px; display: flex; flex-direction: column; }
 .home-card .hl { flex: 1; }
 .home-card h2 { font-size: var(--text-h2); display: flex; align-items: center; gap: 8px; }

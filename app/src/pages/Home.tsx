@@ -97,7 +97,7 @@ export default function Home() {
   return (
     <>
       {state === 'guest' && <Hero />}
-      <div className="container page">
+      <div className="container page home-page">
         {state !== 'guest' && (
           <div className="greet">
             <h1>{displayName(me)}님, 오늘은 누구랑 이야기해 볼까요?</h1>
