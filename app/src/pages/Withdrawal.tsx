@@ -2,7 +2,6 @@ import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { replace } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { Head } from './AdminForms'
 
 export default function Withdrawal() {
   const { me, state, act } = useStore()
@@ -17,18 +16,26 @@ export default function Withdrawal() {
       catch { ui.toast('탈퇴 처리에 실패했어요. 잠시 뒤 다시 시도해 주세요.') }
     },
   })
-  return <main className="container page">
-    <a className="my-back" href="#/me"><Icon name="chevron-left" size="sm" />마이페이지</a>
-    <Head title="회원 탈퇴" desc="탈퇴 전에 삭제되는 정보와 남는 글을 확인해 주세요." />
-    <section className="card" style={{ maxWidth: 640, padding: 24 }}>
-      <h2>탈퇴하면 이렇게 처리돼요</h2>
-      <ul>
-        <li>프로필과 이메일, 구글 연결 정보가 삭제돼요.</li>
-        <li>스크랩과 좋아요가 삭제돼요.</li>
-        <li>쓴 글과 댓글은 ‘탈퇴한 수강생’으로 남아요.</li>
-      </ul>
-      <p className="help">탈퇴한 계정은 복구할 수 없어요.</p>
-      <button className="btn btn-danger" onClick={withdraw}>회원 탈퇴</button>
-    </section>
-  </main>
+  return (
+    <div className="container container-narrow page">
+      <a className="back" href="#/me"><Icon name="chevron-left" size="sm" />마이페이지</a>
+      <div className="page-head"><div>
+        <h1>회원 탈퇴</h1>
+        <p>탈퇴 전에 삭제되는 정보와 남는 글을 확인해 주세요.</p>
+      </div></div>
+      <section className="form-card">
+        <div className="fsec"><h2>탈퇴하면 이렇게 처리돼요</h2></div>
+        <ul className="withdraw-list">
+          <li><Icon name="user" /><span>프로필과 이메일, 구글 연결 정보가 삭제돼요.</span></li>
+          <li><Icon name="heart" /><span>스크랩과 좋아요가 삭제돼요.</span></li>
+          <li><Icon name="message" /><span>쓴 글과 댓글은 ‘탈퇴한 수강생’으로 남아요.</span></li>
+        </ul>
+        <p className="withdraw-warn"><Icon name="alert" size="sm" />탈퇴한 계정은 복구할 수 없어요.</p>
+      </section>
+      <div className="form-actions">
+        <a className="btn btn-secondary btn-lg" href="#/me">취소</a>
+        <button className="btn btn-danger-fill btn-lg" onClick={withdraw}>회원 탈퇴</button>
+      </div>
+    </div>
+  )
 }

@@ -325,6 +325,10 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .photo-need { text-align: right; margin-top: 8px; }
 .form-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 32px; }
 .form-actions .right { display: flex; gap: 8px; }
+.withdraw-list { display: grid; margin-top: 16px; }
+.withdraw-list li { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid var(--color-border); }
+.withdraw-list .icon { flex: none; color: var(--color-text-muted); }
+.withdraw-warn { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--red-50); color: var(--color-danger); font-size: var(--text-sm); }
 .onb-head { margin-bottom: 24px; }
 .chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 1023px) { .form-layout { grid-template-columns: 1fr; } .preview { position: static; max-width: 360px; } }
