@@ -183,6 +183,13 @@ export type LiveHearts = Record<string, { count: number; mine: boolean }>
 
 // ── 채용·소식 ───────────────────────────────────────────
 
+/** 같은 공고가 다른 채용 플랫폼에도 올라왔을 때 더하는 원문 링크(대표 링크 url은 따로 있어요, SPEC ADMIN-01) */
+export interface JobLink {
+  platform: JobPlatform
+  platformEtc?: string // platform이 'etc'일 때만
+  url: string
+}
+
 /** 목록에는 content(원문 본문)가 없어요. 상세(GET /api/jobs/:id)에서 받아요 */
 export interface LiveJob {
   id: string
@@ -196,7 +203,9 @@ export interface LiveJob {
   deadline?: string // YYYY-MM-DD
   recruitClosed: boolean
   domain: string
-  url: string
+  url: string // 대표 원문 링크(스크랩 saved.url·job_click이 써요)
+  links: JobLink[] // 추가 원문 링크(없으면 빈 배열, 목록·상세 모두)
+  postedOn?: string // YYYY-MM-DD 원문 게시일(모르면 없음). postedAt(아하 등록 시각)과 달라요
   content?: string
   postedAt: string
   collectedAt: string
@@ -345,7 +354,10 @@ export interface JobInput {
   career?: string
   location?: string
   deadline?: string // YYYY-MM-DD
+  postedOn?: string // YYYY-MM-DD 원문 게시일, ''이면 비워요. 수정에서 빼면 그대로 둬요
   domain?: string
+  /** 추가 원문 링크 0~7개. 대표 링크·서로와 표준 모양이 같으면 400. 수정에서 빼면 그대로 두고, []면 모두 지워요 */
+  links?: JobLink[]
   content: string
   imageOnly?: boolean
   recruitClosed?: boolean

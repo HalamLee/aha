@@ -5,7 +5,7 @@ import { Dday, Empty, Linkify, NewsTag } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
-import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type News, type NewsBlock } from '../mock'
+import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
 import { clipRaw, parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
@@ -56,6 +56,14 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return <><dt>{label}</dt><dd>{children}</dd></>
 }
 
+/** 대표 링크를 맨 앞에 두고 추가 링크를 이어 붙인 원문 링크 목록(SPEC JOB-05) */
+export const jobLinksOf = (job: Job): JobLink[] => [
+  { platform: job.platform, ...(job.platformEtc ? { platformEtc: job.platformEtc } : {}), url: job.url },
+  ...(job.links ?? []),
+]
+
+const shortDate = (ymd: string) => ymd.slice(2).replaceAll('-', '.')
+
 function JobFacts({ job, platform }: { job: Job; platform: string }) {
   const dl = deadlineOf(job.deadline, job.recruitClosed)
   return (
@@ -64,7 +72,8 @@ function JobFacts({ job, platform }: { job: Job; platform: string }) {
       <Fact label="직무">{jobRoleName(job.role)}</Fact>
       <Fact label="경력">{careerName(job.career)}</Fact>
       <Fact label="근무지">{job.location || '-'}</Fact>
-      <Fact label="마감"><span>{job.deadline ? job.deadline.slice(2).replaceAll('-', '.') : '상시 채용'}</span><Dday deadline={job.deadline} closed={job.recruitClosed} />{dl.closed && <span className="muted">지원이 끝난 공고예요</span>}</Fact>
+      {job.postedOn && <Fact label="게시일">{shortDate(job.postedOn)}</Fact>}
+      <Fact label="마감"><span>{job.deadline ? shortDate(job.deadline) : '상시 채용'}</span><Dday deadline={job.deadline} closed={job.recruitClosed} />{dl.closed && <span className="muted">지원이 끝난 공고예요</span>}</Fact>
       <Fact label="플랫폼">{platform}</Fact>
     </dl>
   )
@@ -84,8 +93,25 @@ function Body({ content, empty, limit }: { content: string; empty: string; limit
   )
 }
 
+/**
+ * 원문으로 가는 버튼. 링크가 하나면 지금처럼 [원문에서 지원하기], 여럿이면 대표 링크부터 [○○에서 보기]를 플랫폼마다 둬요.
+ * job_click의 job_platform은 대표 플랫폼, link_platform은 누른 버튼의 플랫폼이에요(ANALYTICS 4.4)
+ */
+function OriginalLinks({ job }: { job: Job }) {
+  const links = jobLinksOf(job)
+  const click = (l: JobLink) => () => track('job_click', { ...jobProps(job), link_platform: l.platform, click_location: 'detail_top' })
+  if (links.length === 1) {
+    return <a className="btn btn-strong btn-lg" href={job.url} target="_blank" rel="noopener noreferrer" onClick={click(links[0]!)}>원문에서 지원하기<Icon name="external" /></a>
+  }
+  return <>{links.map((l, i) => (
+    <a key={`${i}:${l.url}`} className={`btn ${i === 0 ? 'btn-strong' : 'btn-secondary'} btn-lg`} href={l.url} target="_blank" rel="noopener noreferrer" onClick={click(l)}>
+      {jobPlatformName(l.platform, l.platformEtc)}에서 보기<Icon name="external" />
+    </a>
+  ))}</>
+}
+
 export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
-  const platform = jobPlatformName(job.platform, job.platformEtc)
+  const platform = jobLinksOf(job).map((l) => jobPlatformName(l.platform, l.platformEtc)).join(' · ')
   const closed = deadlineOf(job.deadline, job.recruitClosed).closed
   return (
     <article className={`doc${preview ? ' doc-preview' : ''}`}>
@@ -102,7 +128,7 @@ export function JobArticle({ job, preview }: { job: Job; preview?: boolean }) {
           <div className="doc-cta top">
             {closed && <p className="doc-closed"><Icon name="alert" size="sm" />마감된 공고예요.</p>}
             <div className="doc-actions">
-              <a className="btn btn-strong btn-lg" href={job.url} target="_blank" rel="noopener noreferrer" onClick={() => track('job_click', { ...jobProps(job), click_location: 'detail_top' })}>원문에서 지원하기<Icon name="external" /></a>
+              <OriginalLinks job={job} />
               <ScrapButton type="job" id={job.id} hide={closed || job.hidden} />
             </div>
             <p className="doc-note"><Icon name="alert" size="sm" />{DOC_NOTE}</p>

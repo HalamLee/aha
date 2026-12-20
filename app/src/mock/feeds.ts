@@ -10,7 +10,9 @@ type J = [id: string, company: string, title: string, role: string, career: stri
 
 const J_ROWS: J[] = [
   ['j01', '온새미로페이', '간편결제 서비스 기획자 (신입·주니어)', 'service_planning', 'new', '서울 강남구', '2026-12-21', 'fintech', '2026-12-15'],
-  ['j02', '바름자산', '자산관리 앱 PO', 'pm_po', 'y1_3', '서울 영등포구', '2026-12-31', 'fintech', '2026-12-14'],
+  // 같은 공고가 다른 플랫폼에도 올라온 예(추가 원문 링크, SPEC ADMIN-01)
+  ['j02', '바름자산', '자산관리 앱 PO', 'pm_po', 'y1_3', '서울 영등포구', '2026-12-31', 'fintech', '2026-12-14',
+    { links: [{ platform: 'wanted', url: 'https://example.com/jobs/j02-wanted' }, { platform: 'jumpit', url: 'https://example.com/jobs/j02-jumpit' }] }],
   ['j03', '루프머니', '그로스 서비스 기획 인턴', 'service_planning', 'intern', '서울 성동구', null, 'fintech', '2026-12-13'],
   ['j04', '한올카드', '카드 혜택 서비스 기획 (계약직)', 'service_planning', 'any', '서울 중구', '2026-12-31', 'finance', '2026-12-12'],
   ['j05', '새벽페이', '오프라인 결제 단말 서비스 기획', 'service_planning', 'y1_3', '경기 성남시', '2026-12-19', 'fintech', '2026-12-16'],
@@ -35,7 +37,7 @@ export const seedJobs = (): Job[] =>
   J_ROWS.map(([id, company, title, role, career, location, deadline, domain, posted, extra]) => ({
     id, platform: jobRawPlatform(id) as JobPlatform, ...JOB_PLATFORM[id], company, title, role, career, location,
     ...(deadline ? { deadline } : {}), domain,
-    url: `https://example.com/jobs/${id}`, content: jobContent(id), postedAt: iso(`${posted}T09:00`), collectedAt: iso(`${posted}T11:02`),
+    url: `https://example.com/jobs/${id}`, links: [], postedOn: posted, content: jobContent(id), postedAt: iso(`${posted}T09:00`), collectedAt: iso(`${posted}T11:02`),
     hidden: false, ...extra,
   }))
 

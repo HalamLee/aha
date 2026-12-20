@@ -206,7 +206,7 @@ function JobsAdmin() {
             <tr key={j.id} className={j.hidden ? 'hidden-row' : ''}>
               <td>{j.company}</td><td className="t">{j.title}</td>
               <td><Dday deadline={j.deadline} closed={j.recruitClosed} /></td>
-              <td><span className="src-pill">{jobPlatformName(j.platform, j.platformEtc)}</span></td>
+              <td><span className="src-pill">{jobPlatformName(j.platform, j.platformEtc)}{j.links?.length ? ` +${j.links.length}` : ''}</span></td>
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>
               <td className="muted">{short(j.collectedAt)}</td>
               <td style={{ whiteSpace: 'nowrap' }}>

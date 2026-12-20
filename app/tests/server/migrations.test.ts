@@ -1,5 +1,5 @@
-/** 마이그레이션 실행기(참고 구현 그대로)와 001~009의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+/** 마이그레이션 실행기(참고 구현 그대로)와 001~010의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
@@ -59,7 +59,7 @@ describe('runMigrations', () => {
   });
 });
 
-describe('migrations/ 001~009', () => {
+describe('migrations/ 001~010', () => {
   /** 실제 마이그레이션을 적용하고, 회원 한 명(u1, 프로필 등록 전)을 만든다. */
   const setUp = async () => {
     expect(await runMigrations(client, 'migrations')).toEqual([
@@ -72,6 +72,7 @@ describe('migrations/ 001~009', () => {
       '007_app_rate.sql',
       '008_member_real_name.sql',
       '009_news_insight.sql',
+      '010_job_link.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -94,7 +95,7 @@ describe('migrations/ 001~009', () => {
     await setUp();
     expect(await runMigrations(client, 'migrations')).toEqual([]);
     expect(await tables()).toEqual([
-      'account', 'app_rate', 'comment', 'heart', 'job', 'member', 'news', 'notif_read', 'post', 'post_view', 'profile',
+      'account', 'app_rate', 'comment', 'heart', 'job', 'job_link', 'member', 'news', 'notif_read', 'post', 'post_view', 'profile',
       'profile_photo', 'rateLimit', 'schema_migration', 'scrap', 'session', 'student_profile', 'user', 'verification',
     ]);
   });
@@ -182,5 +183,35 @@ describe('migrations/ 001~009', () => {
     expect(await job('https://a.example.com/1', 'a.example.com/1')).toBe('ok');
     expect(await job('https://a.example.com/1?utm_source=x', 'a.example.com/1')).toBe('23505');
     expect(await job('javascript:alert(1)', 'x')).toBe(CHECK);
+  });
+
+  it('추가 원문 링크(010): 표준 모양은 추가 링크끼리 겹칠 수 없고, 한 공고에 7개까지, http(s)만 받는다', async () => {
+    await setUp();
+    const { rows } = await client.query<{ id: string }>(
+      `insert into job (platform, company, title, url, url_key) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'k0') returning id`,
+    );
+    const id = rows[0]!.id;
+    const link = (position: number, url: string, key: string, platform = 'saramin') =>
+      codeOf(`insert into job_link (job_id, position, platform, url, url_key) values ($1, $2, $3, $4, $5)`, [id, position, platform, url, key]);
+    expect(await link(1, 'https://b.example.com/1', 'k1')).toBe('ok');
+    expect(await link(2, 'https://b.example.com/1?x', 'k1')).toBe('23505');
+    expect(await link(1, 'https://b.example.com/2', 'k2')).toBe('23505');
+    expect(await link(8, 'https://b.example.com/3', 'k3')).toBe(CHECK);
+    expect(await link(2, 'javascript:alert(1)', 'k4')).toBe(CHECK);
+    expect(await link(2, 'https://b.example.com/5', 'k5', 'linkedin')).toBe(CHECK);
+    expect((await client.query('select posted_on from job')).rows).toEqual([{ posted_on: null }]);
+  });
+
+  it('이미 있던 공고는 010을 적용해도 그대로이고, 추가 링크 없이 게시일만 비어 있다', async () => {
+    const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '010');
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    await client.query(`insert into job (platform, company, title, url, url_key) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'k0')`);
+    writeFileSync(join(folder, '010_job_link.sql'), readFileSync(join('migrations', '010_job_link.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['010_job_link.sql']);
+    expect((await client.query('select company, url, url_key, posted_on from job')).rows).toEqual([
+      { company: '회사', url: 'https://a.example.com/1', url_key: 'k0', posted_on: null },
+    ]);
+    expect((await client.query('select count(*)::int as n from job_link')).rows).toEqual([{ n: 0 }]);
   });
 });

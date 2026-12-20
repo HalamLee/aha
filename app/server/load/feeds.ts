@@ -3,7 +3,7 @@
  * 규칙: 채용 목록·상세는 공개, 목록에는 content 없음, 숨김은 ADMIN에게만, 지운 것은 누구에게도 없음.
  * 소식은 발행일 기준 30일(긱뉴스는 7일)이 지나면 ADMIN이 아닌 사람에게 내려간다(SPEC NEWS-01·03 "보관").
  */
-import type { LiveJob, LiveNews, LiveSource, SavedJob, SavedNews } from '../../src/live/contract.js';
+import type { JobLink, LiveJob, LiveNews, LiveSource, SavedJob, SavedNews } from '../../src/live/contract.js';
 import type { Queryable, Seer } from './types.js';
 
 export interface Feeds {
@@ -25,6 +25,9 @@ const JOB_VISIBLE = (a: string): string =>
 const JOB_COLUMNS = (a: string, withContent: boolean): string => `
   ${a}.id, ${a}.platform, ${a}.platform_etc, ${a}.company, ${a}.title, ${a}.role, ${a}.career, ${a}.location,
   to_char(${a}.deadline, 'YYYY-MM-DD') as deadline, ${a}.recruit_closed, ${a}.domain, ${a}.url,
+  to_char(${a}.posted_on, 'YYYY-MM-DD') as posted_on,
+  coalesce((select json_agg(json_build_object('platform', l.platform, 'platformEtc', l.platform_etc, 'url', l.url) order by l.position)
+            from job_link l where l.job_id = ${a}.id), '[]'::json) as links,
   ${withContent ? `${a}.content` : 'null::text'} as content,
   ${a}.posted_at, ${a}.collected_at, ${a}.hidden`;
 
@@ -47,6 +50,8 @@ interface JobRow {
   recruit_closed: boolean;
   domain: string;
   url: string;
+  posted_on: string | null;
+  links: { platform: JobLink['platform']; platformEtc: string | null; url: string }[];
   content: string | null;
   posted_at: Date;
   collected_at: Date;
@@ -82,6 +87,8 @@ export const toJob = (r: JobRow): LiveJob => ({
   recruitClosed: r.recruit_closed,
   domain: r.domain,
   url: r.url,
+  links: r.links.map((l) => ({ platform: l.platform, ...(l.platformEtc ? { platformEtc: l.platformEtc } : {}), url: l.url })),
+  ...(r.posted_on ? { postedOn: r.posted_on } : {}),
   ...(r.content === null ? {} : { content: r.content }),
   postedAt: r.posted_at.toISOString(),
   collectedAt: r.collected_at.toISOString(),

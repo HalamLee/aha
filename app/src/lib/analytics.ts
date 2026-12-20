@@ -42,7 +42,7 @@ const EVENT_PROPS: ReadonlySet<string> = new Set([
   'deleted_by', 'comment_count', 'is_reply', 'is_on_own_post', 'post_author_is_admin', 'has_replies', 'target_type',
   'search_target', 'term_length', 'result_count',
   // 4.4 스크랩·채용·소식·홈
-  'target_id', 'job_id', 'job_role', 'career_level', 'job_domain', 'is_closed', 'has_body', 'job_platform',
+  'target_id', 'job_id', 'job_role', 'career_level', 'job_domain', 'is_closed', 'has_body', 'job_platform', 'link_platform',
   'click_location', 'news_id', 'news_category', 'news_platform', 'content_type', 'content_id', 'is_expanded',
   'list_type', 'page', 'job_domains', 'domain_count', 'action', 'section',
   // 4.4.1 알림센터

@@ -1,6 +1,7 @@
 /**
  * 관리자: jobs, news, users/:id, approvals(LIVE-PLAN 4.5절, 2.6절 변경 상자 9번). 경로는 /api/admin 아래이고 needAdmin은 app.ts가 이미 붙였다.
  * 담당: W3. 입력은 모두 zod로 검사하고(실패하면 400 bad_request + field), 같은 원문 링크는 숨김·지운 것과도 겹치면 409 duplicate_url이다.
+ * 채용은 대표 링크(url)와 추가 링크(links)를 모두 비교해서, 어떤 공고의 어떤 링크와도 같으면 409(field: url 또는 links.N)다.
  * 회원 변경은 관리자 행을 잠근 트랜잭션 안에서 해서, 두 관리자가 동시에 서로를 내려 관리자가 0명이 되는 일을 막는다.
  */
 import { Hono, type Context } from 'hono';
@@ -22,6 +23,7 @@ import { viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadJob, loadNews } from '../load/feeds.js';
 import { loadAdminUser, loadPendingUsers } from '../load/members.js';
+import type { Queryable } from '../load/types.js';
 import { inTransaction } from '../transaction.js';
 import { urlKey } from '../urlKey.js';
 import type { RouteDeps } from './deps.js';
@@ -65,6 +67,18 @@ const etcName = (platform: string, etc: string | undefined, ctx: z.RefinementCtx
   }
 };
 
+/** 추가 원문 링크 한 개(SPEC ADMIN-01). 대표 링크(url)와 같은 규칙이에요 */
+const jobLinkSchema = z
+  .strictObject({
+    platform: z.enum(JOB_PLATFORMS),
+    platformEtc: optionalText(20),
+    url: httpUrl,
+  })
+  .superRefine((v, ctx) => etcName(v.platform, v.platformEtc, ctx));
+
+/** 한 공고에 더할 수 있는 추가 링크 수(대표 링크 빼고). 플랫폼 여덟 곳 중 대표를 뺀 수예요 */
+const LINKS_MAX = 7;
+
 const jobSchema = z
   .strictObject({
     platform: z.enum(JOB_PLATFORMS),
@@ -72,17 +86,24 @@ const jobSchema = z
     company: text(1, 40),
     title: text(2, 100),
     url: httpUrl,
+    links: z.array(jobLinkSchema).max(LINKS_MAX).optional(),
     role: optionalText(40),
     career: optionalText(40),
     location: optionalText(30),
     deadline: z.union([ymd, z.literal('')]).optional(),
+    postedOn: z.union([ymd, z.literal('')]).optional(),
     domain: optionalText(40),
     content: longText,
     imageOnly: z.boolean().optional(),
     recruitClosed: z.boolean().optional(),
     hidden: z.boolean(),
   })
-  .superRefine((v, ctx) => etcName(v.platform, v.platformEtc, ctx));
+  .superRefine((v, ctx) => {
+    etcName(v.platform, v.platformEtc, ctx);
+    // 한 공고 안에서 대표·추가 링크의 표준 모양이 겹치면 입력 잘못이에요(다른 공고와 겹치면 409)
+    const keys = [v.url, ...(v.links ?? []).map((l) => l.url)].map((u) => urlKey(u));
+    if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', path: ['links'], message: 'the same link appears twice' });
+  });
 
 const newsSchema = z
   .strictObject({
@@ -172,8 +193,85 @@ async function existingByKey(pool: Pool, table: 'job' | 'news', key: string, exc
   return rows[0]?.id ?? null;
 }
 
-const duplicate = (c: Context<AppEnv>, id: string | null) =>
-  fail(c, 409, 'duplicate_url', 'the same link is already registered', id ? { id } : {});
+const duplicate = (c: Context<AppEnv>, id: string | null, field?: string) =>
+  fail(c, 409, 'duplicate_url', 'the same link is already registered', { ...(id ? { id } : {}), ...(field ? { field } : {}) });
+
+// ── 채용: 대표 링크 + 추가 링크 저장 ─────────────────────
+
+type JobSaveResult =
+  | { kind: 'ok'; id: string }
+  | { kind: 'duplicate'; id: string; field: string }
+  | { kind: 'bad'; field: string }
+  | { kind: 'not_found' };
+
+/** 대표·추가 링크의 표준 모양 중 다른 공고(숨김·지운 것 포함)의 대표·추가 링크와 겹치는 첫 번째. field는 url 또는 links.N */
+async function jobClash(db: Queryable, keys: string[], exceptId: string | null): Promise<{ id: string; field: string } | null> {
+  const { rows } = await db.query<{ id: string; key: string }>(
+    `select id, url_key as key from job where url_key = any($1::text[]) and ($2::uuid is null or id <> $2::uuid)
+     union all
+     select job_id, url_key from job_link where url_key = any($1::text[]) and ($2::uuid is null or job_id <> $2::uuid)`,
+    [keys, exceptId],
+  );
+  const index = keys.findIndex((k) => rows.some((r) => r.key === k));
+  return index < 0 ? null : { id: rows.find((r) => r.key === keys[index])!.id, field: index === 0 ? 'url' : `links.${index - 1}` };
+}
+
+async function writeLinks(db: Queryable, jobId: string, links: NonNullable<JobInputParsed['links']>): Promise<void> {
+  await db.query('delete from job_link where job_id = $1', [jobId]);
+  for (const [i, l] of links.entries()) {
+    await db.query(
+      `insert into job_link (job_id, position, platform, platform_etc, url, url_key) values ($1, $2, $3, $4, $5, $6)`,
+      [jobId, i + 1, l.platform, l.platform === 'etc' ? emptyToNull(l.platformEtc) : null, l.url, urlKey(l.url)!],
+    );
+  }
+}
+
+/**
+ * 공고 등록(id 없음)·수정. 링크 확인과 저장을 한 트랜잭션에서 하고, 채용 링크 저장끼리는 잠금으로 줄을 세워
+ * job.url_key와 job_link.url_key 사이의 중복(표가 달라 unique로는 못 막는 것)도 막는다.
+ * 수정에서 links를 빼면 지금 추가 링크를 그대로 둔다.
+ */
+async function saveJobRow(pool: Pool, v: JobInputParsed, by: string, id?: string): Promise<JobSaveResult> {
+  return inTransaction(pool, async (db): Promise<JobSaveResult> => {
+    await db.query(`select pg_advisory_xact_lock(hashtext('job_url_key'))`);
+    if (id && !(await db.query('select 1 from job where id = $1 and deleted_at is null for update', [id])).rowCount) return { kind: 'not_found' };
+    const links =
+      v.links ??
+      (id
+        ? (await db.query<{ platform: JobInputParsed['platform']; platform_etc: string | null; url: string }>(
+            'select platform, platform_etc, url from job_link where job_id = $1 order by position',
+            [id],
+          )).rows.map((r) => ({ platform: r.platform, platformEtc: r.platform_etc ?? undefined, url: r.url }))
+        : []);
+    const keys = [v.url, ...links.map((l) => l.url)].map((u) => urlKey(u)!);
+    // links를 빼고 고친 대표 링크가 남겨 둔 자기 추가 링크와 같아지는 경우
+    if (new Set(keys).size !== keys.length) return { kind: 'bad', field: 'url' };
+    const clash = await jobClash(db, keys, id ?? null);
+    if (clash) return { kind: 'duplicate', ...clash };
+
+    let jobId = id;
+    if (!jobId) {
+      const { rows } = await db.query<{ id: string }>(
+        `insert into job (platform, platform_etc, company, title, url, role, career, domain, location, deadline, content, hidden,
+                          url_key, recruit_closed, created_by, posted_on)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15, $16::date) returning id`,
+        [...jobColumns(v), keys[0], v.recruitClosed ?? false, by, emptyToNull(v.postedOn)],
+      );
+      jobId = rows[0]!.id;
+    } else {
+      await db.query(
+        `update job set platform = $2, platform_etc = $3, company = $4, title = $5, url = $6, role = $7, career = $8, domain = $9,
+                        location = $10, deadline = $11::date, content = $12, hidden = $13,
+                        url_key = $14, recruit_closed = coalesce($15, recruit_closed),
+                        posted_on = case when $16::boolean then $17::date else posted_on end, updated_at = now()
+         where id = $1`,
+        [jobId, ...jobColumns(v), keys[0], v.recruitClosed ?? null, v.postedOn !== undefined, emptyToNull(v.postedOn)],
+      );
+    }
+    if (v.links || !id) await writeLinks(db, jobId, links);
+    return { kind: 'ok', id: jobId };
+  });
+}
 
 // ── 회원 ────────────────────────────────────────────────
 
@@ -290,26 +388,28 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   // ── 채용 ──
+  /** 저장 결과를 응답으로. 잠금 밖에서 겹쳤으면(unique 위반) 다시 찾아 409로 알린다 */
+  const jobSaved = async (c: Context<AppEnv>, v: JobInputParsed, id?: string): Promise<Response> => {
+    let result: JobSaveResult;
+    try {
+      result = await saveJobRow(pool, v, viewerOf(c).id, id);
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const keys = [v.url, ...(v.links ?? []).map((l) => l.url)].map((u) => urlKey(u)!);
+      const clash = await jobClash(pool, keys, id ?? null);
+      return duplicate(c, clash?.id ?? null, clash?.field);
+    }
+    if (result.kind === 'not_found') return fail(c, 404, 'not_found', 'job not found');
+    if (result.kind === 'bad') return fail(c, 400, 'bad_request', 'invalid input', { field: result.field });
+    if (result.kind === 'duplicate') return duplicate(c, result.id, result.field);
+    const res: JobResponse = { job: (await loadJob(pool, viewerOf(c), result.id))! };
+    return c.json(res, id ? 200 : 201);
+  };
+
   app.post('/jobs', async (c) => {
     const body = await parseBody(c, jobSchema);
     if (!body.ok) return body.res;
-    const key = urlKey(body.data.url)!;
-    const found = await existingByKey(pool, 'job', key);
-    if (found) return duplicate(c, found);
-    try {
-      const { rows } = await pool.query<{ id: string }>(
-        `insert into job (platform, platform_etc, company, title, url, role, career, domain, location, deadline, content, hidden,
-                          url_key, recruit_closed, created_by)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15) returning id`,
-        [...jobColumns(body.data), key, body.data.recruitClosed ?? false, viewerOf(c).id],
-      );
-      const job = await loadJob(pool, viewerOf(c), rows[0]!.id);
-      const res: JobResponse = { job: job! };
-      return c.json(res, 201);
-    } catch (error) {
-      if (isUniqueViolation(error)) return duplicate(c, await existingByKey(pool, 'job', key));
-      throw error;
-    }
+    return jobSaved(c, body.data);
   });
 
   app.put('/jobs/:id', async (c) => {
@@ -317,24 +417,7 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     if (!UUID.test(id)) return fail(c, 404, 'not_found', 'job not found');
     const body = await parseBody(c, jobSchema);
     if (!body.ok) return body.res;
-    const key = urlKey(body.data.url)!;
-    const found = await existingByKey(pool, 'job', key, id);
-    if (found) return duplicate(c, found);
-    try {
-      const { rowCount } = await pool.query(
-        `update job set platform = $2, platform_etc = $3, company = $4, title = $5, url = $6, role = $7, career = $8, domain = $9,
-                        location = $10, deadline = $11::date, content = $12, hidden = $13,
-                        url_key = $14, recruit_closed = coalesce($15, recruit_closed), updated_at = now()
-         where id = $1 and deleted_at is null`,
-        [id, ...jobColumns(body.data), key, body.data.recruitClosed ?? null],
-      );
-      if (!rowCount) return fail(c, 404, 'not_found', 'job not found');
-    } catch (error) {
-      if (isUniqueViolation(error)) return duplicate(c, await existingByKey(pool, 'job', key, id));
-      throw error;
-    }
-    const res: JobResponse = { job: (await loadJob(pool, viewerOf(c), id))! };
-    return c.json(res);
+    return jobSaved(c, body.data, id);
   });
 
   app.put('/jobs/:id/hidden', async (c) => {

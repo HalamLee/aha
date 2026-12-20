@@ -338,10 +338,13 @@ app/
 | `content` | `text not null default '' check (char_length(content) <= 20000)` |
 | `hidden` | `boolean not null default false` |
 | `posted_at`, `collected_at` | `timestamptz not null default now()` |
+| `posted_on` | `date` (010에서 추가. 원문 게시일, 모르면 null. `posted_at`(아하 등록 시각)과 달라요) |
 | `created_by` | `text references member(user_id) on delete set null` |
 | `updated_at`, `deleted_at` | `timestamptz` |
 
 인덱스: `job (deadline) where deleted_at is null and not hidden`, `job (platform, collected_at)`(수집 현황).
+
+**`job_link`** (010, 추가 원문 링크 — 같은 공고가 다른 플랫폼에도 올라온 경우): `job_id uuid references job(id) on delete cascade`, `position smallint check (1~7)`, `platform`(job과 같은 8개), `platform_etc (≤20)`, `url (≤500, http/https)`, `url_key text not null unique`, `created_at`, 기본 키 `(job_id, position)`. 대표 링크는 `job.url`에 그대로 두고 추가 링크만 여기에 둬요. `job.url_key`와 `job_link.url_key` 사이의 중복은 표가 달라 unique로 막을 수 없어서, 서버가 채용 저장마다 `pg_advisory_xact_lock(hashtext('job_url_key'))`을 잡은 트랜잭션 안에서 두 표를 함께 확인해요.
 
 **`news`** — 타입 `News`: `id`, `platform check in ('email','web','geeknews','etc')`, `platform_etc`, `category check in ('fintech','pm','dev')`, `outlet (1~30)`, `title (2~100)`, `summary (≤120)`, `url`, `url_key unique`, `content (≤20000)`, `published_at timestamptz not null`, `collected_at`, `hidden`, `external_id text unique`(긱뉴스 원본 ID, P1), `created_by`, `updated_at`, `deleted_at`. 인덱스 `news (published_at desc) where deleted_at is null and not hidden`.
 
@@ -438,8 +441,8 @@ app/
 
 | 메서드·경로 | 입력(zod) | 응답 |
 |---|---|---|
-| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`, `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `domain?`, `content(0~20000)`, `imageOnly?`(받기만 하고 MVP에는 "이미지 공고" 기능이 없어요), `hidden` | `{ job }` / 409 `duplicate_url` + `{ id }` |
-| `PUT /api/admin/jobs/:id` | 같음(등록 시각은 그대로) | `{ job }` |
+| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`, `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `postedOn?(YYYY-MM-DD 또는 '')`, `domain?`, `links?([{ platform, platformEtc?, url }] 0~7개, 대표·서로와 같으면 400 field links)`, `content(0~20000)`, `imageOnly?`(받기만 하고 MVP에는 "이미지 공고" 기능이 없어요), `hidden`. 자세한 예: `app/.local-data/jobs-collect/UPLOAD-API.md` | `{ job }`(`links` 배열·`postedOn?` 포함) / 409 `duplicate_url` + `{ id, field }`(`field`: `url` 또는 `links.N`, 어떤 공고의 대표·추가 링크와 겹쳐도) |
+| `PUT /api/admin/jobs/:id` | 같음(등록 시각은 그대로). `links`·`postedOn`을 빼면 그대로 두고, `links: []`·`postedOn: ''`이면 비워요 | `{ job }` |
 | `PUT /api/admin/jobs/:id/hidden` | `{ hidden: boolean }` | `{ job }` |
 | `DELETE /api/admin/jobs/:id` | — | 204(`deleted_at`) |
 | `POST /api/admin/news` · `PUT /api/admin/news/:id` | ADMIN-02 표: `platform`(geeknews 불가), `platformEtc?`, `category`, `outlet(1~30)`, `title(2~100)`, `url`, `publishedAt(날짜)`, `summary?(≤120)`, `content(0~20000)`, `hidden` | `{ news }` / 409 |
