@@ -475,7 +475,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc-body .doc-link { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
 .doc-body .doc-link .icon { margin-top: 6px; flex: none; color: var(--lime-700); }
 /* 소식 본문: 큰 소제목(h2)은 구분선·초록 띠, 작은 소제목(h3)은 굵은 글로 세워 긴 글의 마디를 보여 줘요 */
-.news-body { max-width: 68ch; margin-inline: auto; line-height: 1.8; word-break: keep-all; }
+.news-body { line-height: 1.8; word-break: keep-all; }
 .news-body h2, .news-body h3 { scroll-margin-top: calc(var(--header-height) + 16px); }
 .news-body h2 { display: flex; align-items: flex-start; gap: 10px; margin: 48px 0 16px; padding-top: 32px; border-top: 1px solid var(--color-border); font-size: 1.375rem; font-weight: var(--weight-bold); }
 .news-body h2::before { content: ""; flex: none; width: 4px; height: 1.1em; margin-top: .1em; border-radius: var(--radius-sm); background: var(--lime-500); }

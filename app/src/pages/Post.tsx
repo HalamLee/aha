@@ -18,7 +18,7 @@ import { ADMIN_NAME, authorLabel, authorOf, canEdit, displayName, heartsOf, isSc
 function Missing({ deleted }: { deleted?: boolean }) {
   useTrackOnce('missing', () => track('error_view', { error_type: 'not_found' }))
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <Empty icon="message" title={deleted ? '삭제된 글이에요' : '찾을 수 없는 글이에요'} desc="목록에서 다른 글을 둘러보세요."
         action={<a className="btn btn-secondary" href="#/board">목록으로</a>} />
     </div>
@@ -84,7 +84,7 @@ export default function PostPage({ id }: { id: string }) {
   })
 
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <a className="back" href="#/board"><Icon name="chevron-left" size="sm" />목록으로</a>
       <article className="post">
         <header className="post-head">

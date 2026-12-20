@@ -35,7 +35,7 @@ function Missing({ kind }: { kind: 'job' | 'news' }) {
   useTrackOnce('missing', () => track('error_view', { error_type: 'not_found' }))
   const job = kind === 'job'
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <Empty icon={job ? 'briefcase' : 'news'} title={job ? '찾을 수 없는 공고예요' : '찾을 수 없는 소식이에요'} desc={job ? '내려갔거나 없는 공고예요. 목록에서 다른 공고를 둘러보세요.' : '내려갔거나 없는 소식이에요. 목록에서 다른 소식을 둘러보세요.'}
         action={<a className="btn btn-secondary" href={job ? '#/jobs' : '#/news'}>목록으로</a>} />
     </div>
@@ -266,7 +266,7 @@ export function JobDetail({ id }: { id: string }) {
   useTrackOnce(loaded && visible ? `job:${id}` : null, () => track('job_view', { ...jobProps(job!), has_body: !!job!.content.trim(), source: sourceOf() }))
   if (!job || job.deletedAt || (job.hidden && !me?.isAdmin)) return <Missing kind="job" />
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용공고 목록</a>
       {job.hidden && <HiddenStrip />}
       <JobArticle job={job} />
@@ -352,7 +352,7 @@ export function NewsDetail({ id }: { id: string }) {
   useTrackOnce(loaded && n && !n.hidden && !n.deletedAt ? `news:${id}` : null, () => track('news_view', { news_id: id, news_category: n!.category, news_platform: n!.platform, has_body: !!n!.content.trim(), source: sourceOf() }))
   if (!n || n.deletedAt || (n.hidden && !me?.isAdmin)) return <Missing kind="news" />
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <a className="back" href="#/news"><Icon name="chevron-left" size="sm" />소식 목록</a>
       {n.hidden && <HiddenStrip />}
       <NewsArticle n={n} />
