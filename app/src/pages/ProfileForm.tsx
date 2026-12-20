@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { NameField } from '../components/NameField'
 import { Avatar, charLen } from '../components/bits'
 import { MemberCard } from '../components/MemberCard'
 import { Icon } from '../components/Icon'
@@ -6,12 +7,12 @@ import { useUi } from '../components/Ui'
 import { DOMAINS, JOBS, MAJORS, REGIONS, USER_TYPE_NAME, USER_TYPE_TAG, type Gender, type Goal, type Profile, type User } from '../mock'
 import { prevScreen, takeHint, track } from '../lib/analytics'
 import { MAX_PHOTO_BYTES, photoToDataUrl } from '../lib/photo'
-import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR, NAME_NOT_ALLOWED, nameProblem } from '../lib/textRules'
+import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR, nameError } from '../lib/textRules'
 import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { navigate, replace, safeNext, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { isConvertedToStudent } from '../store/selectors'
+import { isConvertedToStudent, memberName } from '../store/selectors'
 
 // SCR-PROF-01 프로필 등록 (PROF-01·02) · SCR-MY-02 프로필 수정 (MY-02)
 // 유형은 본인이 고르지 않아요. 관리자가 미리 등록한 이메일이면 매니저·강사(사진·이름·상태 메시지만), 아니면 수강생이에요.
@@ -43,7 +44,7 @@ function changedFields(before: Draft, after: Draft): string {
 const GOAL_CODE: Record<Goal, string> = { edu: 'education', job: 'job', both: 'both' }
 
 function blank(me: User): Draft {
-  return { name: me.googleName, status: '', goal: null, prevJobs: [], prevDomains: [], wantJobs: [], wantDomains: [], gender: null, photo: '' }
+  return { name: me.realName ?? '', status: '', goal: null, prevJobs: [], prevDomains: [], wantJobs: [], wantDomains: [], gender: null, photo: '' }
 }
 // 등록 전이면 미리 써 둔 사진·이름·상태 메시지(draft, 강사·매니저 신청 때 쓴 것)를 채워 둬요
 const initialDraft = (me: User): Draft => ({ ...blank(me), ...(me.profile ?? me.draft) })
@@ -117,8 +118,8 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
   // 위에서부터 차례로 담아 두면, 첫 오류가 곧 화면의 맨 위 오류예요
   const errs: Partial<Record<ErrKey, string>> = {}
   if (!d.photo) errs.photo = '프로필 사진을 올려 주세요'
-  if (charLen(d.name) < 1) errs.name = '이름을 적어 주세요'
-  else if (nameProblem(d.name.trim())) errs.name = NAME_NOT_ALLOWED
+  const invalidName = nameError(d.name)
+  if (invalidName) errs.name = invalidName
   if (student && !d.gender) errs.gender = '성별을 골라 주세요'
   if (student && (!d.sido || !d.sigungu)) errs.region = '거주 지역을 시/도와 구·시·군까지 골라 주세요'
   // 상태 메시지: 해가 없는 숨은 글자는 저장할 때 지우고, 방향 뒤집기 같은 글자는 미리 알려요(서버와 같은 규칙)
@@ -180,7 +181,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
       } else { navigate('/me'); ui.toast('저장했어요') }
     }, () => setSaved(false))
   }
-  const preview: User = { ...me, type: ptype, profile: { ...d, goal: d.goal ?? undefined, gender: d.gender ?? undefined, name: d.name.trim() || me.googleName, registeredAt: '', updatedAt: '' } }
+  const preview: User = { ...me, type: ptype, profile: { ...d, goal: d.goal ?? undefined, gender: d.gender ?? undefined, name: d.name.trim() || memberName(me) || '이름', registeredAt: '', updatedAt: '' } }
   const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // 같은 파일을 다시 골라도 반응하게
@@ -201,7 +202,6 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
     <div className="container page">
       {mode === 'create' ? (
         <div className="onb-head">
-          <span className="pill"><Icon name="idcard" size="sm" />1분이면 끝나요</span>
           <h1>{converted ? '수강생으로 가입됐어요' : '나를 소개하는 카드를 만들어요'}</h1>
           <p className="help" style={{ marginTop: 8, fontSize: 'var(--text-body)' }}>
             {converted ? '관리자가 수강생으로 승인했어요. 미리 쓴 사진·이름·상태 메시지는 채워 뒀어요. ' : waiting ? '관리자 승인을 기다리는 동안 미리 등록해 둘 수 있어요. ' : ''}
@@ -228,13 +228,7 @@ export default function ProfileForm({ route, mode }: { route: Route; mode: 'crea
                 </div>
               </div>
             </div>
-            <div className="field" id="ff-name">
-              <label className="label" htmlFor="nm">이름<span className="req">*</span></label>
-              <input className="input" id="nm" value={d.name} aria-invalid={tried && !!errs.name} onChange={(e) => { if ([...e.target.value].length <= 20) set('name', e.target.value) }} />
-              {err('name')}
-              <p className={`count${[...d.name].length >= 20 ? ' over' : ''}`}>{charLen(d.name)} / 20</p>
-              <p className="help">구글 계정 이름을 미리 넣었어요. 바꿔도 돼요.</p>
-            </div>
+            <NameField value={d.name} error={tried ? errs.name : undefined} onChange={(value) => { if ([...value].length <= 20) set('name', value) }} />
             {!student && (
               <div className="field">
                 <span className="label">회원 구분</span>

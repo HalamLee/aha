@@ -7,7 +7,7 @@ import { track } from '../lib/analytics'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
-import { displayName, failedSources, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
+import { displayName, failedSources, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
 
@@ -87,12 +87,11 @@ function NewMembers() {
         <ul>{rows.map((u) => {
           const type = typeOf(u)
           const status = memberStatusName(u)
-          // 프로필 전이면 구글 계정 이름도, 그 첫 글자도 보이지 않게 해요(가입 승인 목록과 같아요)
           return (
             <li key={u.id}>
-              <Avatar user={u.profile ? u : undefined} size="sm" />
+              <Avatar user={u} size="sm" />
               <div className="who">
-                <b>{u.profile ? displayName(u) : '프로필 등록 전'}</b>
+                <b>{displayName(u)}</b>
                 <span>
                   <span className={`tag ${USER_TYPE_TAG[type]}`}>{USER_TYPE_NAME[type]}</span>
                   {status !== '이용 중' && <span className="status stop">{status}</span>}
@@ -390,17 +389,15 @@ function ApprovalsAdmin() {
         <Empty icon="idcard" title="승인을 기다리는 사람이 없어요" desc="강사·매니저로 가입 신청이 오면 여기에 보여요." />
       ) : (
         <ul className="approval-list">{rows.map((u) => {
-          // 프로필을 아직 안 만든 대기자는 구글 계정 이름 대신 "프로필 등록 전"이에요(SPEC ADMIN 가입 승인 표)
-          const name = u.profile ? displayName(u) : '프로필 등록 전'
-          const who = u.profile ? `${name}님` : '프로필 등록 전 회원'
+          const name = memberName(u)
+          const who = name ? `${name}님` : '프로필 등록 전 회원'
           const status = u.profile?.status.trim()
           const t = u.requestedType ?? typeOf(u)
           return (
             <li key={u.id} className="card">
-              {/* 프로필 전이면 구글 계정 이름의 첫 글자도 보이지 않게 "?"로 둬요 */}
-              <Avatar user={u.profile ? u : undefined} size="sm" />
+              <Avatar user={u} size="sm" />
               <div className="who">
-                <b style={u.profile ? undefined : { color: 'var(--color-text-muted)' }}>{name}</b>
+                <b style={name ? undefined : { color: 'var(--color-text-muted)' }}>{displayName(u)}</b>
                 <span><span className={`tag ${USER_TYPE_TAG[t]}`}>{USER_TYPE_NAME[t]}</span>{u.requestedAt ? `신청 ${short(u.requestedAt)}` : ''}</span>
                 {status && <span>{status}</span>}
               </div>

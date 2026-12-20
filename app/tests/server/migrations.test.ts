@@ -1,4 +1,4 @@
-/** 마이그레이션 실행기(참고 구현 그대로)와 001~007의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
+/** 마이그레이션 실행기(참고 구현 그대로)와 001~008의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +59,7 @@ describe('runMigrations', () => {
   });
 });
 
-describe('migrations/ 001~007', () => {
+describe('migrations/ 001~008', () => {
   /** 실제 마이그레이션을 적용하고, 회원 한 명(u1, 프로필 등록 전)을 만든다. */
   const setUp = async () => {
     expect(await runMigrations(client, 'migrations')).toEqual([
@@ -70,6 +70,7 @@ describe('migrations/ 001~007', () => {
       '005_notif.sql',
       '006_approval.sql',
       '007_app_rate.sql',
+      '008_member_real_name.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -99,9 +100,9 @@ describe('migrations/ 001~007', () => {
 
   it('회원의 기본값: MEMBER, 유형 없음, active, 동의 전, 바탕 1, 승인됨(신청 없음)', async () => {
     await setUp();
-    const { rows } = await client.query('select role, type, status, consented_at, tone, approval, requested_type, requested_at from member');
+    const { rows } = await client.query('select role, type, status, consented_at, real_name, tone, approval, requested_type, requested_at from member');
     expect(rows).toEqual([
-      { role: 'MEMBER', type: null, status: 'active', consented_at: null, tone: 1, approval: 'approved', requested_type: null, requested_at: null },
+      { role: 'MEMBER', type: null, status: 'active', consented_at: null, real_name: null, tone: 1, approval: 'approved', requested_type: null, requested_at: null },
     ]);
     expect(await codeOf(`update member set role = 'OWNER'`)).toBe(CHECK);
     expect(await codeOf(`update member set type = 'TEACHER'`)).toBe(CHECK);

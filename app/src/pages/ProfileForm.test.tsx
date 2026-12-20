@@ -21,6 +21,17 @@ beforeEach(() => {
 })
 afterEach(async () => { await settle(async () => root.unmount()); box.remove() })
 
+it.each(['윤하늘', undefined])('프로필 등록 이름은 가입 실명(%s)으로 시작하고 구글 이름은 쓰지 않아요', async (realName) => {
+  const route = { path: '/onboarding/profile', query: new URLSearchParams(), href: '/onboarding/profile' }
+  h.store.me = { ...createSeed().users[0], profile: undefined, realName, googleName: '구글 이름' }
+  await settle(async () => root.render(<ProfileForm route={route} mode="create" />))
+  const input = box.querySelector<HTMLInputElement>('#nm')!
+  expect(input.value).toBe(realName ?? '')
+  expect(input.previousElementSibling?.textContent).toBe('실명으로 입력해주세요.')
+  expect(box.textContent).not.toContain('구글 이름')
+  expect(box.textContent).not.toContain('1분이면 끝나요')
+})
+
 it.each([['#nm', 20], ['#st', 50]])('%s 칸은 %i자에서 글자 수가 빨개지고 더 들어가지 않아요', async (sel, max) => {
   const route = { path: '/me/profile/edit', query: new URLSearchParams(), href: '/me/profile/edit' }
   await settle(async () => root.render(<ProfileForm route={route} mode="edit" />))

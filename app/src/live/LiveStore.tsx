@@ -248,8 +248,8 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
         track('logout') // 서버가 끝난 뒤. 사용자 ID 비우기(reset)는 내 정보가 사라질 때 훅이 해요
         setRead(new Set())
       },
-      consent: async (type) => {
-        await run('동의를 저장하지', () => api('POST', '/api/me/consent', { termsVersion: TERMS_VERSION, type }), { reload: 'wait' })
+      consent: async (type, name) => {
+        await run('동의를 저장하지', () => api('POST', '/api/me/consent', { termsVersion: TERMS_VERSION, type, name }), { reload: 'wait' })
         // 화면이 새로 그려지기 전이라 사용자 ID부터 설정하고 sign_up을 보내요(그래야 가입이 이 사람 기록에 붙어요)
         const l = liveRef.current
         const meNow = analyticsMeOf(l?.db.users.find((u) => u.id === l.sessionId))

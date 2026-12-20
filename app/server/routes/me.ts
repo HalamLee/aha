@@ -124,6 +124,7 @@ function fieldOf(error: z.ZodError): string {
 const USER_TYPES = ['MANAGER', 'INSTRUCTOR', 'STUDENT'] as const satisfies readonly UserType[];
 
 const consentSchema = z.strictObject({
+  name: staffShape.name,
   termsVersion: z.string().trim().min(1).max(20),
   type: z.enum(USER_TYPES),
 });
@@ -236,9 +237,9 @@ export function meRoutes(deps: RouteDeps): Hono<AppEnv> {
     const parsed = consentSchema.safeParse(body);
     if (!parsed.success) return fail(c, 400, 'bad_request', 'invalid consent', { field: fieldOf(parsed.error) });
     const { rowCount } = await pool.query(
-      `update member set consented_at = now(), terms_version = $3, ${CHOOSE_TYPE_SET}
+      `update member set consented_at = now(), terms_version = $3, real_name = $4, ${CHOOSE_TYPE_SET}
        where user_id = $1 and consented_at is null`,
-      [viewerOf(c).id, parsed.data.type, parsed.data.termsVersion],
+      [viewerOf(c).id, parsed.data.type, parsed.data.termsVersion, parsed.data.name],
     );
     if (!rowCount) return fail(c, 409, 'conflict', 'already consented');
     return answerMe(c);

@@ -17,7 +17,7 @@ export interface Actions {
   signIn(next: string): Promise<void>
   signOut(): Promise<void>
   /** 가입 동의 + 회원 구분(수강생은 바로 가입, 강사·매니저는 승인 대기). 데모에서는 동의와 함께 로그인돼요 */
-  consent(type: UserType): Promise<void>
+  consent(type: UserType, name: string): Promise<void>
   /** 거절된 강사·매니저 신청 뒤 구분을 다시 골라요 */
   chooseType(type: UserType): Promise<void>
   saveProfile(p: ProfileInput): Promise<void>

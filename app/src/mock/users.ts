@@ -69,15 +69,15 @@ const joined = (r: { id: string; reg: string }) => {
 
 export const seedUsers = (): User[] => [
   ...rows.map((r, i) => ({
-    id: r.id, googleName: r.name, email: `member${String(i + 1).padStart(2, '0')}@example.com`,
+    id: r.id, realName: r.name, email: `member${String(i + 1).padStart(2, '0')}@example.com`,
     role: r.admin ? 'ADMIN' as const : 'MEMBER' as const, type: 'STUDENT' as const, approval: 'approved' as const, requestedType: 'STUDENT' as const, isAdmin: !!r.admin, status: 'active' as const, consentedAt: joined(r),
     joinedAt: joined(r), tone: r.tone, profile: toProfile(r, i),
   })),
   ...staffRows.map((r, k) => ({
-    id: r.id, googleName: r.name, email: r.email, role: 'MEMBER' as const, type: r.type, isAdmin: false, status: 'active' as const,
+    id: r.id, realName: r.name, email: r.email, role: 'MEMBER' as const, type: r.type, isAdmin: false, status: 'active' as const,
     approval: r.pending ? 'pending' as const : 'approved' as const, requestedType: r.type, ...(r.pending ? { requestedAt: joined(r) } : {}),
     consentedAt: joined(r), joinedAt: joined(r), tone: r.tone,
     profile: { name: r.name, status: r.status, photo: makeAvatar(rows.length + k, r.gender), registeredAt: iso(r.reg), updatedAt: iso(r.reg) } satisfies Profile,
   })),
-  { id: NEWBIE_ID, googleName: '김하윤', email: 'newbie@example.com', role: 'MEMBER' as const, isAdmin: false, status: 'active' as const, joinedAt: iso('2026-12-18T08:30'), tone: 5 },
+  { id: NEWBIE_ID, email: 'newbie@example.com', role: 'MEMBER' as const, isAdmin: false, status: 'active' as const, joinedAt: iso('2026-12-18T08:30'), tone: 5 },
 ]

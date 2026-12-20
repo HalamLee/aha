@@ -96,7 +96,7 @@ export type LiveProfile = LiveBaseProfile | LiveStudentProfile
  * bootstrap의 users 한 명. 보는 사람에 따라 채워지는 칸이 달라요(4.3절 표).
  * - 로그인·미등록: { id, isAdmin, name }만(유형·사진·카드 항목 없음)
  * - 등록: 등록한 회원 전부의 type, tone, profile(유형별 항목 + 사진 주소). ADMIN도 자기 유형으로 들어가요
- * - ADMIN: 위 + role, status, consentedAt, joinedAt, googleName. 미등록·정지 회원도 포함
+ * - ADMIN: 위 + role, status, consentedAt, joinedAt, realName. 미등록·정지 회원도 포함
  */
 export interface LiveUser {
   id: string
@@ -111,7 +111,7 @@ export interface LiveUser {
   status?: MemberStatus
   consentedAt?: string | null
   joinedAt?: string
-  googleName?: string
+  realName?: string | null
   approval?: Approval
   /** 가입 때 고른 구분(관리자 보기) */
   requestedType?: UserType | null
@@ -122,7 +122,7 @@ export interface LiveUser {
 /** 로그인한 나 */
 export interface Me {
   id: string
-  googleName: string
+  realName: string | null
   role: Role
   /** 회원 구분. 가입 동의 때 본인이 골라요. 고르기 전(동의 전)이면 null */
   type: UserType | null
@@ -274,6 +274,7 @@ export interface BootstrapResponse {
 // ── 입력(요청 본문) ─────────────────────────────────────
 
 export interface ConsentInput {
+  name: string // 가입 실명, 1~20자
   termsVersion: string // 1~20자
   /** 회원 구분(필수). 수강생은 바로 가입, 강사·매니저는 승인 대기 */
   type: UserType

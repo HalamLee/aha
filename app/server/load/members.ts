@@ -18,7 +18,7 @@ const NOTIF_READ_LIMIT = 500;
 
 interface MemberRow {
   id: string;
-  googleName: string;
+  realName: string | null;
   role: Role;
   type: UserType | null;
   status: MemberStatus;
@@ -50,7 +50,7 @@ interface MemberRow {
 }
 
 const MEMBER_SQL = `
-  select m.user_id as id, u.name as "googleName", m.role, m.type, m.status,
+  select m.user_id as id, m.real_name as "realName", m.role, m.type, m.status,
          m.approval, m.requested_type as "requestedType", m.requested_at as "requestedAt",
          m.consented_at as "consentedAt", m.tone, m.joined_at as "joinedAt",
          p.user_id is not null as "hasBase", p.name, p.status_msg as "statusMsg",
@@ -63,7 +63,6 @@ const MEMBER_SQL = `
          sp.sido, sp.sigungu, sp.gender,
          ph.updated_at as "photoAt"
   from member m
-  join "user" u on u.id = m.user_id
   left join profile p on p.user_id = m.user_id
   left join student_profile sp on sp.user_id = m.user_id
   left join profile_photo ph on ph.user_id = m.user_id`;
@@ -130,7 +129,7 @@ export async function loadMe(db: Queryable, seer: Seer): Promise<Me | null> {
       : undefined;
   return {
     id: row.id,
-    googleName: row.googleName,
+    realName: row.realName,
     role: row.role,
     type: row.type,
     approval: row.approval,
@@ -165,7 +164,7 @@ function adminCardOf(row: MemberRow): LiveUser {
     status: row.status,
     consentedAt: row.consentedAt ? iso(row.consentedAt) : null,
     joinedAt: iso(row.joinedAt),
-    googleName: row.googleName,
+    realName: row.realName,
     approval: row.approval,
     requestedType: row.requestedType,
     requestedAt: row.requestedAt ? iso(row.requestedAt) : null,

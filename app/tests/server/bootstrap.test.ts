@@ -91,7 +91,7 @@ describe('보는 사람별 users', () => {
     }
     // 관리 칸은 ADMIN에게만
     for (const user of body.db.users) {
-      for (const key of ['role', 'status', 'consentedAt', 'joinedAt', 'googleName']) expect(user).not.toHaveProperty(key);
+      for (const key of ['role', 'status', 'consentedAt', 'joinedAt', 'realName', 'googleName']) expect(user).not.toHaveProperty(key);
     }
   });
 
@@ -112,13 +112,15 @@ describe('보는 사람별 users', () => {
     expect(user?.profile).toMatchObject({ name: '정관리', ...STUDENT_FIELDS });
   });
 
-  it('ADMIN은 미등록·정지 회원까지 관리 칸(역할·상태·동의·가입 시각·구글 이름)과 함께 받는다', async () => {
+  it('ADMIN은 미등록·정지 회원까지 관리 칸(역할·상태·동의·가입 시각·가입 실명)과 함께 받는다', async () => {
     const { boot, byId, admin, fresh, suspended, student } = await crowd();
+    await pool.query(`update member set real_name = '가입실명' where user_id = $1`, [fresh.id]);
     const { body } = await boot(admin.cookie);
     const users = byId(body.db.users);
     expect(Object.keys(users)).toHaveLength(8);
     expect(users[suspended.id]).toMatchObject({ status: 'suspended', role: 'MEMBER' });
-    expect(users[fresh.id]).toMatchObject({ status: 'active', type: 'STUDENT', googleName: '구글 이름' });
+    expect(users[fresh.id]).toMatchObject({ status: 'active', type: 'STUDENT', realName: '가입실명' });
+    expect(JSON.stringify(body)).not.toContain('구글 이름');
     expect(users[fresh.id]).not.toHaveProperty('profile');
     expect(users[admin.id]).toMatchObject({ role: 'ADMIN', isAdmin: true });
     expect(users[student.id]?.consentedAt).toMatch(/Z$/);
@@ -134,7 +136,7 @@ describe('me', () => {
       manager.id,
     ]);
     const mine = (await boot(student.cookie)).body.me!;
-    expect(mine).toMatchObject({ id: student.id, googleName: '구글 이름', role: 'MEMBER', type: 'STUDENT', status: 'active', tone: 1, hasProfile: true });
+    expect(mine).toMatchObject({ id: student.id, realName: null, role: 'MEMBER', type: 'STUDENT', status: 'active', tone: 1, hasProfile: true });
     expect(mine.consentedAt).toMatch(/Z$/);
     expect(mine.notifRead.sort()).toEqual(['comment:a', 'comment:b']);
     expect(mine.profile).toMatchObject(STUDENT_FIELDS);

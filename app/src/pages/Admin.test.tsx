@@ -40,7 +40,7 @@ it('프로필 미등록 회원은 구분 고르기가 꺼져 있고, 데모 저�
   const registered = store.db.users.find((u) => u.consentedAt && u.profile && u.id !== bare.id)!
   const select = (name: string) => box.querySelector<HTMLSelectElement>(`select[aria-label="${name} 회원 구분"]`)!
   expect(select(registered.profile!.name).disabled).toBe(false)
-  expect(select(bare.googleName).disabled).toBe(true)
+  expect(select(bare.realName!).disabled).toBe(true)
   await settle(async () => { await store.act.updateUser(bare.id, { type: 'INSTRUCTOR' }) })
   expect(store.db.users.find((u) => u.id === bare.id)!.type).toBe('STUDENT')
 })
@@ -61,14 +61,20 @@ it('첫 화면 새 가입자는 가입 동의를 마친 최근 7일만 최신순
   expect(newcomers().textContent).not.toContain('@')
 })
 
-it('프로필 전인 새 가입자는 구글 이름 대신 "프로필 등록 전"이에요', async () => {
+it('프로필 전인 새 가입자는 가입 실명과 그 첫 글자를 보여 줘요', async () => {
   await open('/admin')
   await settle(async () => store.demo!.setDemo('noprofile')) // 지금 막 동의한 것으로 돼요
-  const bare = store.me!
   const first = newcomers().querySelector('li')!
-  expect(first.querySelector('b')!.textContent).toBe('프로필 등록 전')
-  expect(first.querySelector('.avatar')!.textContent).toBe('?')
-  expect(first.textContent).not.toContain(bare.googleName)
+  expect(first.querySelector('b')!.textContent).toBe('김하윤')
+  expect(first.querySelector('.avatar')!.textContent).toBe('김')
+})
+
+it('가입 승인에는 프로필을 만들기 전에도 강사가 입력한 이름이 보여요', async () => {
+  await open('/admin/approvals')
+  await settle(async () => store.demo!.loginAsNewcomer())
+  await settle(async () => store.act.consent('INSTRUCTOR', '윤하늘'))
+  expect(store.me?.profile).toBeUndefined()
+  expect(box.querySelector('.approval-list')!.textContent).toContain('윤하늘')
 })
 
 it('최근 7일 가입자가 없으면 0명과 안내 문구가 보여요', async () => {

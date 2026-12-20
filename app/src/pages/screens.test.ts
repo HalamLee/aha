@@ -4,6 +4,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { Avatar, Linkify } from '../components/bits'
 import { useLeaveGuard } from '../lib/useLeaveGuard'
 import { createSeed, ME_ID, type Db, type User } from '../mock'
+import { displayName } from '../store/selectors'
+import { Signup } from './Auth'
 import { JobDetail } from './FeedDetail'
 import { Jobs } from './Feeds'
 import Home from './Home'
@@ -121,8 +123,38 @@ describe('수강생 ?focus=', () => {
   })
 })
 
-it('사진 없는 아바타는 이름 첫 글자예요', async () => {
-  const user = { ...createSeed().users[0], profile: undefined, googleName: '가상강사' }
+it('가입 동의는 실명 없이 진행할 수 없고 잘못된 이름에 초점을 맞춰요', async () => {
+  const consent = vi.fn(async () => {})
+  h.store = { act: { consent } }
+  sessionStorage.setItem('aha:signup', '1')
+  await show(createElement(Signup, { route: { path: '/signup', query: new URLSearchParams(), href: '/signup' } }))
+  await click(box.querySelector('input[name="member-type"]'))
+  await click(box.querySelector('.all input'))
+  const input = box.querySelector<HTMLInputElement>('#nm')!
+  expect(input.value).toBe('')
+  expect(input.previousElementSibling?.textContent).toBe('실명으로 입력해주세요.')
+  const type = (value: string) => settle(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  for (const value of ['', '   ', '관리자', '김\u200b하윤', '가'.repeat(21)]) {
+    await type(value)
+    await click(box.querySelector('button'))
+    expect(consent).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(box.querySelector('.field-error')).not.toBeNull()
+  }
+  await type('  윤하늘  ')
+  await click(box.querySelector('button'))
+  expect(consent).toHaveBeenCalledWith('STUDENT', '윤하늘')
+})
+
+it('프로필 전에는 가입 실명을 쓰고 옛 구글 이름은 표시하지 않아요', async () => {
+  const legacy = { ...createSeed().users[0], profile: undefined, realName: undefined, googleName: '구글 이름' }
+  expect(displayName(legacy)).toBe('프로필 등록 전')
+  const user = { ...legacy, realName: '가상강사' }
+  expect(displayName(user)).toBe('가상강사')
   await show(createElement(Avatar, { user }))
   expect(box.textContent).toBe('가')
 })

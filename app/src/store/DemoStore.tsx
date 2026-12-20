@@ -69,7 +69,7 @@ function upgradeDemoData(saved: Saved): Saved {
     const approval = approvalDone ? {} : { approval: u.approval ?? 'approved' as const, ...(type && !u.requestedType ? { requestedType: type } : {}) }
     // 직접 쓴 옛 프로필의 필수 지역이 빠졌으면 내용을 보관하고 등록 화면에서 이어 쓰게 해요.
     const needsRegion = (type ?? 'STUDENT') === 'STUDENT' && profile && (!profile.sido || !profile.sigungu)
-    return { ...rest, role, isAdmin: role === 'ADMIN', type, ...approval, ...(!adminDone && u.id === 's01' && su ? { googleName: su.googleName } : {}), ...(needsRegion ? { profile: undefined, draft: profile } : { profile }) }
+    return { ...rest, role, isAdmin: role === 'ADMIN', type, ...approval, ...(needsRegion ? { profile: undefined, draft: profile } : { profile }) }
   })
   // 승인 대기 강사 더미가 없으면 넣어요
   if (!approvalDone) for (const su of seed.users) if (su.approval === 'pending' && !users.some((x) => x.id === su.id)) users.push(su)
@@ -159,7 +159,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     signIn: () => done, // 데모 로그인은 demo.loginAsNewcomer·loginAs가 해요
     signOut: () => { sessionStorage.removeItem(SIGNUP_KEY); setSaved((s) => ({ ...s, userId: null })); return done },
     // 동의 전에는 로그인되지 않은 상태라서, 가입 동의 화면에서는 NEWBIE_ID로 동의하고 로그인해요.
-    consent: (type) => { setSaved((s) => { const id = s.userId ?? NEWBIE_ID; return { ...s, db: A.consent(s.db, id, type), userId: id } }); return done },
+    consent: (type, name) => { setSaved((s) => { const id = s.userId ?? NEWBIE_ID; return { ...s, db: A.consent(s.db, id, type, name), userId: id } }); return done },
     chooseType: (type) => { edit((d, me) => A.chooseType(d, me, type)); return done },
     saveProfile: (p) => { edit((d, me) => A.saveProfile(d, me, p)); return done },
     createPost: (i) => {
@@ -218,7 +218,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     // 가입 동의 화면이 NEWBIE_ID로 로그인시켜요(Signup).
     loginAsNewcomer: () => {
       sessionStorage.setItem(SIGNUP_KEY, '1')
-      setSaved((s) => ({ ...s, db: { ...s.db, users: s.db.users.map((u) => (u.id === NEWBIE_ID ? { ...u, profile: undefined, draft: undefined, consentedAt: undefined, type: undefined, approval: undefined, requestedType: undefined, requestedAt: undefined } : u)) }, userId: null }))
+      setSaved((s) => ({ ...s, db: { ...s.db, users: s.db.users.map((u) => (u.id === NEWBIE_ID ? { ...u, realName: undefined, profile: undefined, draft: undefined, consentedAt: undefined, type: undefined, approval: undefined, requestedType: undefined, requestedAt: undefined } : u)) }, userId: null }))
     },
     resetAll: () => {
       sessionStorage.clear()

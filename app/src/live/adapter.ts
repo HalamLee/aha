@@ -35,7 +35,7 @@ export function toUser(u: LiveUser): User {
   const role = u.role ?? (u.isAdmin ? 'ADMIN' : 'MEMBER')
   return {
     id: u.id,
-    googleName: u.googleName ?? u.profile?.name ?? u.name ?? '',
+    realName: u.realName ?? undefined,
     email: '', // 이메일은 서버가 보내지 않아요
     role,
     isAdmin: role === 'ADMIN',
@@ -57,7 +57,7 @@ export function toUser(u: LiveUser): User {
 export function meToUser(me: Me, listed: User | undefined): User {
   return {
     id: me.id,
-    googleName: me.googleName,
+    realName: me.realName ?? undefined,
     email: '',
     role: me.role,
     isAdmin: me.role === 'ADMIN',

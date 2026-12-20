@@ -27,6 +27,14 @@ export function nameProblem(name: string): 'reserved' | 'hidden_char' | 'no_lett
 /** 화면에 보여 줄 이름 오류 문구 */
 export const NAME_NOT_ALLOWED = '이 이름은 쓸 수 없어요.'
 
+/** 가입·프로필에서 같은 이름 오류를 보여 줘요. */
+export function nameError(value: string): string | undefined {
+  const name = value.trim()
+  if (!name) return '이름을 적어 주세요'
+  if ([...name].length > 20) return '이름은 20자까지 적을 수 있어요'
+  if (nameProblem(name)) return NAME_NOT_ALLOWED
+}
+
 /**
  * 제목·댓글·상태 메시지 같은 글에 숨은 글자가 있는지. 이름과 같은 규칙(HIDDEN)에서 줄바꿈·탭(Cc)만 빼요.
  * 이모지를 잇는 글자(ZWJ U+200D, 예: 👩‍💻)와 이모지 모양 선택자 U+FE0F(예: ❤️)는 막지 않아요.

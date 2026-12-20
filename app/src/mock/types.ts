@@ -42,7 +42,7 @@ export type Role = 'MEMBER' | 'ADMIN'
 
 export interface User {
   id: string
-  googleName: string
+  realName?: string // 가입 때 입력한 실명. 동의 전이나 옛 회원이면 없을 수 있어요
   email: string // 화면에 보이지 않아요(관리자 회원 관리만)
   role: Role
   isAdmin: boolean

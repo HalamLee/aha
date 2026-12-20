@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { GoogleG, Icon, LogoMark } from '../components/Icon'
+import { NameField } from '../components/NameField'
+import { nameError } from '../lib/textRules'
 import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
 import { ME_ID, type UserType } from '../mock'
@@ -91,9 +93,9 @@ function TypeChoice({ value, onChange, error }: { value: UserType | null; onChan
   )
 }
 
-/** 빠진 첫 칸(회원 구분 → 이용약관 → 개인정보)으로 스크롤하고 초점을 옮겨요 */
-function focusFirstMissing(form: HTMLFormElement, noType: boolean, noTerms: boolean) {
-  const el = form.querySelector<HTMLInputElement>(noType ? 'input[name="member-type"]' : noTerms ? 'input[name="terms"]' : 'input[name="privacy"]')
+/** 빠진 첫 칸으로 스크롤하고 초점을 옮겨요 */
+function focusFirstMissing(form: HTMLFormElement, field: string) {
+  const el = form.querySelector<HTMLInputElement>(`input[name="${field}"]`)
   el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   el?.focus({ preventScroll: true })
 }
@@ -101,6 +103,8 @@ function focusFirstMissing(form: HTMLFormElement, noType: boolean, noTerms: bool
 export function Signup({ route }: { route: Route }) {
   const { me, act, demo } = useStore()
   const next = safeNext(route.query.get('next'))
+  const [name, setName] = useState('')
+  const invalidName = nameError(name)
   const [terms, setTerms] = useState(false)
   const [privacy, setPrivacy] = useState(false)
   const [type, setType] = useState<UserType | null>(null)
@@ -119,7 +123,7 @@ export function Signup({ route }: { route: Route }) {
   // 수강생은 바로 프로필 등록, 강사·매니저는 승인을 기다리는 동안 프로필을 미리 등록할 수 있어요
   const after = () => navigate(`/onboarding/profile?next=${encodeURIComponent(next)}`)
   const agree = async (t: UserType) => {
-    try { await act.consent(t) } catch { return } // 실패하면 저장소가 토스트로 알려요. 이 화면에 그대로 있어요
+    try { await act.consent(t, name.trim()) } catch { return } // 실패하면 저장소가 토스트로 알려요. 이 화면에 그대로 있어요
     sessionStorage.removeItem(SIGNUP_KEY)
     after()
   }
@@ -130,7 +134,7 @@ export function Signup({ route }: { route: Route }) {
 
   if (rejected) {
     return (
-      <div className="auth-wrap"><form className="consent" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (type) void retype(type); else focusFirstMissing(e.currentTarget, true, false) }}>
+      <div className="auth-wrap"><form className="consent" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (type) void retype(type); else focusFirstMissing(e.currentTarget, 'member-type') }}>
         <h1>회원 구분을 다시 골라 주세요</h1>
         <div className="notice notice-danger" role="status" style={{ margin: '12px 0 20px' }}><Icon name="alert" size="sm" /><span>강사·매니저 신청이 승인되지 않았어요. 구분을 다시 골라 주세요.</span></div>
         <TypeChoice value={type} onChange={setType} error={tried && !type} />
@@ -140,9 +144,15 @@ export function Signup({ route }: { route: Route }) {
   }
 
   return (
-    <div className="auth-wrap"><form className="consent" noValidate onSubmit={(e) => { e.preventDefault(); setTried(true); if (terms && privacy && type) void agree(type); else focusFirstMissing(e.currentTarget, !type, !terms) }}>
+    <div className="auth-wrap"><form className="consent" noValidate onSubmit={(e) => {
+      e.preventDefault()
+      setTried(true)
+      if (!invalidName && type && terms && privacy) void agree(type)
+      else focusFirstMissing(e.currentTarget, invalidName ? 'name' : !type ? 'member-type' : !terms ? 'terms' : 'privacy')
+    }}>
       <h1>시작하기 전에 동의가 필요해요</h1>
-      <p className="lead">두 가지만 확인하면 바로 시작할 수 있어요.</p>
+      <p className="lead">이름을 적고 회원 구분을 골라 주세요.</p>
+      <NameField value={name} onChange={setName} error={tried ? invalidName : undefined} />
       <TypeChoice value={type} onChange={setType} error={tried && !type} />
       <label className="check all"><input type="checkbox" checked={terms && privacy} onChange={(e) => { setTerms(e.target.checked); setPrivacy(e.target.checked) }} /><span>전체 동의</span></label>
       <div className="items">
@@ -157,7 +167,7 @@ export function Signup({ route }: { route: Route }) {
           <a className="more" href="#/privacy" target="_blank" rel="noopener">자세히</a>
         </div>
           {tried && !privacy && <p className="field-error" role="alert"><Icon name="alert" size="sm" />개인정보 수집·이용에 동의해 주세요</p>}
-          <dl className="summary"><dt>모으는 것</dt><dd>구글 계정 이름·이메일, 프로필에 직접 적은 정보</dd><dt>쓰는 곳</dt><dd>로그인, 수강생 프로필과 게시판 운영</dd><dt>보관 기간</dt><dd>탈퇴할 때까지 (탈퇴하면 바로 지워요)</dd></dl>
+          <dl className="summary"><dt>모으는 것</dt><dd>구글 계정 이름·이메일, 가입 실명, 프로필에 직접 적은 정보</dd><dt>쓰는 곳</dt><dd>로그인, 수강생 프로필과 게시판 운영</dd><dt>보관 기간</dt><dd>탈퇴할 때까지 (탈퇴하면 바로 지워요)</dd></dl>
         </div>
       </div>
       <p className="analytics"><Icon name="alert" size="sm" /><span>서비스 개선을 위해 GA4·Amplitude로 이용 기록을 모아요. 이름·이메일은 보내지 않아요.{demo && ' (데모에는 분석 도구가 없어요)'}</span></p>

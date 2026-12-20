@@ -182,15 +182,14 @@ interface UserRow {
   tone: number;
   consented_at: Date | null;
   joined_at: Date;
-  google_name: string;
+  real_name: string | null;
   profile_name: string | null;
 }
 
 const USER_SQL = `
   select m.user_id, m.role, m.type, m.status, m.tone, m.consented_at, m.joined_at,
-         u.name as google_name, p.name as profile_name
+         m.real_name, p.name as profile_name
   from member m
-  join "user" u on u.id = m.user_id
   left join profile p on p.user_id = m.user_id
   where m.user_id = $1`;
 
@@ -206,7 +205,7 @@ function toUser(r: UserRow): LiveUser {
     status: r.status,
     consentedAt: r.consented_at ? r.consented_at.toISOString() : null,
     joinedAt: r.joined_at.toISOString(),
-    googleName: r.google_name,
+    realName: r.real_name,
   };
 }
 

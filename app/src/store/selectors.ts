@@ -14,7 +14,8 @@ export function stateOf(user: User | undefined): DemoState {
 }
 
 export const userById = (db: Db, id: string) => db.users.find((u) => u.id === id)
-export const displayName = (u?: User) => u?.profile?.name ?? u?.googleName ?? '탈퇴한 수강생'
+export const memberName = (u?: User) => u?.profile?.name ?? u?.draft?.name ?? u?.realName
+export const displayName = (u?: User) => u ? memberName(u) ?? '프로필 등록 전' : '탈퇴한 수강생'
 /** 회원 유형(프로필 등록 전이거나 옛 데이터면 수강생으로 봐요) */
 export const typeOf = (u?: User): UserType => u?.type ?? 'STUDENT'
 /** 관리자 화면 가입 승인 목록: 승인 대기인 사람, 신청 오래된 순 */

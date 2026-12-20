@@ -21,11 +21,13 @@ const meOf = async (call: ReturnType<typeof openApp>['call'], cookie: string) =>
   ((await (await call('/api/bootstrap', { cookie })).json()) as BootstrapResponse).me;
 
 describe('가입과 역할', () => {
-  it('처음 가입하면 MEMBER·구분 없음·동의 전이고, me에 구글 이름이 있다', async () => {
+  it('처음 가입하면 MEMBER·구분 없음·동의 전이고, 구글 이름을 보내지 않는다', async () => {
     const { call, enter } = openApp(pool);
     const cookie = await enter('member01@example.com');
-    expect(await meOf(call, cookie)).toMatchObject({
-      googleName: '구글 이름',
+    const me = await meOf(call, cookie);
+    expect(me).not.toHaveProperty('googleName');
+    expect(me).toMatchObject({
+      realName: null,
       role: 'MEMBER',
       type: null,
       approval: 'approved',
@@ -149,7 +151,7 @@ describe('동의 전', () => {
     expect((await call('/api/bootstrap', { cookie })).status).toBe(200);
     expect(await errorOf(await call('/api/me/profile', { method: 'PUT', cookie, body: { name: '가' } }))).toBe('needs_consent');
     expect(await errorOf(await call('/api/photos/anyone', { cookie }))).toBe('needs_consent');
-    expect((await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT' } })).status).toBe(200);
+    expect((await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT', name: '김하늘' } })).status).toBe(200);
     expect(await errorOf(await call('/api/me/profile', { method: 'PUT', cookie, body: {} }))).toBe('bad_request');
     expect((await call('/api/auth/sign-out', { method: 'POST', cookie })).status).toBe(200);
     expect(await meOf(call, cookie)).toBeNull();

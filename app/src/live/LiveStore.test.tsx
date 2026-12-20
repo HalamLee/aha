@@ -27,7 +27,7 @@ async function fakeFetch(path: string): Promise<Response> {
     if (server.slow) await new Promise((r) => setTimeout(r, server.slow))
     const me = server.signedIn
       ? {
-        id: 'u1', googleName: '가상', role: server.role, type: 'STUDENT', approval: 'approved', status: 'active', consentedAt: at, tone: 1, hasProfile: true,
+        id: 'u1', realName: '가상', role: server.role, type: 'STUDENT', approval: 'approved', status: 'active', consentedAt: at, tone: 1, hasProfile: true,
         profile: { name: '가상', status: '', photo: '', registeredAt: at, updatedAt: at, goal: 'edu', prevJobs: ['none'], prevDomains: [], wantJobs: ['service_planning'], wantDomains: [], gender: 'f', sido: '서울', sigungu: '강남구' },
         notifRead: [],
       }

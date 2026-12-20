@@ -29,9 +29,9 @@ const chosen = (type: UserType) =>
     ? { type, requestedType: type, approval: 'approved' as const, requestedAt: undefined }
     : { type, requestedType: type, approval: 'pending' as const, requestedAt: nowIso() }
 
-/** 가입 동의 + 회원 구분 고르기 */
-export const consent = (db: Db, userId: string, type: UserType): Db =>
-  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, consentedAt: nowIso(), ...chosen(type) })) })
+/** 가입 동의 + 실명 입력 + 회원 구분 고르기 */
+export const consent = (db: Db, userId: string, type: UserType, realName: string): Db =>
+  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, realName, consentedAt: nowIso(), ...chosen(type) })) })
 
 /** 거절된 사람이 구분을 다시 골라요(거절 상태일 때만). 수강생을 고르면 미리 쓴 프로필은 수강생 프로필 등록에 채워 둬요 */
 export function chooseType(db: Db, userId: string, type: UserType): Db {
@@ -53,7 +53,7 @@ export function decideApproval(db: Db, userId: string, decision: ApprovalDecisio
 
 /** 데모 "프로필 미등록": 수강생을 골라 동의만 한 상태 */
 export const resetNewbie = (db: Db, userId: string): Db =>
-  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, profile: undefined, draft: undefined, type: 'STUDENT' as const, requestedType: 'STUDENT' as const, approval: 'approved' as const, consentedAt: u.consentedAt ?? nowIso() })) })
+  ({ ...db, users: mapById(db.users, userId, (u) => ({ ...u, realName: u.realName ?? '김하윤', profile: undefined, draft: undefined, type: 'STUDENT' as const, requestedType: 'STUDENT' as const, approval: 'approved' as const, consentedAt: u.consentedAt ?? nowIso() })) })
 
 /** 데모 "승인 대기": 강사로 가입해 승인을 기다리는 상태로 되돌려요(관리자가 처리했어도) */
 export const resetPending = (db: Db, userId: string): Db =>

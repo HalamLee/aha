@@ -23,7 +23,7 @@ import Write from './pages/Write'
 
 interface Screen { title: string; el: ReactNode }
 
-function resolve(route: Route, isAdmin: boolean): Screen {
+function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   const { path } = route
   const m = (p: string) => match(p, path)
   let x: Record<string, string> | null
@@ -31,7 +31,7 @@ function resolve(route: Route, isAdmin: boolean): Screen {
   if (path === '/') return { title: '아하', el: <Home /> }
   if (path === '/login') return { title: '로그인', el: <Login route={route} /> }
   if (path === '/signup') return { title: '가입 동의', el: <Signup route={route} /> }
-  if (path === '/onboarding/profile') return { title: '프로필 등록', el: <ProfileForm route={route} mode="create" /> }
+  if (path === '/onboarding/profile') return { title: '프로필 등록', el: <ProfileForm key={userId} route={route} mode="create" /> }
   if (path === '/board') return { title: '게시판', el: <Board route={route} /> }
   if (path === '/board/new') return { title: '글쓰기', el: <Write key={`new-${route.query.get('category') ?? ''}-${route.query.get('as') ?? ''}`} route={route} /> }
   if ((x = m('/board/:id/edit'))) return { title: '글 수정', el: <Write key={x.id} route={route} editId={x.id} /> }
@@ -42,7 +42,7 @@ function resolve(route: Route, isAdmin: boolean): Screen {
   if ((x = m('/jobs/:id'))) return { title: '채용 공고', el: <JobDetail key={x.id} id={x.id} /> }
   if (path === '/news') return { title: '소식', el: <News route={route} /> }
   if ((x = m('/news/:id'))) return { title: '소식', el: <NewsDetail key={x.id} id={x.id} /> }
-  if (path === '/me/profile/edit') return { title: '프로필 수정', el: <ProfileForm route={route} mode="edit" /> }
+  if (path === '/me/profile/edit') return { title: '프로필 수정', el: <ProfileForm key={userId} route={route} mode="edit" /> }
   if (['/me', '/me/profile', '/me/scraps', '/me/scraps/jobs', '/me/scraps/news', '/me/activity'].includes(path)) return { title: '마이페이지', el: <MyPage path={path} /> }
   if (path === '/privacy') return { title: '개인정보 처리방침', el: <Privacy /> }
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
@@ -79,7 +79,7 @@ export default function App() {
   const route = useRoute()
   const { me, mode } = useStore()
   useApprovalRedirect(route.path, route.href)
-  const screen = resolve(route, !!me?.isAdmin)
+  const screen = resolve(route, !!me?.isAdmin, me?.id)
   const home = mode === 'live' ? '아하' : '아하 · 데모' // 실제 모드는 "데모"을 붙이지 않아요(LIVE-PLAN 5.2절)
   useLayoutEffect(() => { document.title = screen.title === '아하' ? home : `${screen.title} | 아하` }, [screen.title, home])
   useAnalyticsPageView(route.href) // 제목 갱신 뒤에 보내야 page_title이 맞아요(이용 통계, 실제 모드에서만 켜져요)

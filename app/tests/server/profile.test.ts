@@ -67,24 +67,36 @@ describe('가입 동의(POST /api/me/consent)', () => {
     const { cookie } = await join('member01@example.com', { consented: false, profile: false });
     expect(await errorOf(await save(cookie, { ...STUDENT, photo: PHOTO }))).toBe('needs_consent');
 
-    const response = await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: '2026-12-19', type: 'STUDENT' } });
+    const response = await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: '2026-12-19', type: 'STUDENT', name: '  김하늘  ' } });
     expect(response.status).toBe(200);
     const me = await meOf(response);
     expect(me.consentedAt).toMatch(/Z$/);
-    expect(me).toMatchObject({ hasProfile: false, type: 'STUDENT', approval: 'approved', requestedType: 'STUDENT' });
+    expect(me).toMatchObject({ realName: '김하늘', hasProfile: false, type: 'STUDENT', approval: 'approved', requestedType: 'STUDENT' });
     expect((await save(cookie, { ...STUDENT, photo: PHOTO })).status).toBe(200);
   });
 
   it.each(['MANAGER', 'INSTRUCTOR'] as const)('%s를 고르면 승인 대기(신청 시각 기록)로 가입되고, 다시 동의하면 409', async (type) => {
     const { call, join, meOf } = opened();
     const { cookie, id } = await join(`${type.toLowerCase()}@example.com`, { consented: false, profile: false });
-    const me = await meOf(await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type } }));
-    expect(me).toMatchObject({ type, approval: 'pending', requestedType: type });
+    const me = await meOf(await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type, name: '윤하늘' } }));
+    expect(me).toMatchObject({ realName: '윤하늘', hasProfile: false, type, approval: 'pending', requestedType: type });
     const { rows } = await pool.query<{ requested_at: Date | null }>('select requested_at from member where user_id = $1', [id]);
     expect(rows[0]?.requested_at).toBeInstanceOf(Date);
-    const again = await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT' } });
+    const again = await call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT', name: '김하늘' } });
     expect(again.status).toBe(409);
-    expect((await pool.query('select type, approval from member where user_id = $1', [id])).rows).toEqual([{ type, approval: 'pending' }]);
+    expect((await pool.query('select type, approval, real_name from member where user_id = $1', [id])).rows).toEqual([{ type, approval: 'pending', real_name: '윤하늘' }]);
+  });
+
+  it('이름 누락·공백·예약어·숨은 문자·기호만 있는 이름·21자 이상은 거절하고 20자까지 저장한다', async () => {
+    const { call, join, meOf } = opened();
+    const { cookie } = await join('name@example.com', { consented: false, profile: false });
+    const submit = (name?: string) => call('/api/me/consent', { method: 'POST', cookie, body: { termsVersion: 'v1', type: 'STUDENT', name } });
+    for (const name of [undefined, '', '  ', '관 리 자', '김\u200b하윤', '김\n하윤', '!!', '가'.repeat(21)]) {
+      const response = await submit(name);
+      expect(response.status).toBe(400);
+      expect(await fieldOf(response)).toBe('name');
+    }
+    expect((await meOf(await submit('가'.repeat(20)))).realName).toBe('가'.repeat(20));
   });
 
   it('약관 버전이 없거나 20자를 넘으면 400, 로그인하지 않았으면 401', async () => {
@@ -99,10 +111,10 @@ describe('가입 동의(POST /api/me/consent)', () => {
       { termsVersion: 'v1', type: 'STUDENT', extra: 1 },
     ];
     for (const body of bodies) {
-      const response = await call('/api/me/consent', { method: 'POST', cookie, body });
+      const response = await call('/api/me/consent', { method: 'POST', cookie, body: { ...body, name: '김하늘' } });
       expect(response.status, JSON.stringify(body)).toBe(400);
     }
-    expect(await errorOf(await call('/api/me/consent', { method: 'POST', body: { termsVersion: 'v1', type: 'STUDENT' } }))).toBe('signed_out');
+    expect(await errorOf(await call('/api/me/consent', { method: 'POST', body: { termsVersion: 'v1', type: 'STUDENT', name: '김하늘' } }))).toBe('signed_out');
   });
 });
 

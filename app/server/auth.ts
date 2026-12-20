@@ -57,7 +57,7 @@ export const authOptions = (pool: Pool, env: AuthEnv) =>
       },
     },
     databaseHooks: {
-      // 구글 사진은 쓰지 않는다. 이름은 남겨 프로필 이름 칸을 미리 채우는 데 쓴다(SPEC PROF-01).
+      // 구글 사진은 쓰지 않는다. 구글 이름은 인증 정보에만 남기고 가입 실명과 구분한다.
       user: { create: { before: async (user) => ({ data: { ...user, image: null } }) } },
       // 구글 토큰은 로그인을 확인하는 데만 쓰고 저장하지 않는다.
       account: {

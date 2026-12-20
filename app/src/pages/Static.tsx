@@ -25,6 +25,7 @@ export const Privacy = () => (
       <thead><tr><th>구분</th><th>항목</th><th>언제</th></tr></thead>
       <tbody>
         <tr><td>필수</td><td>구글 계정 이름, 이메일</td><td>처음 로그인할 때</td></tr>
+        <tr><td>필수</td><td>실명</td><td>가입에 동의할 때</td></tr>
         <tr><td>필수</td><td>프로필 이름, 참여 목적, 이전·희망 직무</td><td>프로필을 등록할 때</td></tr>
         <tr><td>선택</td><td>상태 메시지, 도메인, 거주 지역(시/도·구), 성별, 구글 프로필 사진</td><td>직접 입력한 경우에만</td></tr>
       </tbody>
