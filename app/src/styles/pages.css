@@ -609,6 +609,8 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .mc-group dl { margin: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px 10px; font-size: var(--text-sm); align-items: start; }
 .mc-group dt { color: var(--color-text-muted); }
 .mc-group dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.mc-group .tag { max-width: 100%; height: auto; min-height: 20px; padding: 1px 6px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.mc-group .tag:not(.tag-outline):not(.tag-empty) { border: 1px solid transparent; }
 .tag.tag-empty { background: transparent; border: 1px dashed var(--gray-400); color: var(--color-text-muted); }
 .select[aria-invalid="true"] { border-color: var(--color-danger); box-shadow: 0 0 0 3px rgba(224, 49, 49, .12); }
 
