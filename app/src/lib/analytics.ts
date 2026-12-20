@@ -9,6 +9,7 @@ import { match } from './router'
 import type { LiveProfile, LiveStudentProfile, Me } from '../live/contract'
 
 // ── 켜기 조건 ────────────────────────────────────────────
+// Clarity(화면 녹화·히트맵)도 같은 조건에 더해 VITE_CLARITY_ID가 있을 때만 켜져요(ANALYTICS 4.7절).
 // import.meta.env.VITE_*는 빌드 때 글자 그대로 바뀌어요. 데모 빌드에서는 조건이 항상 거짓이라 아래 코드가 쓰이지 않아요.
 // 모듈이 불러와질 때 한 번 읽어요(테스트는 모듈을 새로 불러와 바꿔요). 데모 빌드에서는 ENABLED가 거짓 상수라 빌드가 아래 코드를 통째로 지워요.
 const ENV = {
@@ -16,6 +17,8 @@ const ENV = {
   flag: import.meta.env.VITE_ANALYTICS_ENABLED as string | undefined,
   ga4Id: ((import.meta.env.VITE_GA4_ID as string | undefined) ?? '').trim(),
   ampKey: ((import.meta.env.VITE_AMPLITUDE_KEY as string | undefined) ?? '').trim(),
+  // Microsoft Clarity 프로젝트 ID(없으면 Clarity만 꺼요. GA4·Amplitude는 그대로예요). 모양이 다르면 스크립트 주소에 넣지 않아요
+  clarityId: ((import.meta.env.VITE_CLARITY_ID as string | undefined) ?? '').trim(),
   appEnv: import.meta.env.VITE_APP_ENV as string | undefined,
 }
 const ENABLED = import.meta.env.VITE_APP_MODE === 'live' && ENV.flag === 'true' && !!ENV.ga4Id && !!ENV.ampKey
@@ -145,6 +148,7 @@ export function screenIdOf(href: string): string {
 // ── 상태 ─────────────────────────────────────────────────
 type UserState = 'guest' | 'no_profile' | 'pending' | 'member'
 interface GtagFn { (...args: unknown[]): void }
+interface ClarityFn { (...args: unknown[]): void; q?: unknown[] }
 type Amp = typeof import('@amplitude/analytics-browser')
 
 let started = false
@@ -216,6 +220,7 @@ function start(): boolean {
   document.head.appendChild(s)
   gtag('js', new Date())
   gtag('config', e.ga4Id, { send_page_view: false })
+  if (e.clarityId) startClarity(e.clarityId)
 
   // Amplitude: 자동 수집은 세션만 켜고(페이지뷰·클릭·폼 등은 화면 글자가 섞일 수 있어 끔), IP 수집을 꺼요.
   ampReady = import('@amplitude/analytics-browser').then(amp => {
@@ -239,6 +244,30 @@ function start(): boolean {
     return amp
   }).catch(() => null) // 광고 차단 등으로 못 불러와도 화면은 멀쩡해야 해요
   return true
+}
+
+const CLARITY_ID = /^[a-z0-9]{6,16}$/i
+
+/**
+ * Microsoft Clarity: 클릭·스크롤·마우스 움직임을 화면 녹화·히트맵으로 봐요(ANALYTICS 4.7절).
+ * - 화면 전체를 가려서(data-clarity-mask) 글자·입력 내용·이름·사진이 녹화에 남지 않게 해요. 대시보드 마스킹 설정과 따로 코드에서도 걸어 둬요.
+ * - 사용자는 내부 회원 ID로만 구분해요(identify). 이름·이메일은 보내지 않아요.
+ */
+function startClarity(id: string) {
+  if (!CLARITY_ID.test(id) || typeof document === 'undefined') return
+  document.getElementById('root')?.setAttribute('data-clarity-mask', 'true')
+  const w = window as unknown as { clarity?: ClarityFn }
+  w.clarity = w.clarity ?? function () { (w.clarity!.q = w.clarity!.q ?? []).push(arguments) }
+  const s = document.createElement('script')
+  s.async = true
+  s.src = `https://www.clarity.ms/tag/${id}`
+  document.head.appendChild(s)
+}
+
+/** Clarity 호출. 아직 안 켜졌거나 꺼져 있으면 아무 일도 하지 않아요 */
+function clarity(...args: unknown[]) {
+  const w = window as unknown as { clarity?: ClarityFn }
+  if (ENV.clarityId && CLARITY_ID.test(ENV.clarityId)) w.clarity?.(...args)
 }
 
 function appEnv(): string {
@@ -398,6 +427,7 @@ export function identify(me: AnalyticsMe): void {
   ga4UserPropKeys = Object.keys(ga)
   gtag('set', { user_id: me.id })
   gtag('set', 'user_properties', { ...cleared, ...ga })
+  clarity('identify', me.id) // 내부 회원 ID만. 이름·이메일은 보내지 않아요
 
   void ampReady.then(amp => {
     if (!amp) return

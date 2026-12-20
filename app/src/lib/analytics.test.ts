@@ -34,6 +34,8 @@ beforeEach(() => {
   document.head.innerHTML = ''
   delete (window as unknown as { dataLayer?: unknown }).dataLayer
   delete (window as unknown as { gtag?: unknown }).gtag
+  delete (window as unknown as { clarity?: unknown }).clarity
+  document.body.innerHTML = ''
 })
 // 테스트마다 모듈을 새로 불러와서(resetModules) 앞 테스트의 화면 감시자(visibilitychange·pagehide)가 남아 있어요. 끝날 때마다 떼어 서로 섞이지 않게 해요
 const listeners: Array<[EventTarget, string, EventListenerOrEventListenerObject]> = []
@@ -371,5 +373,55 @@ describe('화면별 머문 시간(screen_dwell)', () => {
     a.pageView('/jobs')
     await a.analyticsReady()
     expect(amp.track).not.toHaveBeenCalled()
+  })
+})
+
+describe('Clarity(화면 녹화·히트맵)', () => {
+  const clarityScripts = () => document.querySelectorAll('script[src*="clarity.ms"]')
+  const clarityCalls = () => Array.from(((window as unknown as { clarity?: { q?: ArrayLike<unknown>[] } }).clarity?.q ?? [])).map(a => Array.from(a))
+  const withRoot = () => { document.body.innerHTML = '<div id="root"></div>' }
+
+  it('프로젝트 ID가 없으면 스크립트를 불러오지 않아요(GA4·Amplitude는 그대로)', async () => {
+    withRoot()
+    const a = await load()
+    a.track('logout')
+    expect(scripts()).toBe(1)
+    expect(clarityScripts().length).toBe(0)
+    expect(document.getElementById('root')!.hasAttribute('data-clarity-mask')).toBe(false)
+  })
+
+  it('ID가 있으면 clarity.ms 태그를 한 번 불러오고, 화면 전체를 가려요', async () => {
+    withRoot()
+    const a = await load({ VITE_CLARITY_ID: 'abc123xyz9' })
+    a.track('logout')
+    a.track('logout')
+    expect(clarityScripts().length).toBe(1)
+    expect(clarityScripts()[0]!.getAttribute('src')).toBe('https://www.clarity.ms/tag/abc123xyz9')
+    expect(document.getElementById('root')!.getAttribute('data-clarity-mask')).toBe('true')
+  })
+
+  it('모양이 이상한 ID는 주소에 넣지 않아요', async () => {
+    withRoot()
+    const a = await load({ VITE_CLARITY_ID: 'x"><script>alert(1)</script>' })
+    a.track('logout')
+    expect(clarityScripts().length).toBe(0)
+  })
+
+  it('분석이 꺼진 곳(데모·다른 주소)에서는 ID가 있어도 켜지지 않아요', async () => {
+    const off = await load({ VITE_APP_MODE: 'demo', VITE_CLARITY_ID: 'abc123xyz9' })
+    off.track('logout')
+    off.identify({ id: 'member-0001', role: 'MEMBER', type: 'STUDENT', hasProfile: true })
+    expect(clarityScripts().length).toBe(0)
+    expect((window as unknown as { clarity?: unknown }).clarity).toBeUndefined()
+    const prod = await load({ VITE_APP_ENV: 'production', VITE_CLARITY_ID: 'abc123xyz9' }) // jsdom 주소는 localhost라 정식 주소가 아니에요
+    prod.track('logout')
+    expect(clarityScripts().length).toBe(0)
+  })
+
+  it('로그인하면 내부 회원 ID로만 식별해요(이름·이메일은 안 보내요)', async () => {
+    withRoot()
+    const a = await load({ VITE_CLARITY_ID: 'abc123xyz9' })
+    a.identify({ id: 'member-0001', role: 'MEMBER', type: 'STUDENT', hasProfile: true })
+    expect(clarityCalls()).toEqual([['identify', 'member-0001']])
   })
 })
