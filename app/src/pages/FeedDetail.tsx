@@ -319,7 +319,7 @@ function NewsInsight({ text, summary }: { text: string; summary?: string }) {
 }
 
 export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
-  const feed = n.platform === 'geeknews' // 긱뉴스 원문은 복제하지 않고, 관리자가 쓴 인사이트는 별도로 보여 준다.
+  const feed = n.platform === 'geeknews' // 자동 수집 메타데이터와 관리자가 쓴 인사이트·편집 본문을 보여 준다.
   return (
     <article className={`doc${preview ? ' doc-preview' : ''}`}>
       <header className="doc-head">
@@ -337,7 +337,7 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
         )}
       </header>
       {n.insight?.trim() && <NewsInsight text={n.insight} summary={n.summary} />}
-      {!feed && <div className="doc-body news-body">
+      {(!feed || n.content.trim().length > 0) && <div className="doc-body news-body">
         <Body parse={parseRawText} content={n.content} limit={0} empty="전체 내용은 원문에서 확인하세요." />
       </div>}
     </article>

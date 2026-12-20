@@ -610,6 +610,27 @@ describe('긱뉴스 인사이트 전용 저장', () => {
     expect((await asAdmin(path, 'PUT', { insight: '  ' })).status).toBe(200);
     expect((await pool.query('select insight from news where id=$1', [id])).rows[0].insight).toBeNull();
   });
+  it('편집 본문은 선택 저장하고 생략하면 보존하며 나머지 메타데이터는 유지한다', async () => {
+    const { asAdmin } = await setup();
+    const id = await seed();
+    const path = `/api/admin/news/${id}/insight`;
+    const columns = 'title, url, url_key, published_at, hidden, platform, category';
+    const before = (await pool.query(`select ${columns} from news where id=$1`, [id])).rows;
+    const content = '[주요 내용]\n기획자가 읽기 좋게 정리한 설명\n\n출처: https://news.hada.io/topic?id=999';
+    const response = await asAdmin(path, 'PUT', { insight: '함께 생각할 질문', content });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { news: { content: string } }).news.content).toBe(content);
+    expect((await asAdmin(path, 'PUT', { insight: '의견만 수정' })).status).toBe(200);
+    expect((await pool.query('select content from news where id=$1', [id])).rows[0].content).toBe(content);
+    expect((await pool.query(`select ${columns} from news where id=$1`, [id])).rows).toEqual(before);
+    expect((await asAdmin(path, 'PUT', { insight: '💡'.repeat(1500), content: '💡'.repeat(20000) })).status).toBe(200);
+    for (const value of ['가'.repeat(20001), null, 123, '본문\u0000']) {
+      expect((await asAdmin(path, 'PUT', { insight: '관점', content: value })).status).toBe(400);
+    }
+    expect((await pool.query('select length(content) as length from news where id=$1', [id])).rows[0].length).toBe(20000);
+    expect((await asAdmin(path, 'PUT', { insight: '관점', content: '' })).status).toBe(200);
+    expect((await pool.query('select content from news where id=$1', [id])).rows[0].content).toBe('');
+  });
   it('일반 소식·삭제·잘못된 ID는 저장할 수 없다', async () => {
     const { asAdmin } = await setup();
     const id = await seed();

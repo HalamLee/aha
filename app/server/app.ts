@@ -46,6 +46,7 @@ const BODY_LIMITS: Record<string, number> = {
   // 원문 20,000자와 콜아웃 1,500자를 함께 보내면 64KB를 넘을 수 있어요.
   'POST /api/admin/news': 128 * KB,
   'PUT /api/admin/news/:id': 128 * KB,
+  'PUT /api/admin/news/:id/insight': 128 * KB,
   'PUT /api/me/profile': 256 * KB,
 };
 

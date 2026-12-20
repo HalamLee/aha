@@ -136,13 +136,18 @@ describe('소식 인사이트 콜아웃', () => {
 })
 
 
-it('긱뉴스는 인사이트를 보여 주되 원문 본문과 요약을 복제하지 않아요', async () => {
+it('긱뉴스는 인사이트 아래에 편집 본문을 보여 주고 빈 본문은 숨겨요', async () => {
   await render(<NewsForm />)
-  const n = { ...db!.news[0]!, platform: 'geeknews' as const, summary: '복제하지 않는 원문 요약', content: '복제하지 않는 원문 본문', insight: '기획자 의견\n- 사용자 권한을 먼저 확인해 보세요' }
+  const n = { ...db!.news[0]!, platform: 'geeknews' as const, summary: '복제하지 않는 원문 요약', content: '[주요 내용]\n읽기 좋게 정리한 설명\n\n- 출처를 확인해 보세요', insight: '기획자 의견\n- 사용자 권한을 먼저 확인해 보세요' }
   await render(<NewsArticle n={n} preview />)
   expect(box.querySelector('.news-insight')?.textContent).toContain('사용자 권한을 먼저 확인해 보세요')
-  expect(box.querySelector('.doc-body')).toBeNull()
+  const body = box.querySelector('.doc-body')!
+  expect(body.querySelector('h2')?.textContent).toBe('주요 내용')
+  expect(body.textContent).toContain('읽기 좋게 정리한 설명')
+  expect(body.querySelector('li')?.textContent).toBe('출처를 확인해 보세요')
+  expect(body.previousElementSibling?.className).toBe('news-insight')
   expect(box.querySelector('.doc-lead')).toBeNull()
-  await render(<NewsArticle n={{ ...n, insight: '  ' }} preview />)
+  await render(<NewsArticle n={{ ...n, insight: '  ', content: '  ' }} preview />)
   expect(box.querySelector('.news-insight')).toBeNull()
+  expect(box.querySelector('.doc-body')).toBeNull()
 })
