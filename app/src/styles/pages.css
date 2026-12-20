@@ -411,7 +411,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .mc-name { font-size: var(--text-h3); font-weight: var(--weight-bold); line-height: var(--leading-tight); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .member-card .status { font-size: var(--text-body); color: var(--color-text-sub); background: var(--color-surface-sunken); border-radius: var(--radius-md); padding: 10px 14px; overflow-wrap: anywhere; }
 .member-card .status.none { color: var(--color-text-muted); }
-.mc-rows { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px 12px; font-size: var(--text-sm); align-items: start; }
+.mc-rows { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px 10px; padding: 0 14px; font-size: var(--text-sm); align-items: start; }
 .mc-rows dt { color: var(--color-text-muted); }
 .mc-rows dt, .mc-rows dd, .mc-group dt { line-height: 20px; } /* 태그 높이에 맞춰 라벨과 값의 가운데를 맞춰요 */
 .mc-rows dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
@@ -606,11 +606,11 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .mc-group { border-radius: var(--radius-md); background: var(--gray-50); padding: 12px 14px; }
 .mc-group.want { background: var(--lime-50, #ebfbee); }
 .mc-group h3 { font-size: var(--text-xs, 12px); font-weight: 700; color: var(--color-text-sub); margin-bottom: 8px; }
-.mc-group dl { margin: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px 10px; font-size: var(--text-sm); align-items: start; }
+.mc-group dl { margin: 0; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px 10px; font-size: var(--text-sm); align-items: start; }
 .mc-group dt { color: var(--color-text-muted); }
 .mc-group dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .mc-group .tag { max-width: 100%; height: auto; min-height: 20px; padding: 1px 6px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
-.mc-group .tag:not(.tag-outline):not(.tag-empty) { border: 1px solid transparent; }
+.mc-group .tag:not(.tag-outline):not(.tag-empty) { border: 1px solid var(--lime-200); background: #fff; }
 .tag.tag-empty { background: transparent; border: 1px dashed var(--gray-400); color: var(--color-text-muted); }
 .select[aria-invalid="true"] { border-color: var(--color-danger); box-shadow: 0 0 0 3px rgba(224, 49, 49, .12); }
 
