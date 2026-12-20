@@ -281,8 +281,8 @@ a.profile-card:hover { text-decoration: none; border-color: var(--lime-500); box
 .post-row .m-stats { display: none; }
 .post-row.notice-row { background: var(--gray-50); }
 @media (max-width: 1023px) {
-  .post-list-head, .post-row { grid-template-columns: 64px minmax(0, 1fr) 112px 112px 40px 44px; }
-  .post-list.compact .post-list-head, .post-list.compact .post-row { grid-template-columns: 64px minmax(0, 1fr) 112px 112px; }
+  .post-list-head, .post-row { grid-template-columns: 64px minmax(0, 1fr) 132px 112px 40px 44px; }
+  .post-list.compact .post-list-head, .post-list.compact .post-row { grid-template-columns: 64px minmax(0, 1fr) 132px 112px; }
   .post-list-head .num, .post-row .num { display: none; }
 }
 @media (max-width: 767px) {
