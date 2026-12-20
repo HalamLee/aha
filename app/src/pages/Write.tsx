@@ -83,7 +83,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
 
   if (!ok) return null
   if (editId && (!editing || !canEdit(me, editing))) {
-    return <div className="container container-narrow page"><Empty icon="lock" title="수정할 수 없는 글이에요" desc="내가 쓴 글만 고칠 수 있어요." action={<a className="btn btn-secondary" href="/board">목록으로</a>} /></div>
+    return <div className="container page"><Empty icon="lock" title="수정할 수 없는 글이에요" desc="내가 쓴 글만 고칠 수 있어요." action={<a className="btn btn-secondary" href="/board">목록으로</a>} /></div>
   }
 
   const tLen = charLen(title)
@@ -128,7 +128,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
   }
 
   return (
-    <div className="container container-narrow page">
+    <div className="container page">
       <a className="back" href={`${backTo}`} onClick={leave}><Icon name="chevron-left" size="sm" />{editing ? '글로 돌아가기' : adminMode ? '공지 목록' : '게시판'}</a>
       <div className="page-head"><div>
         <h1>{adminMode ? (editing ? '공지 수정' : '공지 등록') : editing ? '글 수정' : '글쓰기'}</h1>
