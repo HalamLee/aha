@@ -601,7 +601,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .c-input .bar-left { display: flex; align-items: center; gap: 10px; }
 .c-input .select.as-select, .c-edit .select.as-select { width: auto; min-width: 104px; height: 32px; min-height: 0; padding: 0 30px 0 10px; font-size: var(--text-sm); background-position: right 8px center; }
 /* 게시판 목록의 고정 공지 핀 표시 */
-.pin-mark { display: inline-grid; place-items: center; color: var(--lime-700); }
+.pin-mark { display: grid; place-items: center; color: var(--lime-700); }
 
 /* ── 매니저·강사 간단 카드, 프로필의 유형 안내 ── */
 .member-card.simple { gap: 14px; }

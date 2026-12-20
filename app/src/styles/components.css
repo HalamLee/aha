@@ -268,6 +268,7 @@ a.profile-card:hover { text-decoration: none; border-color: var(--lime-500); box
 .post-list-head + .post-row { border-top: 0; }
 .post-row:hover { background: var(--color-brand-subtle); text-decoration: none; }
 .post-row .num { font-size: var(--text-sm); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.post-row .cat { display: flex; }
 .post-row .title { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-weight: var(--weight-medium); }
 .post-row .title > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .post-row .comments { color: var(--color-accent-text); font-size: var(--text-sm); font-weight: var(--weight-bold); flex: none; }
@@ -287,7 +288,6 @@ a.profile-card:hover { text-decoration: none; border-color: var(--lime-500); box
   .post-list-head { display: none; }
   .post-row, .post-list.compact .post-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: var(--space-4); }
   .post-row .num, .post-row .stat, .post-row .date { display: none; }
-  .post-row .cat { display: flex; }
   .post-row .title { align-items: flex-start; }
   .post-row .title > span:first-child { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.45; }
   .post-row .comments { display: none; }
