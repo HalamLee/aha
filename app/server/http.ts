@@ -39,6 +39,11 @@ export const fail = (
 export const logError = (c: Context, status: number, error: unknown) =>
   console.error(`${c.req.method} ${routePath(c)} ${status} ${errorCode(error)}`);
 
+/** 예상하지 못한 서버 오류를 오류 수집 도구(server/sentry.ts)로 보낸다. 주소는 경로 패턴만 넘긴다(실제 주소에는 사용자의 값이 들 수 있다). */
+export interface Monitor {
+  captureError(error: unknown, where: { method: string; route: string }): void;
+}
+
 /** JSON 객체인 본문. 깨졌거나 객체가 아니면 null */
 export async function readBody(c: Context): Promise<Record<string, unknown> | null> {
   const body: unknown = await c.req.json().catch(() => null);

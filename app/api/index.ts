@@ -18,16 +18,33 @@ function offApp(): Hono {
   return app;
 }
 
+/** 비어 있으면 undefined. 오류 수집·알림 변수는 없어도 앱은 켠다(그 기능만 꺼진다). */
+const optional = (name: string): string | undefined => process.env[name]?.trim() || undefined;
+
 async function liveApp() {
-  const [{ createApp }, { createPool }, { readEnv }] = await Promise.all([
+  const [{ createApp }, { createPool }, { readEnv }, { slackSender, stageOf }] = await Promise.all([
     import('../server/app.js'),
     import('../server/db.js'),
     import('../server/env.js'),
+    import('../server/alerts.js'),
   ]);
   // 하나라도 없거나 모양이 틀리면 이름만 알리고 멈춘다(값은 로그에 남지 않는다).
   const env = readEnv(['DATABASE_URL', 'APP_URL', 'BETTER_AUTH_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']);
   const { DATABASE_URL, ...authEnv } = env;
-  return createApp({ pool: createPool(DATABASE_URL), env: authEnv, cronSecret: process.env.CRON_SECRET });
+  const appEnv = process.env.VITE_APP_ENV;
+  const dsn = optional('SENTRY_DSN');
+  const webhook = optional('SLACK_WEBHOOK_URL');
+  // Sentry SDK는 DSN이 있을 때만 불러온다(docs/MONITORING.md).
+  const monitor = dsn ? (await import('../server/sentry.js')).startSentry(dsn, appEnv) : undefined;
+  return createApp({
+    pool: createPool(DATABASE_URL),
+    env: authEnv,
+    cronSecret: process.env.CRON_SECRET,
+    monitor,
+    slack: webhook ? slackSender(webhook) : undefined,
+    stage: stageOf(appEnv),
+    sentryHookSecret: optional('SENTRY_WEBHOOK_SECRET'),
+  });
 }
 
 export default readAppMode() === 'live' ? await liveApp() : offApp();

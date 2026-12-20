@@ -205,4 +205,5 @@ aha/
 | 채용공고·뉴스레터를 어떻게 모으고 관리하는가 | [CONTENT-SOURCES](docs/CONTENT-SOURCES.md) |
 | 로그인·DB·운영 배포는 어떻게 구성하는가 | [LIVE-PLAN](docs/LIVE-PLAN.md) |
 | 통계를 어떻게 수집하고 검수하는가 | [ANALYTICS](docs/ANALYTICS.md) |
+| 오류 수집과 Slack 알림은 어떻게 동작하는가 | [MONITORING](docs/MONITORING.md) |
 | 무엇을 테스트했는가 | [QA](docs/QA.md) · [보안 검토](docs/SECURITY-REVIEW.md) |

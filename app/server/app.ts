@@ -17,11 +17,12 @@ import { Hono, type Context } from 'hono';
 import { timingSafeEqual } from 'node:crypto';
 import { collectGeekNews, DEVELOPMENT_URL } from './collect/geeknews.js';
 import { bodyLimit } from 'hono/body-limit';
-import { matchedRoutes } from 'hono/route';
+import { matchedRoutes, routePath } from 'hono/route';
 import type { Pool } from 'pg';
+import type { SlackSend, Stage } from './alerts.js';
 import { createAuth, type AuthEnv } from './auth.js';
 import { loadViewer, needAdmin } from './guards.js';
-import { fail, logError, PHOTO_CACHE, type AppEnv } from './http.js';
+import { fail, logError, PHOTO_CACHE, type AppEnv, type Monitor } from './http.js';
 import { clientIp, hitLimit } from './rateLimit.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
@@ -29,6 +30,7 @@ import { bootstrapRoutes } from './routes/bootstrap.js';
 import { commentRoutes } from './routes/comments.js';
 import type { RouteDeps } from './routes/deps.js';
 import { feedRoutes } from './routes/feeds.js';
+import { sentryHookRoutes } from './routes/hooks.js';
 import { meRoutes } from './routes/me.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { photoRoutes } from './routes/photos.js';
@@ -67,12 +69,20 @@ export interface AppDeps {
   pool: Pool;
   env: AuthEnv;
   cronSecret?: string;
+  /** 서버 오류 수집(SENTRY_DSN이 있을 때만) */
+  monitor?: Monitor;
+  /** Slack 알림(SLACK_WEBHOOK_URL이 있을 때만) */
+  slack?: SlackSend;
+  /** 알림에 적을 배포. 기본 local */
+  stage?: Stage;
+  /** Sentry 알림 웹훅 서명 확인용 비밀 값(SENTRY_WEBHOOK_SECRET) */
+  sentryHookSecret?: string;
 }
 
-export function createApp({ pool, env, cronSecret }: AppDeps): Hono<AppEnv> {
+export function createApp({ pool, env, cronSecret, monitor, slack, stage = 'local', sentryHookSecret }: AppDeps): Hono<AppEnv> {
   const appUrl = env.APP_URL;
   const auth = createAuth(pool, env);
-  const deps: RouteDeps = { pool, auth, appUrl };
+  const deps: RouteDeps = { pool, auth, appUrl, slack, stage };
   const app = new Hono<AppEnv>();
 
   // 1. 저장하지 않게 한다. 사진 주소만 자기 캐시 머리글을 쓴다.
@@ -80,6 +90,9 @@ export function createApp({ pool, env, cronSecret }: AppDeps): Hono<AppEnv> {
     await next();
     if (c.res.headers.get('Cache-Control') !== PHOTO_CACHE) c.header('Cache-Control', 'no-store');
   });
+
+  // Sentry 알림 웹훅은 Origin이 없어서 2번 검사보다 앞에 붙인다. 서명으로 확인한다(routes/hooks.ts).
+  app.route('/api/hooks', sentryHookRoutes({ pool, secret: sentryHookSecret, slack }));
 
   // 2. 우리 화면이 보낸 요청인지와 본문의 종류. 로그인 쿠키는 같은 도메인의 다른 사이트에서 보낸 요청에도 붙는다.
   app.use('/api/*', async (c, next) => {
@@ -208,6 +221,7 @@ export function createApp({ pool, env, cronSecret }: AppDeps): Hono<AppEnv> {
   app.notFound((c) => fail(c, 404, 'not_found', 'not found'));
   app.onError((error, c) => {
     logError(c, 500, error);
+    monitor?.captureError(error, { method: c.req.method, route: routePath(c) });
     return fail(c, 500, 'server_error', 'unexpected error');
   });
 
