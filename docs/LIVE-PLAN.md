@@ -291,7 +291,7 @@ app/
 | 칼럼 | 타입·제약 |
 |---|---|
 | `id` | `uuid primary key default gen_random_uuid()` |
-| `author_id` | `text references member(user_id) on delete set null` (탈퇴하면 "탈퇴한 수강생") |
+| `author_id` | `text references member(user_id) on delete set null` (탈퇴하면 "탈퇴한 회원") |
 | `as_admin` | `boolean not null default false` (관리자 모드로 쓴 글, 2.5절) [사용자 결정, 2026-12-19] |
 | `category` | `text not null check (category in ('free','meetup','info','ask'))` |
 | `title` | `text not null check (char_length(title) between 2 and 100)` |

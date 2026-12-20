@@ -30,6 +30,8 @@ it.each(['윤하늘', undefined])('프로필 등록 이름은 가입 실명(%s)�
   expect(input.previousElementSibling?.textContent).toBe('실명으로 입력해주세요.')
   expect(box.textContent).not.toContain('구글 이름')
   expect(box.textContent).not.toContain('1분이면 끝나요')
+  // 프로필을 등록하지 않은 사람도 여기서 탈퇴할 수 있어요
+  expect(box.querySelector('a[href="/me/withdraw"]')?.textContent).toBe('회원 탈퇴')
 })
 
 it.each([['#nm', 5], ['#st', 50]])('%s 칸은 %i자에서 글자 수가 빨개지고 더 들어가지 않아요', async (sel, max) => {

@@ -1,7 +1,7 @@
 // 사람이 적는 글의 사칭·숨김 글자 규칙(SECURITY-REVIEW L4). 서버(server/routes)와 화면(ProfileForm)이 같은 규칙을 써요.
 
 /** 이름으로 쓸 수 없는 말: 관리자 모드 글의 이름과 화면이 대신 보여 주는 이름 */
-export const RESERVED_NAMES = ['관리자', '운영자', '탈퇴한 수강생', '알 수 없는 회원']
+export const RESERVED_NAMES = ['관리자', '운영자', '탈퇴한 회원', '탈퇴한 수강생', '알 수 없는 회원']
 
 /** 비교용으로 펴기: 전각·호환 글자를 보통 글자로, 공백과 결합 부호(\p{M})를 모두 빼고, 소문자로 */
 const squash = (text: string): string => text.normalize('NFKC').replace(/[\s\p{Z}\p{M}]/gu, '').toLowerCase()

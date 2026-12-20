@@ -9,7 +9,7 @@ export default function Withdrawal() {
   if (!me || state === 'guest') return null
   const withdraw = () => ui.confirm({
     title: '회원 탈퇴를 진행할까요?',
-    desc: '탈퇴하면 프로필, 이메일, 구글 연결 정보, 스크랩, 좋아요를 바로 지워요. 쓴 글과 댓글은 ‘탈퇴한 수강생’으로 남아요. 탈퇴 후에는 계정을 되돌릴 수 없어요.',
+    desc: '탈퇴하면 프로필, 이메일, 구글 연결 정보, 스크랩, 좋아요를 바로 지워요. 쓴 글과 댓글은 ‘탈퇴한 회원’으로 남아요. 탈퇴 후에는 계정을 되돌릴 수 없어요.',
     ok: '탈퇴하기',
     onOk: async () => {
       try { await act.withdraw(); replace('/') }
@@ -28,7 +28,7 @@ export default function Withdrawal() {
         <ul className="withdraw-list">
           <li><Icon name="user" /><span>프로필과 이메일, 구글 연결 정보가 삭제돼요.</span></li>
           <li><Icon name="heart" /><span>스크랩과 좋아요가 삭제돼요.</span></li>
-          <li><Icon name="message" /><span>쓴 글과 댓글은 ‘탈퇴한 수강생’으로 남아요.</span></li>
+          <li><Icon name="message" /><span>쓴 글과 댓글은 ‘탈퇴한 회원’으로 남아요.</span></li>
         </ul>
         <p className="withdraw-warn"><Icon name="alert" size="sm" />탈퇴한 계정은 복구할 수 없어요.</p>
       </section>

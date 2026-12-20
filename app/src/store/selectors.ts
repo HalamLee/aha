@@ -15,7 +15,7 @@ export function stateOf(user: User | undefined): DemoState {
 
 export const userById = (db: Db, id: string) => db.users.find((u) => u.id === id)
 export const memberName = (u?: User) => u?.profile?.name ?? u?.draft?.name ?? u?.realName
-export const displayName = (u?: User) => u ? memberName(u) ?? '프로필 등록 전' : '탈퇴한 수강생'
+export const displayName = (u?: User) => u ? memberName(u) ?? '프로필 등록 전' : '탈퇴한 회원'
 /** 회원 유형(프로필 등록 전이거나 옛 데이터면 수강생으로 봐요) */
 export const typeOf = (u?: User): UserType => u?.type ?? 'STUDENT'
 /** 관리자 화면 가입 승인 목록: 승인 대기인 사람, 신청 오래된 순 */
@@ -43,7 +43,7 @@ export const authorOf = (db: Db, authorId: string): User | undefined => {
   const u = authorId ? userById(db, authorId) : undefined
   return u && u.status === 'active' ? u : undefined
 }
-/** 작성자 이름(관리자 모드 글이 아닐 때): 탈퇴(작성자 없음)는 "탈퇴한 수강생", 정지·알 수 없음은 "알 수 없는 회원" */
+/** 작성자 이름(관리자 모드 글이 아닐 때): 탈퇴(작성자 없음)는 "탈퇴한 회원", 정지·알 수 없음은 "알 수 없는 회원" */
 export const authorLabel = (db: Db, authorId: string) => {
   const u = authorOf(db, authorId)
   return u ? displayName(u) : authorId ? UNKNOWN_NAME : displayName(undefined)
