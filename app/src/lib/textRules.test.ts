@@ -4,7 +4,7 @@ import { cleanText, hasHiddenChar, nameProblem, NAME_NOT_ALLOWED } from './textR
 // SECURITY-REVIEW L4: 서버와 화면(ProfileForm)이 같이 쓰는 규칙
 describe('nameProblem', () => {
   it('예약어는 공백·전각·대소문자를 펴서 비교해요', () => {
-    for (const name of ['관리자', ' 관 리 자', '운영자', '탈퇴한 수강생', '탈퇴한수강생', '알 수 없는 회원']) expect(nameProblem(name)).toBe('reserved')
+    for (const name of ['관리자', ' 관 리 자', '운영자', '탈퇴한 회원', '탈퇴한 수강생', '탈퇴한회원', '탈퇴한수강생', '알 수 없는 회원']) expect(nameProblem(name)).toBe('reserved')
   })
   it('제어·서식 문자는 막고, 보통 이름은 통과해요', () => {
     expect(nameProblem('\u202e자리관')).toBe('hidden_char')
