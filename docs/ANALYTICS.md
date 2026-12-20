@@ -31,7 +31,7 @@
 |---|---|---|
 | `screen_id` | IA의 화면 ID(예: `SCR-BOARD-02`) | 어느 화면에서 일어났는지 |
 | `user_state` | `guest` / `no_profile` / `pending` / `member` | 이벤트 시점의 사용자 상태(SPEC 2.1절). `pending`은 강사·매니저 승인 대기. 관리자도 `member`예요. |
-| `app_env` | `production` / `local` / `preview` | 운영·로컬 분석 검증을 구분해요. 별도 검수 프로젝트는 화면 표시용으로 `preview`를 쓰지만 분석은 꺼져 있어 전송되지 않아요. Vercel Preview 배포도 데모 모드로 분석이 꺼져요 |
+| `app_env` | `production` / `local` / `preview` | 운영·로컬 분석 검증을 구분해요. 별도 개발계 프로젝트는 화면 표시용으로 `preview`를 쓰지만 분석은 꺼져 있어 전송되지 않아요. Vercel Preview 배포도 데모 모드로 분석이 꺼져요 |
 
 **`screen_id`에 새로 생긴 화면 ID** [사용자 결정, 2026-12-19, IA 3절에서 정했어요]: `SCR-ADMIN-07` = 공지 등록·관리(`/admin/notices`), `SCR-ADMIN-08` = 가입 승인(`/admin/approvals`). 공지 등록 글쓰기(`/board/new?as=admin`)는 글쓰기 화면과 같은 `SCR-BOARD-03`이에요. 프로토타입 코드(`src/lib/analytics.ts`)는 이 두 화면을 아직 `SCR-ADMIN-NA`로 보내요 — 코드에서 `SCR-ADMIN-07`·`SCR-ADMIN-08`로 바꿔야 해요(문서만 고쳤어요).
 
@@ -257,8 +257,8 @@
 |---|---|---|
 | `VITE_GA4_ID` | GA4 측정 ID (`G-…`) | Vercel 프로젝트 설정 → Environment Variables (Production) |
 | `VITE_AMPLITUDE_KEY` | Amplitude API Key | **실제 배포(`aha-sesac`)의 Production**에만 `aha-prod` 값. 로컬 확인용으로만 `aha-dev` 값(Preview·데모 배포에는 넣지 않아요) |
-| `VITE_ANALYTICS_ENABLED` | `true` / `false` | **운영 프로젝트 `aha-sesac`의 Production만 `true`**, 별도 검수·데모·미리보기·로컬 기본값은 `false`(개발 중 기록이 쌓이지 않게). 켜지는 조건은 **실제 모드(`VITE_APP_MODE=live`) + `true` + 키 둘 다**이고, 하나라도 아니면 스크립트도 불러오지 않아요 |
-| `VITE_APP_ENV` | `production` / `local` / `preview` | 운영은 `production`, 로컬 분석 검증은 `local`. 별도 검수는 화면 안내용 `preview`이며 분석은 꺼져 있어 전송하지 않아요 |
+| `VITE_ANALYTICS_ENABLED` | `true` / `false` | **운영 프로젝트 `aha-sesac`의 Production만 `true`**, 별도 개발계·데모·미리보기·로컬 기본값은 `false`(개발 중 기록이 쌓이지 않게). 켜지는 조건은 **실제 모드(`VITE_APP_MODE=live`) + `true` + 키 둘 다**이고, 하나라도 아니면 스크립트도 불러오지 않아요 |
+| `VITE_APP_ENV` | `production` / `local` / `preview` | 운영은 `production`, 로컬 분석 검증은 `local`. 별도 개발계는 화면 안내용 `preview`이며 분석은 꺼져 있어 전송하지 않아요 |
 
 - `VITE_`로 시작하는 값은 브라우저에 그대로 보여요. 위 네 개는 보여도 되는 값이지만, **비밀 값(DB 주소, 구글 로그인 비밀키, Amplitude Secret Key, `CRON_SECRET`)은 절대 `VITE_`로 시작하게 하지 않아요.**
 - 로컬에서는 `.env.local` 파일에 넣어요. 이 파일은 저장소에 올라가지 않아요(`.gitignore`에 `.env.*`가 있어요). 저장소에는 값 없이 이름만 적은 `.env.example`을 둬요.
@@ -287,21 +287,21 @@
 - [ ] 도메인 필터를 여러 개 골라도 `job_filter_apply`가 바꿀 때마다 1번만 들어와요
 - [ ] 화면 하나를 열었을 때 `page_view`가 1번만 들어와요(두 번 세지 않음)
 - [ ] 관리자 역할 회원의 `is_admin`이 `true`로, 강사·매니저의 `user_type`이 `instructor`·`manager`로 들어오고, 수강생이면서 관리자인 사람은 `user_type` = `student` + `is_admin` = `true`로 들어와요(지표에서 빠져요)
-- [ ] **별도 검수(`aha-sesac-qa`)·데모 배포(`aha-prototype`)·미리보기에서는 분석 요청이 하나도 나가지 않아요**(네트워크 탭에 `gtag`·Amplitude 요청이 없어요)
+- [ ] **별도 개발계(`aha-sesac-dev`)·데모 배포(`aha-prototype`)·미리보기에서는 분석 요청이 하나도 나가지 않아요**(네트워크 탭에 `gtag`·Amplitude 요청이 없어요)
 - [ ] 로그아웃 뒤 다른 계정으로 로그인하면 다른 사용자로 보여요
-- [ ] **운영 프로젝트 `aha-sesac`의 Production**에만 `aha-prod` 키가 들어가 있고, 별도 검수·Preview·데모에는 키가 없어요(`aha-dev`는 로컬 확인용)
+- [ ] **운영 프로젝트 `aha-sesac`의 Production**에만 `aha-prod` 키가 들어가 있고, 별도 개발계·Preview·데모에는 키가 없어요(`aha-dev`는 로컬 확인용)
 - [ ] 공개 직전에 개발 중 만든 테스트 계정 기록이 운영 프로젝트에 없어요(있으면 `app_env`나 회원 ID로 걸러요)
 
 참고: GA4 이벤트 수집 제한 — [Google Analytics 도움말 "Event collection limits"](https://support.google.com/analytics/answer/9267744?hl=en), Amplitude Browser SDK 2 — [Amplitude 문서](https://amplitude.com/docs/sdks/analytics/browser/browser-sdk-2) (2026-12-18 확인)
 
-## 운영·검수 환경 분리
+## 운영·개발계 환경 분리
 
 - 운영: `https://aha-sesac.vercel.app/#/` — 운영 DB, GA4·Amplitude 수집.
-- 검수: `https://aha-sesac-qa.vercel.app/#/` — 별도 Neon DB, `VITE_ANALYTICS_ENABLED=false`, 운영 분석 키 없음. 쿼리와 무관하게 수집하지 않아요.
-- 검수용 배포도 같은 코드의 live 모드로 빌드하지만, Vercel 프로젝트·DB·인증 비밀 키·OAuth 클라이언트는 독립적이에요. 각 프로젝트 Production 슬롯을 사용하고 Preview에는 운영/검수 DB를 연결하지 않아요.
-- 운영의 기존 `?analytics=off` 링크는 앱이 화면을 그리기 전에 `VITE_QA_URL`에 지정한 검수 주소로 이동해요. 해시 경로와 쿼리는 유지해요. 검수 프로젝트에는 `VITE_QA_URL`을 넣지 않아요.
-- 브라우저 종류나 localStorage의 이전 검수 설정은 사용하지 않아요. 환경별로 로그인해야 하고, 계정 권한도 각 DB에서 관리해요.
-- 검수 DB에는 첫 관리자의 계정·Google 연결·회원 역할만 준비했어요. 로그인 세션·글·댓글·프로필·사진은 운영에서 복사하지 않았어요.
+- 개발계: `https://aha-sesac-dev.vercel.app/#/` — 별도 Neon DB, `VITE_ANALYTICS_ENABLED=false`, 운영 분석 키 없음. 쿼리와 무관하게 수집하지 않아요.
+- 개발계 배포도 같은 코드의 live 모드로 빌드하지만, Vercel 프로젝트·DB·인증 비밀 키·OAuth 클라이언트는 독립적이에요. 각 프로젝트 Production 슬롯을 사용하고 Preview에는 운영/개발계 DB를 연결하지 않아요.
+- 운영의 기존 `?analytics=off` 링크는 앱이 화면을 그리기 전에 `VITE_DEV_URL`에 지정한 개발계 주소로 이동해요. 해시 경로와 쿼리는 유지해요. 개발계 프로젝트에는 `VITE_DEV_URL`을 넣지 않아요.
+- 브라우저 종류나 localStorage의 이전 개발계 설정은 사용하지 않아요. 환경별로 로그인해야 하고, 계정 권한도 각 DB에서 관리해요.
+- 개발계 DB에는 첫 관리자의 계정·Google 연결·회원 역할만 준비했어요. 로그인 세션·글·댓글·프로필·사진은 운영에서 복사하지 않았어요.
 - 통계 연결 자체의 검증은 로컬 `aha-dev`로 진행해요. 이미 전송한 기록은 소급 삭제하지 않아요.
 
 ### 정식 운영 주소와 현재 구현 범위
@@ -312,4 +312,4 @@
 
 내부 회원 ID와 회원 구분·관리자 여부·프로필 유무·가입일, 수강생의 기수·참여 목적·직무·도메인 선택 코드를 보내요. 이름·이메일·Google ID·사진 URL·상태 메시지·성별·거주지·글 제목/본문·댓글 내용·검색어는 분석 속성 허용 목록에 없어요. 경로의 `?focus=`에는 내부 회원 ID가 포함될 수 있어요. SDK는 브라우저·기기·세션 정보를 덧붙일 수 있어요. Amplitude IP 수집은 꺼져 있어요.
 
-관리자는 `is_admin`으로 구분하며 자동 제외하지 않아요. 운영에서 하는 검수도 기록되므로 기능 검수는 별도 검수 URL에서 진행해요.
+관리자는 `is_admin`으로 구분하며 자동 제외하지 않아요. 운영에서 하는 검수도 기록되므로 기능 검수는 별도 개발계 URL에서 진행해요.
