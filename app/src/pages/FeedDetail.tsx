@@ -7,7 +7,7 @@ import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
 import { isImageUrl } from '../lib/imageUrls'
 import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
-import { clipRaw, parseJobText, parseRawText } from '../lib/rawtext'
+import { clipRaw, CREDIT, parseJobText, parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { isScrapped } from '../store/selectors'
@@ -89,38 +89,95 @@ function Body({ content, empty, limit, parse }: { content: string; empty: string
   if (!blocks.length) return <p className="muted">{empty}</p>
   return (
     <>
-      {parse === parseRawText ? renderNewsBlocks(blocks) : blocks.map((b, i) => <Block key={i} b={b} links />)}
+      {parse === parseRawText ? <NewsBlocks blocks={blocks} /> : blocks.map((b, i) => <Block key={i} b={b} links />)}
       {head !== null && <button type="button" className="btn btn-secondary btn-block" onClick={() => setOpen(true)}>더 보기</button>}
     </>
   )
 }
 
-function renderNewsBlocks(blocks: NewsBlock[]): ReactNode[] {
+/** 기사 머리의 "[매체 ○○○ 기자]"(관련 기사 설명 첫머리) */
+const REPORTER = /^\[[^\]]{2,30}기자\]\s*/
+/** 관련 기사 묶음이 이보다 길면 통째로 접어 둬요(앞뒤 맥락 없는 낱말 링크 모음이 대부분이에요) */
+const OPEN_SOURCES = 6
+/** 펼친 묶음에서 처음 보이는 개수. 나머지는 [n개 더 보기]로 펼쳐요 */
+const FIRST_SOURCES = 3
+
+type Source = { title: string; url: string; description?: string }
+
+function SourceList({ items }: { items: Source[] }) {
+  return <ul className="news-source-list">{items.map(({ title, url, description }) => <li key={`${title}:${url}`}><a href={url} target="_blank" rel="noopener noreferrer"><span>{title}</span>{description && <p>{description}</p>}<small>{new URL(url).hostname.replace(/^www\./, '')}</small><Icon name="external" size="sm" /></a></li>)}</ul>
+}
+
+/** 관련 기사 카드: 6개 이하는 앞 3개를 보이고 나머지는 접어요. 그보다 많으면 통째로 접어요 */
+function Sources({ items }: { items: Source[] }) {
+  if (items.length > OPEN_SOURCES) return <details className="news-sources"><summary>관련 기사 {items.length}개 보기</summary><SourceList items={items} /></details>
+  const rest = items.slice(FIRST_SOURCES)
+  return (
+    <div className="news-sources">
+      <p className="news-sources-label">관련 기사 {items.length}</p>
+      <SourceList items={items.slice(0, FIRST_SOURCES)} />
+      {rest.length > 0 && <details className="news-sources-more"><summary>{rest.length}개 더 보기</summary><SourceList items={rest} /></details>}
+    </div>
+  )
+}
+
+/** 소식 본문: 소제목이 3개 이상이면 위에 목차를 두고, "- 제목 + 주소" 줄은 관련 기사 카드로 묶어요 */
+function NewsBlocks({ blocks }: { blocks: NewsBlock[] }) {
+  const heads = blocks.flatMap((b, i) => (b.t === 'h' ? [{ id: `news-h-${i}`, text: b.text, sub: !!b.sub }] : []))
+  const main = heads.filter((h) => !h.sub)
+  const sub = heads.filter((h) => h.sub)
+  const toc = main.length >= 3 ? main : main.length === 0 && sub.length >= 3 && sub.length <= 8 ? sub : []
   const nodes: ReactNode[] = []
   let i = 0
   while (i < blocks.length) {
-    const sources: { title: string; url: string; description?: string }[] = []
+    const sources: Source[] = []
     while (i + 1 < blocks.length) {
       const title = blocks[i]
       const link = blocks[i + 1]
       if (title?.t !== 'ul' || title.items.length !== 1 || link?.t !== 'p' || !/^https?:\/\/\S+$/.test(link.text)) break
       const description = blocks[i + 2]
-      sources.push({ title: title.items[0]!.replace(/^(?:관련 기사|원문 기사|원문|참고 기사|참고 개념):\s*/, ''), url: link.text,
-        ...(description?.t === 'p' && description.text.startsWith('[디지털투데이') ? { description: description.text } : {}) })
-      i += 2
-      if (description?.t === 'p' && description.text.startsWith('[디지털투데이')) i++
+      const desc = description?.t === 'p' && REPORTER.test(description.text) ? description.text.replace(REPORTER, '') : null
+      sources.push({ title: title.items[0]!.replace(/^(?:관련 기사|원문 기사|원문|참고 기사|참고 개념):\s*/, ''), url: link.text, ...(desc ? { description: desc } : {}) })
+      i += desc === null ? 2 : 3
     }
     if (sources.length) {
-      const list = <ul className="news-source-list">{sources.map(({ title, url, description }) => <li key={`${title}:${url}`}><a href={url} target="_blank" rel="noopener noreferrer"><span>{title}</span>{description && <p>{description}</p>}<small>{new URL(url).hostname.replace(/^www\./, '')}</small><Icon name="external" size="sm" /></a></li>)}</ul>
-      nodes.push(sources.length > 1
-        ? <details className="news-sources" key={i}><summary>관련 기사 {sources.length}개 보기</summary>{list}</details>
-        : <div className="news-sources" key={i}>{list}</div>)
+      nodes.push(<Sources key={i} items={sources} />)
       continue
     }
-    nodes.push(<Block key={i} b={blocks[i]!} />)
+    const b = blocks[i]!
+    nodes.push(b.t === 'h' ? <NewsHeading key={i} id={`news-h-${i}`} b={b} /> : b.t === 'p' ? <NewsPara key={i} text={b.text} /> : <Block key={i} b={b} />)
     i++
   }
-  return nodes
+  return <>{toc.length > 0 && <NewsToc items={toc} />}{nodes}</>
+}
+
+/** 목차: 주소창의 # 경로를 건드리지 않게 링크 대신 버튼으로 그 소제목까지 내려가요 */
+function NewsToc({ items }: { items: { id: string; text: string }[] }) {
+  const go = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  return (
+    <nav className="news-toc" aria-label="목차">
+      <p>목차</p>
+      <ol className="chip-row">{items.map(({ id, text }) => <li key={id}><button type="button" className="chip" onClick={go(id)}>{text}</button></li>)}</ol>
+    </nav>
+  )
+}
+
+function NewsHeading({ id, b }: { id: string; b: Extract<NewsBlock, { t: 'h' }> }) {
+  return b.sub ? <h3 id={id}>{b.text}</h3> : <h2 id={id}>{b.text}</h2>
+}
+
+/** 문단 첫머리 "📗 성장 엔진은 쌩쌩: …"·"그린북: …"의 머리말(콜론까지) */
+const LEAD = /^(\S[^:：\n]{0,38}?)[:：] (?=\S)/
+
+/** 소식 문단. 글쓴이·사진 설명 줄은 작게, 문단 머리말은 굵게 보여요(글자는 그대로예요) */
+function NewsPara({ text }: { text: string }) {
+  const lines = text.split('\n')
+  if (lines.some((l) => CREDIT.test(l))) {
+    return <p className="news-byline">{lines.map((l, i) => <span key={i} className={CREDIT.test(l) ? 'news-credit' : 'news-deck'}>{l}</span>)}</p>
+  }
+  const lead = text.match(LEAD)
+  if (!lead || /https?$|[.!?。]\s/.test(lead[1]!)) return <p><Linkify text={text} /></p>
+  return <p><strong className="news-lead">{lead[0].trimEnd()}</strong> <Linkify text={text.slice(lead[0].length)} /></p>
 }
 
 /** 본문 그림 한 장. 원본 주소에서 바로 불러와요(파일은 저장하지 않아요). 아하 주소는 그쪽에 보내지 않아요 */
@@ -219,21 +276,33 @@ function Block({ b, links }: { b: NewsBlock; links?: boolean }) {
   }
 }
 
-function NewsInsight({ text }: { text: string }) {
-  // 연속된 ‘- ’ 줄만 한 목록으로 묶고 나머지는 빈 줄까지 그대로 보여 줘요.
+/** 콜아웃 한 줄의 "기획 관점: …" 머리말. 주소의 https: 는 빼요 */
+const INSIGHT_LABEL = /^([^:：\n]{1,24}?)[:：](?!\/\/)\s*/
+
+/** 머리말은 굵게, 나머지는 글자 그대로 */
+function Labeled({ text }: { text: string }) {
+  const m = text.match(INSIGHT_LABEL)
+  return m ? <><strong>{m[1]}</strong> {text.slice(m[0].length)}</> : <>{text}</>
+}
+
+function NewsInsight({ text, summary }: { text: string; summary?: string }) {
+  // 연속된 ‘- ’ 줄만 한 목록으로 묶어요. 빈 줄은 간격으로만 남기고, 바로 위 한 줄 요약과 같은 줄은 되풀이하지 않아요.
+  const lead = summary?.trim()
   const lines: (string | string[])[] = []
   for (const line of text.split('\n')) {
     const last = lines.at(-1)
+    if (!line.trim() || (lead && line.replace(INSIGHT_LABEL, '').trim() === lead)) continue
     if (!line.startsWith('- ')) lines.push(line)
     else if (Array.isArray(last)) last.push(line.slice(2))
     else lines.push([line.slice(2)])
   }
+  if (!lines.length) return null
   return (
     <aside className="news-insight" aria-label="요약·기획 인사이트">
       <span aria-hidden="true">💡</span>
       <div>{lines.map((line, i) => Array.isArray(line)
-        ? <ul key={i}>{line.map((item, j) => <li key={j}>{item}</li>)}</ul>
-        : <div key={i}>{line || <br />}</div>)}</div>
+        ? <ul key={i}>{line.map((item, j) => <li key={j}><Labeled text={item} /></li>)}</ul>
+        : <p key={i}><Labeled text={line} /></p>)}</div>
     </aside>
   )
 }
@@ -256,7 +325,7 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
           </div>
         )}
       </header>
-      {!feed && n.insight?.trim() && <NewsInsight text={n.insight} />}
+      {!feed && n.insight?.trim() && <NewsInsight text={n.insight} summary={n.summary} />}
       {!feed && <div className="doc-body news-body">
         <Body parse={parseRawText} content={n.content} limit={0} empty="전체 내용은 원문에서 확인하세요." />
       </div>}

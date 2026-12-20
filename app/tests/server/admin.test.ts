@@ -333,18 +333,21 @@ describe('소식 등록·수정·숨김·삭제와 공개 범위', () => {
     expect((await asAdmin(`/api/news/${id}`)).status).toBe(200);
   });
 
-  it('발행일 30일이 지난 소식(긱뉴스는 7일)은 일반 회원에게 내려가고 ADMIN은 계속 본다', async () => {
+  it('발행일 90일이 지난 소식(긱뉴스는 7일)은 일반 회원에게 내려가고 ADMIN은 계속 본다', async () => {
     const { asAdmin, call, seerOf, admin } = await setup();
     const old = await idOfBody(await asAdmin('/api/admin/news', 'POST', news({ url: 'https://example.com/old' })), 'news');
-    await pool.query(`update news set published_at = now() - interval '31 days' where id = $1`, [old]);
+    await pool.query(`update news set published_at = now() - interval '91 days' where id = $1`, [old]);
+    const kept = await idOfBody(await asAdmin('/api/admin/news', 'POST', news({ url: 'https://example.com/kept' })), 'news');
+    await pool.query(`update news set published_at = now() - interval '31 days' where id = $1`, [kept]);
     const geek = await pool.query<{ id: string }>(
       `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
        values ('geeknews', 'dev', 'GeekNews', '긱뉴스 글', 'https://example.com/g', 'https://example.com/g', now() - interval '8 days', 'g1') returning id`,
     );
-    expect((await loadFeeds(pool, null)).news).toEqual([]);
+    expect((await loadFeeds(pool, null)).news.map((n) => n.id)).toEqual([kept]);
     expect((await call(`/api/news/${old}`)).status).toBe(404);
+    expect((await call(`/api/news/${kept}`)).status).toBe(200);
     expect((await call(`/api/news/${geek.rows[0]!.id}`)).status).toBe(404);
-    expect((await loadFeeds(pool, await seerOf(admin.id))).news).toHaveLength(2);
+    expect((await loadFeeds(pool, await seerOf(admin.id))).news).toHaveLength(3);
   });
 
   it('긱뉴스 글은 수정·삭제 409, 숨김만 된다', async () => {

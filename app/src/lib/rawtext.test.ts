@@ -94,8 +94,26 @@ describe('parseJobText — 채용공고 원문', () => {
   })
 })
 
-describe('parseRawText — 소식 원문 표시는 그대로', () => {
+describe('parseRawText — 소식 원문 나누기', () => {
   it('채용용 규칙을 적용하지 않아요', () => {
     expect(parseRawText('주요업무\n● a\n- b\n\n- c')).toEqual([p('주요업무\n● a'), ul('b'), ul('c')])
+  })
+
+  it('빈 줄 사이에 홀로 선 짧은 줄은 작은 소제목이에요', () => {
+    expect(parseRawText('[이슈한입]\n- 요점\n성장세는 그대로, 소비 진단만 낮췄다\n\n본문이에요.\n\n김정관 장관 방미, 성과는?\n\n본문')).toEqual([
+      h('이슈한입'), ul('요점'), h3('성장세는 그대로, 소비 진단만 낮췄다'), p('본문이에요.'), h3('김정관 장관 방미, 성과는?'), p('본문'),
+    ])
+  })
+
+  it('문장·주소·메일·사진 설명·끝 줄은 소제목으로 올리지 않아요', () => {
+    const lines = ['짧은 문장이에요.', '이어 쓰는 줄,', 'https://example.com/a', '오동현 기자(odong85@newsis.com)', '금융감독원 제공', 'ⓒ 연합뉴스', '[디지털투데이 기자] 짧은 설명', '--', '마지막 줄']
+    expect(parseRawText(lines.join('\n\n'))).toEqual(lines.map(p))
+    expect(parseRawText('혼자 선 줄\n\n[다음 머리]\n\n본문')).toEqual([p('혼자 선 줄'), h('다음 머리'), p('본문')])
+  })
+
+  it('바로 겹친 같은 머리는 하나만, 끊긴 번호 목록은 원문 번호를 지켜요', () => {
+    expect(parseRawText('[간추린 뉴스]\n[간추린 뉴스]\n1. 체감 경기\n최고의 지표\n2. 물가 전망\n올해 물가')).toEqual([
+      h('간추린 뉴스'), ol('체감 경기'), p('최고의 지표'), { t: 'ol', items: ['물가 전망'], start: 2 }, p('올해 물가'),
+    ])
   })
 })

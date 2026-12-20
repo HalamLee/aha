@@ -1,7 +1,7 @@
 /**
  * bootstrap의 jobs·news·sources와 채용·소식 한 건의 응답(LIVE-PLAN 4.3·4.4절). 담당: W3.
  * 규칙: 채용공고 목록·상세는 공개, 목록에는 content 없음, 숨김은 ADMIN에게만, 지운 것은 누구에게도 없음.
- * 소식은 발행일 기준 30일(긱뉴스는 7일)이 지나면 ADMIN이 아닌 사람에게 내려간다(SPEC NEWS-01·03 "보관").
+ * 소식은 발행일 기준 90일(긱뉴스는 7일)이 지나면 ADMIN이 아닌 사람에게 내려간다(SPEC NEWS-01·03 "보관").
  */
 import type { JobLink, LiveJob, LiveNews, LiveSource, SavedJob, SavedNews } from '../../src/live/contract.js';
 import type { Queryable, Seer } from './types.js';
@@ -15,7 +15,7 @@ export interface Feeds {
 /** 이 조건이면 일반 회원에게 보이는 소식(p는 테이블 별칭). 숨김·지운 것·보관 기간이 지난 것을 뺀다. */
 const NEWS_VISIBLE = (a: string): string =>
   `${a}.deleted_at is null and not ${a}.hidden
-   and ${a}.published_at > now() - (case when ${a}.platform = 'geeknews' then interval '7 days' else interval '30 days' end)`;
+   and ${a}.published_at > now() - (case when ${a}.platform = 'geeknews' then interval '7 days' else interval '90 days' end)`;
 
 /** 마감 뒤 30일이 지난 공고는 목록에서 빠진다(SPEC JOB-01). 일반 회원에게만 */
 const JOB_VISIBLE = (a: string): string =>

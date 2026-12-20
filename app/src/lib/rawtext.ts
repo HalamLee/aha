@@ -16,33 +16,49 @@ export function clipRaw(text: string, limit: number): string | null {
   return /\s/.test(chars[limit]) ? head : head.replace(/https?:\/\/\S*$/, '')
 }
 
+/** 사진 설명·글쓴이·저작권 줄(본문보다 작게 보여요) */
+export const CREDIT = /^(?:by\.? |ⓒ|©|\[사진[:：]|\(사진[=:：]|게티이미지)|\[사진[:：][^\]]*\]$|\S 제공$/i
+/** 빈 줄 사이에 홀로 선 짧은 줄을 작은 소제목으로 올려요. 문장 부호로 끝나거나 문장이 섞인 줄, [ 로 여는 줄, 주소·메일·사진 설명은 빼요 */
+const isSubHead = (s: string) =>
+  [...s].length <= 40 && /[가-힣A-Za-z].*[가-힣A-Za-z]/.test(s) && !/^\[|[.,:;。…!·]$|[.!。]\s|https?:\/\/|@/.test(s) && !CREDIT.test(s)
+
 export function parseRawText(text: string): NewsBlock[] {
   const out: NewsBlock[] = []
   let para: string[] = []
-  let list: { t: 'ul' | 'ol'; items: string[] } | null = null
-  const flush = () => {
-    if (para.length) out.push({ t: 'p', text: para.join('\n') })
+  let list: { t: 'ul' | 'ol'; items: string[]; start?: number } | null = null
+  const flush = (blank = false) => {
+    const sub = blank && !list && para.length === 1 && isSubHead(para[0]!)
+    if (sub) out.push({ t: 'h', text: para[0]!, sub: true })
+    else if (para.length) out.push({ t: 'p', text: para.join('\n') })
     if (list) out.push(list)
     para = []; list = null
   }
   for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trimEnd()
-    if (!line.trim()) { flush(); continue }
+    if (!line.trim()) { flush(true); continue }
     let m: RegExpMatchArray | null
-    if ((m = line.match(HEADING))) { flush(); out.push({ t: 'h', text: m[1].trim() }); continue }
+    if ((m = line.match(HEADING))) {
+      flush()
+      const last = out.at(-1)
+      if (last?.t !== 'h' || last.sub || last.text !== m[1].trim()) out.push({ t: 'h', text: m[1].trim() }) // 같은 머리가 바로 겹치면 하나만
+      continue
+    }
     if ((m = line.match(QUOTE))) { flush(); out.push({ t: 'quote', text: m[1] }); continue }
     const kind = BULLET.test(line) ? 'ul' : NUMBER.test(line) ? 'ol' : null
     if (kind) {
       if (para.length || (list && list.t !== kind)) flush()
       const item: string = (line.match(kind === 'ul' ? BULLET : NUMBER) as RegExpMatchArray)[1]
-      if (list) list.items.push(item); else list = { t: kind, items: [item] }
+      // 번호 목록이 문단에 끊겨 다시 시작해도 원문 번호를 지켜요
+      const num: number = kind === 'ol' ? Number(line.match(/\d+/)![0]) : 1
+      if (list) list.items.push(item); else list = { t: kind, items: [item], ...(num > 1 ? { start: num } : {}) }
       continue
     }
     if (list) flush()
     para.push(line.trim())
   }
   flush()
-  return out
+  // 맨 끝이나 다른 소제목 바로 앞의 작은 소제목은 문단으로 되돌려요(아래에 묶을 글이 없어요)
+  return out.map((b, i) => (b.t === 'h' && b.sub && (i === out.length - 1 || out[i + 1]!.t === 'h') ? { t: 'p', text: b.text } : b))
 }
 
 // ── 채용공고 원문 ──
