@@ -11,6 +11,7 @@
     "dev": "vite --port 5190 --strictPort",
     "dev:live": "VITE_APP_MODE=live vite --port 5192 --strictPort",
     "dev:server": "tsx watch server/dev.ts",
+    "dev:server:devdb": "tsx watch --env-file=.env.devdb.local server/devRemote.ts",
     "dev:reset": "tsx scripts/devReset.ts",
     "set-role": "tsx scripts/setRole.ts",
     "build": "tsc --noEmit && vite build",

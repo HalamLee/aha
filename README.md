@@ -168,6 +168,8 @@ cd app
 pnpm dev:live
 ```
 
+로컬 DB 대신 **개발계 DB**로 띄우려면 터미널 1에서 `pnpm dev:server` 대신 `pnpm dev:server:devdb`를 실행합니다. `app/.env.devdb.local`(저장소에 올라가지 않음)에 `APP_URL=http://localhost:5192`, `BETTER_AUTH_SECRET`(아무 32자 이상), 개발계의 `DATABASE_URL`(Neon 콘솔), `GOOGLE_CLIENT_ID`·`GOOGLE_CLIENT_SECRET`(Google Cloud 콘솔)을 넣고, 개발계 OAuth 클라이언트의 승인된 리디렉션 URI에 `http://localhost:5192/api/auth/callback/google`을 추가합니다. 화면에서 바꾼 내용은 개발계에 그대로 남습니다.
+
 화면은 `http://localhost:5192`입니다. 운영 환경 변수의 이름은 [`.env.example`](app/.env.example), 배포 절차는 [LIVE-PLAN](docs/LIVE-PLAN.md)을 참고하세요. 환경 변수 값과 로컬 DB는 저장소·배포 업로드에 포함하지 않습니다.
 
 ### 확인 명령
