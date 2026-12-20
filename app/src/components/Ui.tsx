@@ -126,7 +126,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   )
 }
 
-function Dialog({ children, onClose, labelId, confirm, wide }: { children: ReactNode; onClose: () => void; labelId: string; confirm?: boolean; wide?: boolean }) {
+export function Dialog({ children, onClose, labelId, confirm, wide }: { children: ReactNode; onClose: () => void; labelId: string; confirm?: boolean; wide?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
