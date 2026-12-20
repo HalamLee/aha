@@ -259,9 +259,9 @@ a.profile-card:hover { text-decoration: none; border-color: var(--lime-500); box
 /* ── 게시글 목록 행: 데스크톱은 표, 모바일은 한 줄 카드 ── */
 .post-list { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
 .post-list-head, .post-row {
-  display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) 132px 64px 56px 56px; gap: var(--space-3); align-items: center;
+  display: grid; grid-template-columns: 56px 64px minmax(0, 1fr) 132px 112px 56px 56px; gap: var(--space-3); align-items: center;
 }
-.post-list.compact .post-list-head, .post-list.compact .post-row { grid-template-columns: 56px 64px minmax(0, 1fr) 132px 64px; }
+.post-list.compact .post-list-head, .post-list.compact .post-row { grid-template-columns: 56px 64px minmax(0, 1fr) 132px 112px; }
 .post-list-head { padding: var(--space-3) var(--space-5); background: var(--color-surface-sunken); font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-text-sub); }
 .post-list-head .num, .post-row .num, .post-row .stat, .post-list-head .stat { text-align: center; }
 .post-row { padding: 14px var(--space-5); border-top: 1px solid var(--color-border); color: var(--color-text); min-height: 56px; }
@@ -276,12 +276,13 @@ a.profile-card:hover { text-decoration: none; border-color: var(--lime-500); box
 .post-row .author span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .post-row .author.hidden { color: var(--color-text-muted); }
 .post-row .date, .post-row .stat { font-size: var(--text-sm); color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.post-row .date { white-space: nowrap; }
 .post-row .row-meta { display: contents; }
 .post-row .m-stats { display: none; }
 .post-row.notice-row { background: var(--gray-50); }
 @media (max-width: 1023px) {
-  .post-list-head, .post-row { grid-template-columns: 64px minmax(0, 1fr) 120px 60px 52px 52px; }
-  .post-list.compact .post-list-head, .post-list.compact .post-row { grid-template-columns: 64px minmax(0, 1fr) 120px 60px; }
+  .post-list-head, .post-row { grid-template-columns: 64px minmax(0, 1fr) 112px 112px 40px 44px; }
+  .post-list.compact .post-list-head, .post-list.compact .post-row { grid-template-columns: 64px minmax(0, 1fr) 112px 112px; }
   .post-list-head .num, .post-row .num { display: none; }
 }
 @media (max-width: 767px) {

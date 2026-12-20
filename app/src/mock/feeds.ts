@@ -28,9 +28,9 @@ const J_ROWS: J[] = [
   ['j14', '세움페이', '결제 서비스 기획 인턴', 'service_planning', 'intern', '서울 영등포구', '2027-01-10', 'fintech', '2026-12-17'],
 ]
 
-// 플랫폼은 더미 원문에 적힌 것을 따르되, 리멤버·회사 페이지·기타(직접 입력)도 섞어 둬요.
+// 플랫폼은 더미 원문에 적힌 것을 따르되, 회사 페이지·기타(직접 입력)도 섞어 둬요.
 const JOB_PLATFORM: Record<string, { platform?: JobPlatform; platformEtc?: string }> = {
-  j06: { platform: 'remember' }, j11: { platform: 'company' }, j12: { platform: 'etc', platformEtc: '링크드인' }, j14: { platform: 'company' },
+  j06: { platform: 'wanted' }, j11: { platform: 'company' }, j12: { platform: 'etc', platformEtc: '링크드인' }, j14: { platform: 'company' },
 }
 
 export const seedJobs = (): Job[] =>

@@ -68,7 +68,7 @@ export const NEWS_CATEGORY_TAG = { fintech: 'tag-job', pm: 'tag-meet', dev: 'tag
 
 // 어느 플랫폼에서 왔는지(저장은 코드, 화면은 이름). 'etc'는 이름을 직접 적어요.
 export const JOB_PLATFORMS: [string, string][] = [
-  ['wanted', '원티드'], ['saramin', '사람인'], ['jobkorea', '잡코리아'], ['remember', '리멤버'],
+  ['wanted', '원티드'], ['saramin', '사람인'], ['jobkorea', '잡코리아'],
   ['rocketpunch', '로켓펀치'], ['jumpit', '점핏'], ['company', '회사 채용 페이지'], ['etc', '기타(직접 입력)'],
 ]
 export const NEWS_PLATFORMS: [string, string][] = [

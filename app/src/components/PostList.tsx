@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import type { Post } from '../mock'
-import { listDate } from '../lib/time'
+import { listDate, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { ADMIN_NAME, authorLabel, authorOf, commentCount, heartsOf, postNumbers } from '../store/selectors'
 import { Avatar, CatTag } from './bits'
@@ -45,7 +45,7 @@ export function PostList({ posts, compact: compactProp }: { posts: Post[]; compa
                 {!compact && <span><Icon name="heart" />{hearts}</span>}
               </span>
             </span>
-            <span className="date">{listDate(p.createdAt)}</span>
+            <span className="date">{stampTime(p.createdAt)}</span>
             {!compact && <><span className="stat">{p.views}</span><span className="stat">{hearts}</span></>}
           </a>
         )
