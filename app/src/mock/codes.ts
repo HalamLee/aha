@@ -7,7 +7,7 @@ export const JOBS: [string, string][] = [
   ['edu_research', '교육·연구'], ['public', '공공·행정'], ['etc', '기타'], ['none', '경력 없음'],
 ]
 
-// 도메인은 산업 단위 14개 코드 하나로 써요. 수강생 '이전·희망 도메인'과 채용 공고 도메인이 같은 표를 써요.
+// 도메인은 산업 단위 14개 코드 하나로 써요. 수강생 '이전·희망 도메인'과 채용공고 도메인이 같은 표를 써요.
 export const DOMAINS: [string, string][] = [
   ['fintech', '핀테크'], ['finance', '금융(은행·증권·보험·카드)'], ['commerce', '커머스'], ['edutech', '에듀테크'],
   ['healthcare', '헬스케어'], ['proptech', '프롭테크'], ['mobility', '모빌리티'], ['foodtech', '푸드테크'],
@@ -15,7 +15,7 @@ export const DOMAINS: [string, string][] = [
   ['manufacturing', '제조'], ['etc', '기타(직접 입력)'],
 ]
 
-// '무관'은 희망 도메인에서만 고를 수 있어요(채용 공고 도메인·필터에는 없어요)
+// '무관'은 희망 도메인에서만 고를 수 있어요(채용공고 도메인·필터에는 없어요)
 export const WANT_DOMAINS: [string, string][] = [...DOMAINS.slice(0, -1), ['any', '무관'], ...DOMAINS.slice(-1)]
 
 export const MAJORS: [string, string][] = [

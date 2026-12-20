@@ -68,7 +68,7 @@ export function computeNotifications(db: Db, me: User): Notif[] {
     })
   }
 
-  // ② 스크랩한 채용 공고 마감
+  // ② 스크랩한 채용공고 마감
   const today = `${todayYmd()}T00:00:00+09:00`
   for (const s of db.scraps) {
     if (s.userId !== me.id || s.type !== 'job') continue

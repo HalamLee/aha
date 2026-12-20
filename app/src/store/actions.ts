@@ -147,7 +147,7 @@ export function duplicateOf(list: { id: string; url: string }[], url: string, ex
 }
 
 /**
- * 채용 공고의 대표·추가 원문 링크 중 다른 공고(숨김·지운 것 포함)의 대표·추가 링크와 겹치는 첫 번째(서버 409와 같아요).
+ * 채용공고의 대표·추가 원문 링크 중 다른 공고(숨김·지운 것 포함)의 대표·추가 링크와 겹치는 첫 번째(서버 409와 같아요).
  * field는 겹친 칸: 대표 링크면 'url', 추가 링크면 'links.N'
  */
 export function jobDuplicateOf(

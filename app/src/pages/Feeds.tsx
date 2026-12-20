@@ -114,11 +114,11 @@ export function JobsLocked({ next = '/jobs', trigger = 'job_list' }: { next?: st
 
 const PAGE = 10
 
-// 채용 목록 탭(주소의 tab). 앞의 두 탭은 진행 중인 공고만, 마감된 공고는 마감 탭에만 있어요
+// 채용공고 목록 탭(주소의 tab). 앞의 두 탭은 진행 중인 공고만, 마감된 공고는 마감 탭에만 있어요
 type JobTab = 'deadline' | 'always' | 'closed'
 const JOB_TABS: [JobTab, string, string][] = [
   ['deadline', '마감일 있는 공고', '마감일 있는 공고가 아직 없어요'],
-  ['always', '상시 채용', '상시 채용 공고가 아직 없어요'],
+  ['always', '상시 채용', '상시 채용공고가 아직 없어요'],
   ['closed', '마감된 공고', '마감된 공고가 아직 없어요'],
 ]
 

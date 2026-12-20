@@ -49,11 +49,11 @@
 | `approval_resolved` | **관리자가** 가입 승인에서 처리했을 때(서버가 성공을 돌려준 뒤. P1) | `result`: `approve` / `approve_as_student`([수강생으로 바꿔 승인]) / `reject`, `requested_type`: `instructor` / `manager`. 누구인지는 보내지 않아요 | 강사·매니저 승인 대기가 얼마나 걸리는지, 수강생으로 바뀌는 비율 | P1 |
 | `login` | 이미 가입한 사람이 로그인에 성공했을 때 | `method`: `google` | 재방문 | P0 |
 | `logout` | 로그아웃할 때 | — | — | P0 |
-| `gate_view` | 로그인 필요 창·프로필 등록 필요 창·**승인 대기 안내 창**이 뜰 때 | `gate_type`: `login` / `profile` / **`pending`**(승인 대기 안내 창, 강사·매니저 · [사용자 결정, 2026-12-19]), `trigger`: `post_view` / `post_write` / `comment` / `like` / `footer_contact`(푸터 [관리자 문의]) / `scrap`(`scrap_target`: `post` / `job` / `news`을 함께 보내요. 소식 상세·**소식 목록 카드**는 비로그인도 열려서 비로그인이 스크랩을 누르면 이 이벤트로 로그인 유도가 잡혀요) / `member_list` / `author_click`(글쓴이 이름·사진 → 수강생 카드 창) / `my_page` / `job_list` / `job_detail`(채용 목록·상세는 비로그인에게 **잠금 화면**이라 잠금 화면이 뜰 때 `gate_type` = `login`으로 보내요, PRD 12절 17번 확정) | 막힌 곳 찾기 | P0 |
+| `gate_view` | 로그인 필요 창·프로필 등록 필요 창·**승인 대기 안내 창**이 뜰 때 | `gate_type`: `login` / `profile` / **`pending`**(승인 대기 안내 창, 강사·매니저 · [사용자 결정, 2026-12-19]), `trigger`: `post_view` / `post_write` / `comment` / `like` / `footer_contact`(푸터 [관리자 문의]) / `scrap`(`scrap_target`: `post` / `job` / `news`을 함께 보내요. 소식 상세·**소식 목록 카드**는 비로그인도 열려서 비로그인이 스크랩을 누르면 이 이벤트로 로그인 유도가 잡혀요) / `member_list` / `author_click`(글쓴이 이름·사진 → 수강생 카드 창) / `my_page` / `job_list` / `job_detail`(채용공고 목록·상세는 비로그인에게 **잠금 화면**이라 잠금 화면이 뜰 때 `gate_type` = `login`으로 보내요, PRD 12절 17번 확정) | 막힌 곳 찾기 | P0 |
 | `gate_cta_click` | 그 창의 버튼(로그인·프로필 등록)을 누를 때 | `gate_type`, `trigger` | 게이트 전환율 | P0 |
 | `error_view` | 오류 안내가 뜰 때 | `error_type`: `network` / `server` / `not_found` / `forbidden` / `login_failed` | 가드레일 | P0 |
 
-> **화면 제목 메모:** GA4는 브라우저 탭 제목(`page_title`)을 자동으로 모아요. **수강생 목록 화면의 탭 제목에 이름을 넣지 마세요**("수강생 | 아하"로 고정, 카드 강조로 이동해도 같아요). 게시글 상세도 "게시글 | 아하"로 고정하길 권해요(제목에 다른 사람 이름이 들어갈 수 있어요). 채용·소식 상세도 "채용 공고 | 아하"·"소식 | 아하"로 고정해요(공고·뉴스레터 제목이 분석 도구에 쌓이지 않게).
+> **화면 제목 메모:** GA4는 브라우저 탭 제목(`page_title`)을 자동으로 모아요. **수강생 목록 화면의 탭 제목에 이름을 넣지 마세요**("수강생 | 아하"로 고정, 카드 강조로 이동해도 같아요). 게시글 상세도 "게시글 | 아하"로 고정하길 권해요(제목에 다른 사람 이름이 들어갈 수 있어요). 채용·소식 상세도 "채용공고 | 아하"·"소식 | 아하"로 고정해요(공고·뉴스레터 제목이 분석 도구에 쌓이지 않게).
 
 ### 4.2 프로필·수강생
 
@@ -97,7 +97,7 @@
 |---|---|---|---|---|
 | `scrap_add` | 스크랩을 켤 때 | `target_type`: `post` / `job` / `news`, `target_id`, `source`: `post_detail` / `job_detail` / `job_list` / `news_detail` / `news_list`(목록 카드의 스크랩 버튼) | 다시 볼 가치 | P0(글·채용·소식 모두, 2026-12-19 사용자 결정) |
 | `scrap_remove` | 스크랩을 끌 때 | `target_type`, `target_id`, `source`: `post_detail` / `job_detail` / `job_list` / `news_detail` / `news_list` / `my_page` | — | P0 |
-| `job_view` | 채용 공고 상세를 열 때 | `job_id`(아하 내부 번호), `job_role`, `career_level`, `job_domain`(모두 SPEC 8.3절 코드), `is_closed`, `has_body`(원문 본문이 있었는지), `job_platform`: `wanted` / `saramin` / `jobkorea` / `remember` / `rocketpunch` / `jumpit` / `company` / `etc`(SPEC 8.3절 플랫폼 코드), `source`: `home_card` / `jobs_page` / `my_scraps` / `direct` | 정보 가치, 상세 열람 | P0 |
+| `job_view` | 채용공고 상세를 열 때 | `job_id`(아하 내부 번호), `job_role`, `career_level`, `job_domain`(모두 SPEC 8.3절 코드), `is_closed`, `has_body`(원문 본문이 있었는지), `job_platform`: `wanted` / `saramin` / `jobkorea` / `remember` / `rocketpunch` / `jumpit` / `company` / `etc`(SPEC 8.3절 플랫폼 코드), `source`: `home_card` / `jobs_page` / `my_scraps` / `direct` | 정보 가치, 상세 열람 | P0 |
 | `job_click` | **상세 안에서** 원문 링크를 누를 때(새 탭) | `job_id`, `job_role`, `career_level`, `job_domain`, `is_closed`, `job_platform`(대표 링크의 플랫폼), `link_platform`(상세에서 누른 버튼의 플랫폼, 같은 8개 코드. 링크가 여럿인 공고의 [○○에서 보기]를 구분해요. `my_scraps`에는 없어요, 2026-12-20), **`click_location`**: `detail_top`(위쪽 [원문에서 지원하기]) / `detail_notice`("수집한 내용이에요" 안내의 [원문 보기]) / `detail_bottom`(본문 끝 [원문에서 지원하기]) / `my_scraps`(마이페이지 스크랩 줄의 [원문 보기]) | 정보 가치, 지원 의향 | P0 |
 | `news_view` | 소식 상세를 열 때 | `news_id`(아하 내부 번호), `news_category`: `fintech` / `pm` / `dev`, `news_platform`: `email` / `web` / `geeknews` / `etc`, `has_body`(원문 본문이 있었는지), `source`: `home_card` / `news_page` / `my_scraps` / `direct` | 정보 가치, 출처별 반응 | P0 |
 | `news_click` | **상세 안에서** 원문 링크를 누를 때(새 탭) | `news_id`, `news_category`, `news_platform`, **`click_location`**: `detail_top` / `detail_bottom` / `my_scraps` | 정보 가치 | P0 |

@@ -40,7 +40,7 @@ function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   if (path === '/members') return { title: '수강생', el: <Members route={route} /> }
   if (path === '/jobs') return { title: '채용공고', el: <Jobs /> }
   // 브라우저 탭 제목에 회사·글 제목을 넣지 않아요 (IA 7절)
-  if ((x = m('/jobs/:id'))) return { title: '채용 공고', el: <JobDetail key={x.id} id={x.id} /> }
+  if ((x = m('/jobs/:id'))) return { title: '채용공고', el: <JobDetail key={x.id} id={x.id} /> }
   if (path === '/news') return { title: '소식', el: <News route={route} /> }
   if ((x = m('/news/:id'))) return { title: '소식', el: <NewsDetail key={x.id} id={x.id} /> }
   if (path === '/me/profile/edit') return { title: '프로필 수정', el: <ProfileForm key={userId} route={route} mode="edit" /> }

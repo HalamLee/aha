@@ -123,7 +123,7 @@ function Actions({ back, onSave, label }: { back: string; onSave: () => void | P
   return <div className="adm-actions"><a className="btn btn-secondary btn-lg" href={`#${back}`}>취소</a><button type="submit" className="btn btn-strong btn-lg" onClick={(e) => { e.preventDefault(); onSave() }}>{label}</button></div>
 }
 
-// ── 채용 공고 ──
+// ── 채용공고 ──
 
 interface LinkDraft { platform: JobPlatform | ''; platformEtc: string; url: string }
 interface JobDraft {
@@ -172,8 +172,8 @@ export function JobForm({ id }: { id?: string }) {
   useEffect(() => {
     if (found && ready === null) void act.loadJob(id!).then(setReady)
   }, [act, found, id, ready])
-  if (id && !found) return <Head title="채용 공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
-  if (!ready) return <Head title="채용 공고 수정" desc={ready === null ? '공고를 불러오고 있어요.' : '공고를 불러오지 못했어요. 새로고침해 주세요.'} />
+  if (id && !found) return <Head title="채용공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
+  if (!ready) return <Head title="채용공고 수정" desc={ready === null ? '공고를 불러오고 있어요.' : '공고를 불러오지 못했어요. 새로고침해 주세요.'} />
   return <JobEditor id={id} />
 }
 
@@ -187,7 +187,7 @@ function JobEditor({ id }: { id?: string }) {
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
   const dup = useDuplicate((f) => (f === 'url' ? v.url : f.startsWith('links.') ? v.links[Number(f.slice(6))]?.url : undefined))
-  if (id && !job) return <Head title="채용 공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
+  if (id && !job) return <Head title="채용공고 수정" desc="찾을 수 없는 공고예요. 목록에서 다시 골라 주세요." />
   const set = <K extends keyof JobDraft>(k: K, val: JobDraft[K]) => setV((p) => ({ ...p, [k]: val }))
   const on = (k: keyof JobDraft) => (e: { target: { value: string } }) => set(k, e.target.value as never)
   const setLink = (i: number, l: LinkDraft) => setV((p) => ({ ...p, links: p.links.map((x, k) => (k === i ? l : x)) }))
@@ -251,7 +251,7 @@ function JobEditor({ id }: { id?: string }) {
 
   return (
     <>
-      <Head title={id ? '채용 공고 수정' : '새 채용 공고'} desc="채용 플랫폼의 공고를 그대로 붙여 넣어 등록해요. Claude가 이 폼을 채워 줘도 돼요." />
+      <Head title={id ? '채용공고 수정' : '새 채용공고'} desc="채용 플랫폼의 공고를 그대로 붙여 넣어 등록해요. Claude가 이 폼을 채워 줘도 돼요." />
       <EditLayout preview={<JobArticle job={preview} preview />}>
         <form noValidate onSubmit={(ev) => { ev.preventDefault(); save() }}>
           <Section n={1} title="기본 정보" desc="어느 플랫폼에서 가져온 공고인지 고르고, 공고 제목과 원문 주소를 적어요.">

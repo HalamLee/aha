@@ -1,6 +1,6 @@
 /**
  * bootstrap의 jobs·news·sources와 채용·소식 한 건의 응답(LIVE-PLAN 4.3·4.4절). 담당: W3.
- * 규칙: 채용 목록·상세는 공개, 목록에는 content 없음, 숨김은 ADMIN에게만, 지운 것은 누구에게도 없음.
+ * 규칙: 채용공고 목록·상세는 공개, 목록에는 content 없음, 숨김은 ADMIN에게만, 지운 것은 누구에게도 없음.
  * 소식은 발행일 기준 30일(긱뉴스는 7일)이 지나면 ADMIN이 아닌 사람에게 내려간다(SPEC NEWS-01·03 "보관").
  */
 import type { JobLink, LiveJob, LiveNews, LiveSource, SavedJob, SavedNews } from '../../src/live/contract.js';

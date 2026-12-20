@@ -23,7 +23,7 @@ function Hero() {
         <h2>수강생이라면 바로 시작해요</h2>
         <p>구글 계정으로 들어와 1분이면 내 카드를 만들 수 있어요.</p>
         <a className="google-button" href="#/login" onClick={() => track('login_click', { entry_point: 'home_hero' })}><GoogleG />Google로 계속하기</a>
-        <p className="hero-login-note">로그인하면 수강생 카드와 게시판 글을 볼 수 있어요. 채용 공고는 로그인 없이 볼 수 있어요.</p>
+        <p className="hero-login-note">로그인하면 수강생 카드와 게시판 글을 볼 수 있어요. 채용공고는 로그인 없이 볼 수 있어요.</p>
       </div>
     </div></section>
   )
@@ -66,7 +66,7 @@ function JobCard() {
   const jobs = all.slice(0, rows)
   return (
     <section className="card home-card">
-      <SectionHead icon="briefcase" title="채용 공고" to="/jobs" section="job_card" />
+      <SectionHead icon="briefcase" title="채용공고" to="/jobs" section="job_card" />
       {jobs.length === 0 ? <p className="help empty-inline">곧 공고를 모아 올게요</p> : (
         <ul className="hl" ref={ref}>
           {jobs.map(({ job }) => (

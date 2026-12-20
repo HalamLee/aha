@@ -452,6 +452,15 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc-body ol { list-style: decimal; padding-left: 22px; }
 .doc-body li { padding-left: 2px; }
 .doc-body li + li { margin-top: 6px; }
+/* 채용 본문: 소제목을 구분선·굵은 띠로 세워 섹션 사이를 분명히 해요 */
+.job-body h2 { display: flex; align-items: flex-start; gap: 10px; margin: 32px 0 14px; padding-top: 28px; border-top: 1px solid var(--color-border); font-size: 1.25rem; font-weight: var(--weight-bold); }
+.job-body h2::before { content: ""; flex: none; width: 4px; height: 1.1em; margin-top: .08em; border-radius: var(--radius-sm); background: var(--lime-500); }
+.job-body h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.job-body h2 + h2 { margin-top: -2px; padding-top: 0; border-top: 0; }
+.job-body h3 { margin: 22px 0 8px; font-size: 1rem; font-weight: var(--weight-bold); line-height: var(--leading-tight); }
+.job-body h2 + h3 { margin-top: 0; }
+.job-body li::marker { color: var(--lime-700); }
+.job-body li, .job-body p { word-break: keep-all; overflow-wrap: anywhere; }
 .doc-body .doc-image { display: block; width: 100%; height: auto; margin: 0 0 14px; }
 .doc-body blockquote { margin: 20px 0; padding: 4px 0 4px 16px; border-left: 4px solid var(--lime-400); color: var(--color-text-sub); font-size: 1.0625rem; }
 .doc-body .doc-link { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
@@ -471,6 +480,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
   .doc-facts { grid-template-columns: 1fr; gap: 2px; padding: 16px; }
   .doc-facts dd { margin-bottom: 10px; }
   .doc-body h2 { font-size: 1.1875rem; margin-top: 30px; }
+  .job-body h2 { margin-top: 26px; padding-top: 22px; }
   .doc-actions .btn { flex: 1 1 100%; }
 }
 
@@ -584,6 +594,10 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc-preview .doc-facts { grid-template-columns: 72px minmax(0, 1fr); gap: 8px 12px; padding: 14px; margin-top: 16px; font-size: var(--text-sm); }
 .doc-preview .doc-body { margin-top: 20px; font-size: .875rem; line-height: 1.7; }
 .doc-preview .doc-body h2 { font-size: 1.0625rem; margin-top: 24px; }
+.doc-preview .job-body h2 { padding-top: 20px; }
+.doc-preview .job-body h2:first-child { margin-top: 0; padding-top: 0; }
+.doc-preview .job-body h2 + h2 { margin-top: -2px; padding-top: 0; }
+.doc-preview .job-body h3 { font-size: .875rem; }
 .doc-body p { white-space: pre-line; }
 @media (max-width: 1179px) { .adm-edit { grid-template-columns: minmax(0, 1fr); } .adm-preview { display: none; } }
 @media (max-width: 767px) { .adm-sec { padding: 20px 16px; } .adm-sec .grid { grid-template-columns: minmax(0, 1fr); } .deadline-row .input { width: 100%; } }

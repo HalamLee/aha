@@ -56,7 +56,7 @@ afterEach(async () => {
   box.remove()
 })
 
-describe('JobForm 새 채용 공고', () => {
+describe('JobForm 새 채용공고', () => {
   it('빈 칸으로 [등록]하면 필수 칸 아래 "필수 항목이에요"가 떠요', async () => {
     await render(<JobForm />)
     await click(buttonOf('등록'))

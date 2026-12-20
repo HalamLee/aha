@@ -1,6 +1,6 @@
 import { Icon } from './Icon'
 
-/** 게시판·채용 목록의 검색창. 두 글자부터 찾아요(부르는 쪽이 같은 규칙으로 걸러요) */
+/** 게시판·채용공고 목록의 검색창. 두 글자부터 찾아요(부르는 쪽이 같은 규칙으로 걸러요) */
 export default function SearchBox({ label, placeholder, value, onChange }: { label: string; placeholder: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="board-tools">

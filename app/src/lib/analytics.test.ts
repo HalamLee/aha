@@ -196,7 +196,7 @@ describe('주소 → 화면 ID', () => {
 })
 
 describe('검색어는 보내지 않아요', () => {
-  it('채용 목록 주소의 q는 page_path·page_location에서 빼고, q만 바뀌면 page_view를 다시 보내지 않아요', async () => {
+  it('채용공고 목록 주소의 q는 page_path·page_location에서 빼고, q만 바뀌면 page_view를 다시 보내지 않아요', async () => {
     const a = await load()
     window.location.hash = '#/jobs?career=new&q=%ED%86%A0%EC%8A%A4'
     a.pageView('/jobs?career=new&q=%ED%86%A0%EC%8A%A4')

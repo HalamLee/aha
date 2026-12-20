@@ -7,12 +7,12 @@ import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
 import { isImageUrl } from '../lib/imageUrls'
 import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
-import { clipRaw, parseRawText } from '../lib/rawtext'
+import { clipRaw, parseJobText, parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { isScrapped } from '../store/selectors'
 
-// SCR-JOB-02 채용 공고 상세 · SCR-NEWS-02 소식 상세 — 관리자가 붙여 넣은 "원문 본문"을 그대로 보여 줘요.
+// SCR-JOB-02 채용공고 상세 · SCR-NEWS-02 소식 상세 — 관리자가 붙여 넣은 "원문 본문"을 그대로 보여 줘요.
 // 관리자 등록 화면의 미리보기도 JobArticle·NewsArticle을 그대로 써요(preview).
 
 function ScrapButton({ type, id, hide }: { type: 'job' | 'news'; id: string; hide?: boolean }) {
@@ -81,14 +81,14 @@ function JobFacts({ job, platform }: { job: Job; platform: string }) {
 }
 
 /** 원문 본문 영역: 붙여 넣은 글을 소제목·목록·문단으로 보여 줘요. limit 글자를 넘으면 거기까지만 보이고 [더 보기]로 펼쳐요 */
-function Body({ content, empty, limit }: { content: string; empty: string; limit: number }) {
+function Body({ content, empty, limit, parse }: { content: string; empty: string; limit: number; parse: (text: string) => NewsBlock[] }) {
   const [open, setOpen] = useState(false)
   const head = open ? null : clipRaw(content, limit)
-  const blocks = parseRawText(head ?? content)
+  const blocks = parse(head ?? content)
   if (!blocks.length) return <p className="muted">{empty}</p>
   return (
     <>
-      {blocks.map((b, i) => <Block key={i} b={b} />)}
+      {blocks.map((b, i) => <Block key={i} b={b} links={parse === parseJobText} />)}
       {head !== null && <button type="button" className="btn btn-secondary btn-block" onClick={() => setOpen(true)}>더 보기</button>}
     </>
   )
@@ -105,9 +105,9 @@ function JobImage({ src, alt }: { src: string; alt: string }) {
 function JobBody({ job }: { job: Job }) {
   const images = (job.imageUrls ?? []).filter(isImageUrl)
   return (
-    <div className="doc-body">
-      {(job.content.trim() || !images.length) && <Body content={job.content} limit={3000} empty="이 공고는 본문을 가져오지 못했어요. 원문에서 확인하세요." />}
-      {images.map((src, i) => <JobImage key={`${i}:${src}`} src={src} alt={`${job.company} ${job.title} 채용 공고 이미지 ${i + 1}/${images.length}`} />)}
+    <div className="doc-body job-body">
+      {(job.content.trim() || !images.length) && <Body parse={parseJobText} content={job.content} limit={3000} empty="이 공고는 본문을 가져오지 못했어요. 원문에서 확인하세요." />}
+      {images.map((src, i) => <JobImage key={`${i}:${src}`} src={src} alt={`${job.company} ${job.title} 채용공고 이미지 ${i + 1}/${images.length}`} />)}
     </div>
   )
 }
@@ -170,20 +170,22 @@ export function JobDetail({ id }: { id: string }) {
   if (!job || job.deletedAt || (job.hidden && !me?.isAdmin)) return <Missing kind="job" />
   return (
     <div className="container container-narrow page">
-      <a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용 목록</a>
+      <a className="back" href="#/jobs"><Icon name="chevron-left" size="sm" />채용공고 목록</a>
       {job.hidden && <HiddenStrip />}
       <JobArticle job={job} />
     </div>
   )
 }
 
-function Block({ b }: { b: NewsBlock }) {
+/** links: 채용 본문은 목록·인용 속 주소도 링크로 살려요 */
+function Block({ b, links }: { b: NewsBlock; links?: boolean }) {
+  const inline = (t: string) => (links ? <Linkify text={t} /> : t)
   switch (b.t) {
-    case 'h': return <h2>{b.text}</h2>
+    case 'h': return b.sub ? <h3>{b.text}</h3> : <h2>{b.text}</h2>
     case 'p': return <p><Linkify text={b.text} /></p>
-    case 'ul': return <ul>{b.items.map((t) => <li key={t}>{t}</li>)}</ul>
-    case 'ol': return <ol>{b.items.map((t) => <li key={t}>{t}</li>)}</ol>
-    case 'quote': return <blockquote>{b.text}</blockquote>
+    case 'ul': return <ul>{b.items.map((t, i) => <li key={i}>{inline(t)}</li>)}</ul>
+    case 'ol': return <ol start={b.start}>{b.items.map((t, i) => <li key={i}>{inline(t)}</li>)}</ol>
+    case 'quote': return <blockquote>{inline(b.text)}</blockquote>
     case 'link': return <p className="doc-link"><Icon name="link" size="sm" /><a href={b.url} target="_blank" rel="noopener noreferrer">{b.label}</a></p>
   }
 }
@@ -227,7 +229,7 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
       </header>
       {!feed && n.insight?.trim() && <NewsInsight text={n.insight} />}
       {!feed && <div className="doc-body">
-        <Body content={n.content} limit={4000} empty="전체 내용은 원문에서 확인하세요." />
+        <Body parse={parseRawText} content={n.content} limit={4000} empty="전체 내용은 원문에서 확인하세요." />
       </div>}
     </article>
   )

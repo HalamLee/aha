@@ -31,7 +31,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
         <nav className="admin-nav" aria-label="관리자 메뉴">
           <p className="cap">관리자</p>
           {link('/admin', 'settings', '수집 현황', failed && <span className="alert-dot static" aria-label="실패한 피드 있음" />)}
-          {link('/admin/jobs', 'briefcase', '채용 공고')}
+          {link('/admin/jobs', 'briefcase', '채용공고')}
           {link('/admin/news', 'news', '소식')}
           {link('/admin/posts', 'message', '게시글 관리')}
           {link('/admin/notices', 'pen', '공지 등록')}
@@ -124,7 +124,7 @@ function Collect() {
   }
   return (
     <>
-      <Head title="수집 현황" desc="채용 공고와 뉴스레터는 직접 등록해요. 개발 소식(GeekNews)만 공식 피드로 자동으로 들어와요." />
+      <Head title="수집 현황" desc="채용공고와 뉴스레터는 직접 등록해요. 개발 소식(GeekNews)만 공식 피드로 자동으로 들어와요." />
       {waiting > 0 && (
         <div className="prompt-banner" role="status" style={{ marginBottom: 20 }}>
           <span className="pb-icon"><Icon name="idcard" /></span>
@@ -142,7 +142,7 @@ function Collect() {
         </div>
       )}
       <NewMembers />
-      <PlatformTable title="채용 공고 · 플랫폼별 등록" list={JOB_PLATFORMS} items={db.jobs} name={(c) => jobPlatformName(c)} />
+      <PlatformTable title="채용공고 · 플랫폼별 등록" list={JOB_PLATFORMS} items={db.jobs} name={(c) => jobPlatformName(c)} />
       <PlatformTable title="소식 · 플랫폼별 등록" list={NEWS_PLATFORMS} items={db.news} name={(c) => newsPlatformName(c)} />
       <section className="plat-block">
         <h2>GeekNews 자동 수집</h2>
@@ -164,7 +164,7 @@ function Collect() {
         </table></div>
       </section>
       <div className="quick-links">
-        <a href="#/admin/jobs"><Icon name="briefcase" />채용 공고 관리<span>게시 중 {count('job').on} · 숨김 {count('job').off}</span></a>
+        <a href="#/admin/jobs"><Icon name="briefcase" />채용공고 관리<span>게시 중 {count('job').on} · 숨김 {count('job').off}</span></a>
         <a href="#/admin/news"><Icon name="news" />소식 관리<span>게시 중 {count('news').on} · 숨김 {count('news').off}</span></a>
       </div>
     </>
@@ -197,10 +197,10 @@ function JobsAdmin() {
   const rows = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
   return (
     <>
-      <Head title="채용 공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="#/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
+      <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="#/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
       <div className="table-scroll"><table className="data-table">
         <thead><tr><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><th>등록 시각</th><th /></tr></thead>
-        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용 공고가 없어요.</p></td></tr>}{rows.map((j) => {
+        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
           return (
             <tr key={j.id} className={j.hidden ? 'hidden-row' : ''}>

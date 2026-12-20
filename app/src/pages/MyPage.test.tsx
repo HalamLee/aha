@@ -31,7 +31,7 @@ it('모바일 첫 화면 메뉴가 프로필·각 스크랩·내 활동의 개�
 })
 
 it.each([
-  ['/me/scraps', '스크랩한 글'], ['/me/scraps/jobs', '스크랩한 채용 공고'],
+  ['/me/scraps', '스크랩한 글'], ['/me/scraps/jobs', '스크랩한 채용공고'],
   ['/me/scraps/news', '스크랩한 소식'], ['/me/activity', '내가 쓴 글·댓글'],
 ])('하위 화면 %s는 선택한 제목과 마이페이지 복귀 링크를 보여요', async (path, title) => {
   await show(path)

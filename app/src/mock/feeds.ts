@@ -1,7 +1,7 @@
 import { jobContent, jobRawPlatform, newsContent } from './articles'
 import type { Job, JobPlatform, News, NewsPlatform, Source } from './types'
 
-// 채용 공고 14개 · 소식 15개(핀테크·PM·개발 각 5개) · 자동 수집 출처 1개(GeekNews).
+// 채용공고 14개 · 소식 15개(핀테크·PM·개발 각 5개) · 자동 수집 출처 1개(GeekNews).
 // 회사·매체는 모두 가상이고 원문 링크는 example.com이에요.
 
 const iso = (local: string) => `${local}:00+09:00`

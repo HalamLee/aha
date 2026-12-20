@@ -55,7 +55,7 @@ export function Login({ route }: { route: Route }) {
         <ul>
           <li><Icon name="check" />수강생 프로필 카드로 서로 알기</li>
           <li><Icon name="check" />질문·모임·정보를 한 게시판에서</li>
-          <li><Icon name="check" />매일 모아 오는 채용 공고와 소식</li>
+          <li><Icon name="check" />매일 모아 오는 채용공고와 소식</li>
         </ul>
       </div>
       <div className="auth-action">

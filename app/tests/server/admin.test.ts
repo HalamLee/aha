@@ -204,8 +204,8 @@ describe('채용 등록·수정·숨김·삭제', () => {
   });
 });
 
-describe('채용 목록·상세 공개 범위', () => {
-  it('비로그인도 채용 목록과 상세를 보며 목록에는 본문이 없고 스크랩은 로그인해야 한다', async () => {
+describe('채용공고 목록·상세 공개 범위', () => {
+  it('비로그인도 채용공고 목록과 상세를 보며 목록에는 본문이 없고 스크랩은 로그인해야 한다', async () => {
     const { asAdmin, asMember, call, seerOf, member } = await setup();
     const id = await idOfBody(await asAdmin('/api/admin/jobs', 'POST', job({ deadline: '2099-01-01' })), 'job');
     const guest = (await loadFeeds(pool, null)).jobs;

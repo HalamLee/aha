@@ -217,7 +217,7 @@ describe('마감일 있는 공고 / 상시 채용 / 마감된 공고 탭', () =>
 
   it.each([
     ['#/jobs', job('a', { deadline: undefined }), '마감일 있는 공고가 아직 없어요'],
-    ['#/jobs?tab=always', job('d', {}), '상시 채용 공고가 아직 없어요'],
+    ['#/jobs?tab=always', job('d', {}), '상시 채용공고가 아직 없어요'],
     ['#/jobs?tab=closed', job('d', {}), '마감된 공고가 아직 없어요'],
   ])('%s 탭이 비면 빈 상태를 안내해요', async (hash, only, message) => {
     useJobs([only])

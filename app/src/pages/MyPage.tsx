@@ -14,7 +14,7 @@ import { authorName } from '../store/selectors'
 
 type Tab = 'posts' | 'jobs' | 'news' | 'mine'
 
-const TAB_LABEL: Record<Tab, string> = { posts: '스크랩한 글', jobs: '스크랩한 채용 공고', news: '스크랩한 소식', mine: '내가 쓴 글·댓글' }
+const TAB_LABEL: Record<Tab, string> = { posts: '스크랩한 글', jobs: '스크랩한 채용공고', news: '스크랩한 소식', mine: '내가 쓴 글·댓글' }
 const TAB_PATH: Record<Tab, string> = { posts: '/me/scraps', jobs: '/me/scraps/jobs', news: '/me/scraps/news', mine: '/me/activity' }
 
 export default function MyPage({ path }: { path: string }) {
@@ -82,7 +82,7 @@ export default function MyPage({ path }: { path: string }) {
         ) : <section className="my-content">
           <nav className="tabs" aria-label="마이페이지 탭">
             {tabLink('posts', '스크랩한 글', <span className="cnt">{postScraps.length}</span>)}
-            {tabLink('jobs', '스크랩한 채용 공고', <span className="cnt">{jobScraps.length}</span>)}
+            {tabLink('jobs', '스크랩한 채용공고', <span className="cnt">{jobScraps.length}</span>)}
             {tabLink('news', '스크랩한 소식', <span className="cnt">{newsScraps.length}</span>)}
             {tabLink('mine', '내가 쓴 글·댓글', <span className="cnt">{myPosts.length + myComments.length}</span>)}
           </nav>
@@ -114,7 +114,7 @@ export default function MyPage({ path }: { path: string }) {
                 )
               })}
             </ul>
-          ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="#/jobs">채용공고 보기</a>} />)}
+          ) : <Empty icon="briefcase" title="아직 스크랩한 공고가 없어요" desc="채용공고 목록에서 책갈피를 눌러 보세요." action={<a className="btn btn-primary" href="#/jobs">채용공고 보기</a>} />)}
           {tab === 'news' && (newsScraps.length ? (
             <ul className="scrap-list">
               {newsScraps.map(({ s, news: n }) => (
