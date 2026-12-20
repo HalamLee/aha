@@ -39,6 +39,7 @@ Sentry에는 개인정보를 보내지 않아요. Slack에는 문의/건의 글�
 |---|---|
 | 이름·이메일·회원 번호(사용자 정보) | SDK `dataCollection.userInfo: false`, 보내기 직전 `user`를 통째로 지움(`monitoringPrivacy.ts`) |
 | IP 주소 | `userInfo: false`(SDK가 IP 추정을 요청하지 않음), Sentry 조직 설정(Security & Privacy) "Prevent Storing of IP Addresses" 켬 |
+| 접속 위치(IP로 추정한 시·구) | Sentry가 IP를 지우기 전에 위치를 붙여서, 조직 Advanced Data Scrubbing 규칙 `[Remove] [Anything] from [$user.geo.**]`로 지움 |
 | 쿠키·요청 머리글·요청 본문·질의 문자열(검색어) | `dataCollection`에서 끔 + 요청은 검색어를 뺀 주소와 User-Agent만 남김 |
 | 글·댓글 내용 | 요청 본문을 보내지 않음. 화면의 콘솔·클릭 기록(breadcrumb)은 버리고 화면 이동·서버 요청 기록만 남김 |
 | 오류 문구 속 값 | 이메일 → `[이메일]`, 큰따옴표 안의 값(DB 오류가 사용자 값을 이렇게 알려 줌) → `"[값]"`, 9자리 이상 숫자 → `[숫자]` |
@@ -82,7 +83,7 @@ Sentry에는 개인정보를 보내지 않아요. Slack에는 문의/건의 글�
 | 내부 연동 | `아하 운영 알림` → `https://aha-sesac.vercel.app/api/hooks/sentry`, `아하 개발계 알림` → `https://aha-sesac-dev.vercel.app/api/hooks/sentry`. 둘 다 Alert Action 켬, 권한·웹훅 구독 없음. 각 Client Secret은 해당 Vercel 프로젝트의 `SENTRY_WEBHOOK_SECRET`에만 있어요(만든 직후에만 보이는 값이라 다시 볼 수 없어요. 잃어버리면 연동을 새로 만들어요) |
 | 알림 `[운영] 새 오류·재발 → Slack` | 프로젝트 `aha-web`·`aha-server`, WHEN 새 이슈 생성 또는 해결한 이슈 재발, IF 이벤트의 `environment` 태그 = `production`, THEN `아하 운영 알림`, 같은 이슈는 1시간에 한 번 |
 | 알림 `[개발계] 새 오류·재발 → Slack` | 같은 조건에 `environment` = `development`, THEN `아하 개발계 알림` |
-| Security & Privacy(조직) | Data Scrubber 켬, Use Default Scrubbers 켬, Prevent Storing of IP Addresses 켬 |
+| Security & Privacy(조직) | Data Scrubber 켬, Use Default Scrubbers 켬, Prevent Storing of IP Addresses 켬, Advanced Data Scrubbing `[Remove] [Anything] from [$user.geo.**]` |
 | 기본 알림 | Sentry가 만든 "Send a notification for high priority issues"(이메일)는 그대로 둬요 |
 
 환경 필터에 태그 조건을 쓴 까닭: 알림을 만들 때 아직 이벤트가 하나도 없어서 Filter Issues의 환경 목록이 비어 있었어요.
@@ -91,6 +92,16 @@ Sentry에는 개인정보를 보내지 않아요. Slack에는 문의/건의 글�
 
 - 테스트 알림은 제목에 `[테스트]`를 붙여요.
 - 개발계에서 확인: 문의/건의 게시판에 `[테스트]` 글 → 채널에 `[개발계] 문의/건의 새 글`. 화면 오류는 브라우저 콘솔에서 일부러 낸 오류가 Sentry `development`에 들어오고 알림이 오는지 봐요.
+
+2026-12-20 개발계(커밋 e3da7f1) 확인 결과:
+
+| 확인 | 결과 |
+|---|---|
+| `[테스트]` 문의 글 → Slack | `[개발계] 문의/건의 새 글`, 작성자·제목·내용·글 링크 도착. 본문의 `<!channel>`은 글자 그대로 보이고 멘션되지 않음. 확인 뒤 글 삭제 |
+| `[테스트]` 화면 오류 → Sentry → Slack | `aha-web`, environment `development`로 수집, 채널에 `[개발계] 화면 오류` 도착 |
+| 같은 오류 한 번 더 | Sentry 이슈 횟수만 2로 늘고 Slack 알림은 다시 오지 않음 |
+| Sentry에 저장된 내용 | 사용자 id·이메일·이름·IP 없음, 쿠키·머리글 빈 값, 주소에 검색어 없음, 기록(breadcrumb)은 서버 요청만. 첫 이벤트에 IP로 추정한 시·구 위치가 남아 있어 지우는 규칙을 더했고, 그 뒤 이벤트는 위치가 비어 있음. 테스트 이슈는 해결 처리 |
+| 서버 오류 | 개발계에서 일부러 500을 낼 경로가 없어 실제로는 못 봤어요. 서버 SDK가 켜진 채 앱이 정상 응답하는 것과, 테스트(`tests/server/monitoring.test.ts`)로 보내는 내용을 확인했어요 |
 
 ## 7. 남은 확인
 
