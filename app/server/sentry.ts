@@ -41,5 +41,16 @@ export function startSentry(dsn: string, appEnv: string | undefined, transport?:
       // 함수가 응답 뒤 멈추기 전에 보내기를 마친다.
       waitUntil(Sentry.flush(2000));
     },
+    // 느린 요청은 오류가 아니라 경고로 보낸다. 같은 주소는 한 이슈로 묶여서(fingerprint) Slack 알림은 처음 한 번만 온다.
+    captureSlow({ method, route, totalMs, steps }) {
+      Sentry.withScope((scope) => {
+        scope.setLevel('warning');
+        scope.setTag('route', `${method} ${route}`);
+        scope.setFingerprint(['slow-request', method, route]);
+        scope.setContext('timing', { totalMs, ...steps });
+        Sentry.captureMessage(`느린 요청 ${method} ${route}`);
+      });
+      waitUntil(Sentry.flush(2000));
+    },
   };
 }

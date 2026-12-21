@@ -135,7 +135,8 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 /** Sentry 오류 알림. 오류 문구는 Sentry로 보내기 전에 이미 개인정보를 지웠다(monitoringPrivacy.ts). */
 export function sentryMessage(event: SentryAlertEvent): SlackMessage {
   const where = event.platform === 'javascript' ? '화면' : '서버';
-  const heading = `[${STAGE_NAME[stageFromEnvironment(event.environment)]}] ${where} 오류`;
+  const slow = text(event.title).startsWith('느린 요청');
+  const heading = `[${STAGE_NAME[stageFromEnvironment(event.environment)]}] ${slow ? '서버 느림' : `${where} 오류`}`;
   const detail = [clip(text(event.title) || '(제목 없음)', LINE_MAX), text(event.culprit) && `위치: ${clip(text(event.culprit), LINE_MAX)}`]
     .filter(Boolean)
     .join('\n');

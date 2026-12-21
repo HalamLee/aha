@@ -297,3 +297,54 @@ describe('서버 오류 보내기', () => {
     errors.mockRestore();
   });
 });
+
+describe('느린 요청 알림', () => {
+  it('기준을 넘긴 요청은 단계별 시간과 함께 monitor로 넘기고, 응답에 Server-Timing을 단다', async () => {
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const slow: { method: string; route: string; totalMs: number; steps: Record<string, number> }[] = [];
+    const monitor: Monitor = { captureError: () => {}, captureSlow: (where) => slow.push(where) };
+    const world = openApp(pool, { monitor, slowMs: 0 });
+    const response = await world.call('/api/bootstrap');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Server-Timing')).toMatch(/session;dur=[\d.]+.*total;dur=[\d.]+/);
+    expect(slow).toHaveLength(1);
+    expect(slow[0]).toMatchObject({ method: 'GET', route: '/api/bootstrap' });
+    expect(Object.keys(slow[0]!.steps)).toEqual(expect.arrayContaining(['session', 'limit', 'me', 'users', 'board', 'feeds']));
+    const logged = JSON.parse(String(warns.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(logged).toMatchObject({ event: 'slow_request', route: '/api/bootstrap', status: 200 });
+    expect(logged.pool).toEqual({ total: expect.any(Number), idle: expect.any(Number), waiting: expect.any(Number) });
+    warns.mockRestore();
+  });
+
+  it('기준 안의 요청은 알리지 않는다', async () => {
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const slow: unknown[] = [];
+    const monitor: Monitor = { captureError: () => {}, captureSlow: (where) => slow.push(where) };
+    const world = openApp(pool, { monitor, slowMs: 60_000 });
+    await world.call('/api/bootstrap');
+    expect(slow).toEqual([]);
+    expect(warns).not.toHaveBeenCalled();
+    warns.mockRestore();
+  });
+
+  it('Sentry에는 경로 패턴·걸린 시간·단계만 가고 사용자 값은 없다', async () => {
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const bodies: string[] = [];
+    const transport = (options: Parameters<typeof Sentry.createTransport>[0]) =>
+      Sentry.createTransport(options, async (request) => {
+        bodies.push(typeof request.body === 'string' ? request.body : new TextDecoder().decode(request.body));
+        return { statusCode: 200 };
+      });
+    const monitor = startSentry('https://public@o0.ingest.us.sentry.io/0', 'preview', transport);
+    const world = openApp(pool, { monitor, slowMs: 0 });
+    const member = await world.join('hong@example.com', { name: '홍길동' });
+    await world.call('/api/bootstrap', { cookie: member.cookie });
+    await Sentry.flush(2000);
+    const sent = bodies.find((body) => body.includes('느린 요청 GET /api/bootstrap')) ?? '';
+    expect(sent).toContain('느린 요청 GET /api/bootstrap');
+    expect(sent).toContain('"level":"warning"');
+    for (const secret of ['hong@example.com', '홍길동', member.cookie.split('=')[1]!.slice(0, 20)]) expect(sent).not.toContain(secret);
+    await Sentry.close();
+    warns.mockRestore();
+  });
+});
