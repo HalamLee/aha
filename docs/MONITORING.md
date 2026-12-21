@@ -16,7 +16,8 @@
 
 - 데모(`aha-prototype`)는 Sentry가 꺼져 있어요. 조건이 빌드 때 거짓이라 Sentry 코드가 화면 묶음에서 빠지고, 서버는 `/api` 전부 404라 아무것도 보내지 않아요.
 - 개발계(`aha-sesac-dev`, `VITE_APP_ENV=preview`)는 Sentry environment가 `development`, 운영(`VITE_APP_ENV=production`)은 `production`이에요. Slack 알림 머리글이 `[운영]`·`[개발계]`로 나뉘어요.
-- 세션 리플레이·성능 추적·프로파일링은 켜지 않아요.
+- 세션 리플레이·성능 추적(자동 계측)·프로파일링은 켜지 않아요.
+- **느린 요청 알림**(2026-12-21 추가): 요청 하나가 5초(`SLOW_REQUEST_MS`)를 넘으면 ① Vercel 런타임 로그에 `slow_request` JSON 한 줄(경로 패턴·상태·총 시간·단계별 시간·DB 연결 수)을 남기고 ② Sentry에 경고(`느린 요청 GET /api/bootstrap`)를 보내요. 같은 주소는 한 이슈로 묶여서 Slack 알림은 처음 한 번만 와요(Slack 머리글 `[운영] 서버 느림`). 모든 `/api` 응답에는 `Server-Timing` 머리글이 붙어서, 브라우저 개발자 도구 Network > Timing에서 `session`(로그인 확인)·`limit`(요청 횟수 검사)·`me`·`users`·`board`·`feeds`(bootstrap 단계)별 시간을 볼 수 있어요. 시간(ms)과 주소 패턴뿐이고 사용자 값은 없어요. 코드: `app/server/timing.ts`, `app/server/app.ts`(0번 미들웨어).
 
 ## 2. 환경 변수 (이름만, 값은 Vercel에만)
 

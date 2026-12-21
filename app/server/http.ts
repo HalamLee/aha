@@ -4,6 +4,7 @@ import { routePath } from 'hono/route';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Approval, ErrorCode, Role, UserType } from '../src/live/contract.js';
 import { errorCode } from './errorCode.js';
+import type { Timing } from './timing.js';
 
 /** 요청한 사람. 세션에서만 온다(요청 본문의 사용자 ID는 받지 않는다). 로그인하지 않았으면 null */
 export interface Viewer {
@@ -23,7 +24,7 @@ export const isFullMember = (viewer: Viewer | null): boolean =>
   !!viewer && viewer.consented && viewer.approval === 'approved' && viewer.hasProfile;
 
 export interface AppEnv extends Env {
-  Variables: { viewer: Viewer | null };
+  Variables: { viewer: Viewer | null; timing: Timing };
 }
 
 /** 모든 오류의 모양. 화면은 code로 판단하고 message는 개발자가 읽는다. extra에는 field(입력 칸)나 id(겹친 글)를 담는다. */
@@ -42,6 +43,8 @@ export const logError = (c: Context, status: number, error: unknown) =>
 /** 예상하지 못한 서버 오류를 오류 수집 도구(server/sentry.ts)로 보낸다. 주소는 경로 패턴만 넘긴다(실제 주소에는 사용자의 값이 들 수 있다). */
 export interface Monitor {
   captureError(error: unknown, where: { method: string; route: string }): void;
+  /** 오래 걸린 요청. 경로 패턴·걸린 시간·단계별 시간만 넘긴다. */
+  captureSlow?(where: { method: string; route: string; totalMs: number; steps: Record<string, number> }): void;
 }
 
 /** JSON 객체인 본문. 깨졌거나 객체가 아니면 null */

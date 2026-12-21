@@ -24,6 +24,7 @@ import { createAuth, type AuthEnv } from './auth.js';
 import { loadViewer, needAdmin } from './guards.js';
 import { fail, logError, PHOTO_CACHE, type AppEnv, type Monitor } from './http.js';
 import { clientIp, hitLimit } from './rateLimit.js';
+import { serverTiming, startTiming } from './timing.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { bootstrapRoutes } from './routes/bootstrap.js';
@@ -66,6 +67,9 @@ const isFromElsewhere = (c: Context, appUrl: string): boolean =>
   !['same-origin', 'none', undefined].includes(c.req.header('sec-fetch-site')) ||
   ![appUrl, undefined].includes(c.req.header('origin'));
 
+/** 요청 하나가 이만큼 걸리면 느린 요청으로 본다(2026-12-21 운영에서 10초 걸린 요청이 나왔다). */
+export const SLOW_REQUEST_MS = 5000;
+
 export interface AppDeps {
   pool: Pool;
   env: AuthEnv;
@@ -80,13 +84,40 @@ export interface AppDeps {
   stage?: Stage;
   /** Sentry 알림 웹훅 서명 확인용 비밀 값(SENTRY_WEBHOOK_SECRET) */
   sentryHookSecret?: string;
+  /** 이 시간(ms)을 넘긴 요청은 단계별 시간을 로그로 남기고 monitor에 알린다. 기본 5000 */
+  slowMs?: number;
 }
 
-export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor, slack, stage = 'local', sentryHookSecret }: AppDeps): Hono<AppEnv> {
+export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor, slack, stage = 'local', sentryHookSecret, slowMs = SLOW_REQUEST_MS }: AppDeps): Hono<AppEnv> {
   const appUrl = env.APP_URL;
   const auth = createAuth(pool, env);
   const deps: RouteDeps = { pool, auth, appUrl, slack, stage };
   const app = new Hono<AppEnv>();
+
+  // 0. 단계별 시간을 재고, 느린 요청은 알린다. 사용자 값은 남기지 않고 경로 패턴·상태·시간·연결 수만 남긴다.
+  app.use('/api/*', async (c, next) => {
+    const timing = startTiming();
+    c.set('timing', timing);
+    await next();
+    const totalMs = timing.totalMs();
+    const steps = timing.steps();
+    c.header('Server-Timing', serverTiming(steps, totalMs));
+    if (totalMs < slowMs) return;
+    // 이 미들웨어 자신이 아니라 실제로 답한 주소(마지막으로 맞은 것)
+    const route = routePath(c, -1);
+    console.warn(
+      JSON.stringify({
+        event: 'slow_request',
+        method: c.req.method,
+        route,
+        status: c.res.status,
+        totalMs,
+        steps,
+        pool: { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount },
+      }),
+    );
+    monitor?.captureSlow?.({ method: c.req.method, route, totalMs, steps });
+  });
 
   // 1. 저장하지 않게 한다. 사진 주소만 자기 캐시 머리글을 쓴다.
   app.use(async (c, next) => {
@@ -156,6 +187,7 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
     // 검사만 걸려 있고 답할 곳이 없는 주소는 누구에게나 404다.
     if (matchedRoutes(c).every(({ method }) => method === 'ALL')) return c.notFound();
 
+    const timing = c.get('timing');
     const { headers, response: session } = await auth.api.getSession({
       headers: c.req.raw.headers,
       // 다른 사이트가 보낸 조회로 로그인 기간이 늘어나지 않게 한다.
@@ -164,12 +196,14 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
     });
     // 30일 연장과 만료된 쿠키 비우기가 브라우저에도 전해지게 한다.
     for (const cookie of headers.getSetCookie()) c.header('Set-Cookie', cookie, { append: true });
+    timing.mark('session');
     if (!session) {
       c.set('viewer', null);
       return next();
     }
 
     const viewer = await loadViewer(pool, session.user.id);
+    timing.mark('viewer');
     // 세션을 확인한 바로 뒤에 계정이 지워졌다.
     if (!viewer) return fail(c, 401, 'signed_out', 'account was deleted');
     if (viewer.status === 'suspended') {
@@ -195,16 +229,13 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
   app.use('/api/*', async (c, next) => {
     if (!routesOf(c).some((route) => GUEST_LIMITED.includes(route))) return next();
     const viewer = c.get('viewer');
-    if (viewer !== null) {
-      if (!(await hitLimit(pool, `user:${viewer.id}`, USER_LIMIT.max, USER_LIMIT.windowSeconds))) {
-        return fail(c, 429, 'too_many', 'too many requests, try again later');
-      }
-      return next();
-    }
-    const ip = clientIp(c.req.raw, auth.options);
-    if (ip !== null && !(await hitLimit(pool, `guest:${ip}`, GUEST_LIMIT.max, GUEST_LIMIT.windowSeconds))) {
-      return fail(c, 429, 'too_many', 'too many requests, try again later');
-    }
+    const ip = viewer === null ? clientIp(c.req.raw, auth.options) : null;
+    const allowed =
+      viewer !== null
+        ? await hitLimit(pool, `user:${viewer.id}`, USER_LIMIT.max, USER_LIMIT.windowSeconds)
+        : ip === null || (await hitLimit(pool, `guest:${ip}`, GUEST_LIMIT.max, GUEST_LIMIT.windowSeconds));
+    c.get('timing').mark('limit');
+    if (!allowed) return fail(c, 429, 'too_many', 'too many requests, try again later');
     return next();
   });
 
