@@ -1,0 +1,42 @@
+name: main PR은 dev 병합 확인
+
+# main으로 향하는 PR의 마지막 커밋이 dev에 이미 병합돼 있어야 통과해요(개발계에서 먼저 확인했다는 뜻).
+# 바뀐 파일이 전부 AGENTS.md·CLAUDE.md·docs/ 아래면 문서 변경이라 건너뛰어요.
+# dev에 나중에 병합했다면 PR 화면에서 이 검사를 다시 실행하세요. 병합 방식은 merge commit만 써서 커밋이 dev 기록에 그대로 남아요.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  require-dev-merge:
+    name: dev 병합 확인
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: PR 마지막 커밋이 dev에 있는지 확인
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -eu
+          git fetch --no-tags origin "+refs/heads/dev:refs/remotes/origin/dev" "+refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}"
+          files="$(git diff --name-only "origin/${BASE_BRANCH}...${HEAD_SHA}")"
+          if [ -z "$files" ]; then echo "::notice::바뀐 파일이 없어 건너뜀"; exit 0; fi
+          if ! printf '%s\n' "$files" | grep -Evx 'AGENTS\.md|CLAUDE\.md|docs/.+' >/dev/null; then
+            echo "::notice::문서 변경(AGENTS.md·CLAUDE.md·docs/)만 있어 dev 병합 확인을 건너뜀"
+            exit 0
+          fi
+          if git merge-base --is-ancestor "$HEAD_SHA" origin/dev; then
+            echo "PR 마지막 커밋 ${HEAD_SHA:0:7}이 dev에 병합돼 있어요."
+            exit 0
+          fi
+          echo "::error::이 PR의 마지막 커밋(${HEAD_SHA:0:7})이 dev에 병합돼 있지 않아요. 작업 브랜치를 dev에 병합해 개발계에서 확인한 뒤, 이 검사를 다시 실행하세요."
+          exit 1

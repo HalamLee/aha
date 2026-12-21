@@ -76,7 +76,6 @@ describe('브랜치 push → 이슈 댓글', () => {
       syncPush(push('refs/heads/AHA-46', [commit(1, 'a')], { deleted: true }), env, fetchImpl),
       syncPush(push('refs/heads/AHA-46', []), env, fetchImpl),
       syncPush(push('refs/heads/docs-release-flow', [commit(1, 'docs: 정리')]), env, fetchImpl),
-      syncPush(push('refs/heads/main', [commit(1, 'feat(AHA-46): x')]), env, fetchImpl),
       syncPush(push('refs/tags/v1', [commit(1, 'feat(AHA-46): x')]), env, fetchImpl),
     ]);
     expect(calls).toHaveLength(0);
@@ -99,6 +98,34 @@ describe('브랜치 push → 이슈 댓글', () => {
   });
 });
 
+describe('main push → 이슈 본문 "운영 반영"', () => {
+  const prMerge = (n: number) => commit(n, 'Merge pull request #17 from HalamLee/AHA-46\n\nAHA-46 제목');
+  it('PR 병합 push를 "운영 반영" 구역으로 기존 본문 아래 구분선 뒤에 붙이고, 개발계 구역은 건드리지 않는다', async () => {
+    const dev: AdfNode[] = [{ type: 'heading', attrs: { level: 3 }, content: [{ type: 'text', text: '개발계 반영' }] }, userPara, { type: 'rule' }];
+    const { fetchImpl, calls } = jiraStub({ description: doc(userPara, { type: 'rule' }, ...dev) });
+    const result = await syncPush(push('refs/heads/main', [commit(1, 'feat(AHA-46): 기능'), prMerge(2)]), env, fetchImpl);
+    expect(result).toMatchObject({ kind: 'prod', updated: ['AHA-46'] });
+    expect(methods(calls)).toEqual(['GET', 'PUT']);
+    const next = calls[1]!.body!.fields!.description;
+    expect(next.content.filter((n) => n.type === 'heading').map(textOf)).toEqual(['개발계 반영', '운영 반영']);
+    expect(next.content.slice(0, 5)).toEqual(doc(userPara, { type: 'rule' }, ...dev).content.slice(0, 5));
+    const section = next.content.slice(5).map(textOf).join('\n');
+    expect(section).toContain('main 커밋: ');
+    expect(section).toContain('병합된 브랜치: AHA-46');
+    expect(section).toContain('https://aha-sesac.vercel.app');
+  });
+  it('다시 push하면 운영 구역만 최신으로 바뀐다', async () => {
+    const first = jiraStub({ description: doc(userPara) });
+    await syncPush(push('refs/heads/main', [prMerge(1)]), env, first.fetchImpl);
+    const second = jiraStub({ description: first.calls[1]!.body!.fields!.description });
+    await syncPush(push('refs/heads/main', [prMerge(5)]), env, second.fetchImpl);
+    const final = second.calls[1]!.body!.fields!.description;
+    expect(final.content.filter((n) => n.type === 'heading').map(textOf)).toEqual(['운영 반영']);
+    expect(JSON.stringify(final)).toContain(sha(5));
+    expect(JSON.stringify(final)).not.toContain(`/commit/${sha(1)}"`);
+  });
+});
+
 describe('dev push → 이슈 본문 "개발계 반영"', () => {
   const merge = (n: number, branch = 'AHA-44') => commit(n, `Merge branch '${branch}' into dev`);
 
@@ -117,8 +144,9 @@ describe('dev push → 이슈 본문 "개발계 반영"', () => {
     expect(calls[0]!.url).toBe('https://jira.example/rest/api/3/issue/AHA-44?fields=description');
     const next = calls[1]!.body!.fields!.description;
     expect(next.content[0]).toEqual(userPara);
-    expect(next.content[1]).toMatchObject({ type: 'heading', attrs: { level: 3 } });
-    expect(textOf(next.content[1]!)).toBe('개발계 반영');
+    expect(next.content[1]).toEqual({ type: 'rule' }); // 기존 본문과 구역 사이 구분선
+    expect(next.content[2]).toMatchObject({ type: 'heading', attrs: { level: 3 } });
+    expect(textOf(next.content[2]!)).toBe('개발계 반영');
     expect(next.content.at(-1)).toEqual({ type: 'rule' });
     const section = next.content.slice(1).map(textOf).join('\n');
     expect(section).toContain('반영 시각: 2026');
@@ -141,7 +169,7 @@ describe('dev push → 이슈 본문 "개발계 반영"', () => {
     const final = second.calls[1]!.body!.fields!.description;
     const heads = final.content.filter((n) => n.type === 'heading').map(textOf);
     expect(heads).toEqual(['PR #12 · AHA-44 제목', '개발계 반영']);
-    expect(final.content.filter((n) => n.type === 'rule')).toHaveLength(2);
+    expect(final.content.filter((n) => n.type === 'rule')).toHaveLength(3); // 기존 본문 뒤 구분선 + 구역 끝줄 2개
     expect(JSON.stringify(final)).toContain(sha(6));
     expect(JSON.stringify(final)).not.toContain(`/commit/${sha(1)}"`);
     expect(final.content[0]).toEqual(userPara);

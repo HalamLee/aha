@@ -73,6 +73,7 @@ describe('구역 만들기와 덮어쓰기', () => {
     const heads = updated.content.filter((n) => n.type === 'heading' && n.attrs?.level === 3).map(textOf);
     expect(heads).toEqual(['PR #12 · AHA-40 제목 수정', 'PR #13 · AHA-40 다른 PR']);
     expect(updated.content[0]).toEqual(userPara);
+    expect(updated.content[1]).toEqual({ type: 'rule' }); // 기존 본문과 PR 구역 사이 구분선
     expect(JSON.stringify(updated)).not.toContain('첫째');
     expect(applyBlock(updated, 12, buildBlock(pr({ title: 'AHA-40 제목 수정', body: '새 본문' })))).toEqual(updated); // 멱등
     expect(applyBlock(null, 5, buildBlock(pr({ number: 5 }))).content[0]).toMatchObject({ type: 'heading' });
@@ -101,7 +102,8 @@ describe('Jira 호출', () => {
     expect(result.updated).toEqual(['AHA-40']);
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['GET https://jira.example/rest/api/3/issue/AHA-40?fields=description', 'PUT https://jira.example/rest/api/3/issue/AHA-40']);
     expect(calls[1]!.body!.fields.description.content[0]).toEqual(userPara);
-    expect(textOf(calls[1]!.body!.fields.description.content[1]!)).toContain('PR #12');
+    expect(calls[1]!.body!.fields.description.content[1]).toEqual({ type: 'rule' });
+    expect(textOf(calls[1]!.body!.fields.description.content[2]!)).toContain('PR #12');
     const headers = (fetchImpl as unknown as { mock: { calls: [unknown, RequestInit][] } }).mock.calls[0]![1].headers as Record<string, string>;
     expect(headers.authorization).toBe(`Basic ${Buffer.from('a@b.c:tok').toString('base64')}`);
   });

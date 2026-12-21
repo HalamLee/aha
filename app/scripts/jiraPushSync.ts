@@ -5,6 +5,7 @@
  * - dev 브랜치에 push하면: 병합된 작업 브랜치의 이슈 본문 끝 "개발계 반영" 구역을 넣거나 갱신한다(이슈마다 하나).
  *   이슈 번호는 dev 병합 커밋 메시지("Merge branch 'AHA-44' into dev" 등)와 push된 커밋 제목에서 찾는다.
  *   이 구역은 "PR #N · " 구역과 별개라 서로 덮어쓰지 않는다. 구역은 제목부터 다음 가로줄까지다.
+ * - main 브랜치에 push하면(PR 병합): 같은 방식으로 "운영 반영" 구역을 넣거나 갱신한다(이슈마다 하나).
  * 공통 함수는 jiraPrSync.ts에서 가져온다. 설치 없이 node로 바로 돈다(Node 24).
  */
 import { readFileSync } from 'node:fs';
@@ -30,6 +31,14 @@ const COMMENT_MAX = 20;
 const DEV_COMMITS_MAX = 10;
 const ZERO = /^0+$/;
 const HEADING_DEV = '개발계 반영';
+const PROD_BRANCH = 'main';
+const PROD_URL = 'https://aha-sesac.vercel.app';
+const HEADING_PROD = '운영 반영';
+
+/** 배포 구역 하나의 이름표. 개발계(dev)와 운영(main)이 같은 틀을 쓴다. */
+interface DeployTarget { heading: string; branch: string; siteLabel: string; siteUrl: string }
+const DEV_TARGET: DeployTarget = { heading: HEADING_DEV, branch: DEV_BRANCH, siteLabel: '개발계', siteUrl: DEV_URL };
+const PROD_TARGET: DeployTarget = { heading: HEADING_PROD, branch: PROD_BRANCH, siteLabel: '운영', siteUrl: PROD_URL };
 
 const bold = (t: string): AdfNode => text(t, [{ type: 'strong' }]);
 const title = (c: PushCommit): string => c.message.split('\n')[0]!.trim();
@@ -119,8 +128,8 @@ function mergedBranches(event: PushEvent, key: string): string[] {
   return [...new Set(names.filter((n) => issueKeys({ title: '', head: { ref: n } }, [key.split('-')[0]!]).includes(key)))];
 }
 
-/** 이 이슈의 "개발계 반영" 구역. */
-export function buildDevBlock(event: PushEvent, key: string): AdfNode[] {
+/** 이 이슈의 배포 구역("개발계 반영"·"운영 반영"). */
+function buildDeployBlock(event: PushEvent, key: string, target: DeployTarget): AdfNode[] {
   const all = event.commits ?? [];
   const related = all.filter((c) => title(c).toUpperCase().includes(key));
   const recent = (related.length ? related : all).slice(-DEV_COMMITS_MAX);
@@ -129,12 +138,12 @@ export function buildDevBlock(event: PushEvent, key: string): AdfNode[] {
   const branches = mergedBranches(event, key);
   const meta: AdfNode[] = [
     bold('반영 시각: '), text(kst(when)), { type: 'hardBreak' },
-    bold('dev 커밋: '), head ? commitLink(event, head) : text(event.after.slice(0, 7), [link(`${event.repository.html_url}/commit/${event.after}`)]), { type: 'hardBreak' },
+    bold(`${target.branch} 커밋: `), head ? commitLink(event, head) : text(event.after.slice(0, 7), [link(`${event.repository.html_url}/commit/${event.after}`)]), { type: 'hardBreak' },
     bold('병합된 브랜치: '), text(branches.length ? branches.join(', ') : '(병합 커밋 메시지에서 찾지 못함)'), { type: 'hardBreak' },
-    bold('개발계: '), text(DEV_URL, [link(DEV_URL)]),
+    bold(`${target.siteLabel}: `), text(target.siteUrl, [link(target.siteUrl)]),
   ];
   return [
-    { type: 'heading', attrs: { level: 3 }, content: [text(HEADING_DEV)] },
+    { type: 'heading', attrs: { level: 3 }, content: [text(target.heading)] },
     para(meta),
     para([text('배포는 빌드 후 몇 분 걸려요(성공 여부는 GitHub·Vercel에서 확인).', [{ type: 'em' }])]),
     ...(recent.length ? [para([bold(`최근 커밋 ${recent.length}개`)]), { type: 'bulletList', content: recent.map((c) => commitItem(event, c)) }] : []),
@@ -142,18 +151,24 @@ export function buildDevBlock(event: PushEvent, key: string): AdfNode[] {
   ];
 }
 
-/** dev push를 이슈 본문에 반영한다. 이슈가 없거나 권한이 없으면 건너뛰고, 그 밖의 오류는 던진다. */
-export async function syncDevPush(event: PushEvent, env: SyncEnv, fetchImpl: typeof fetch = fetch): Promise<SyncResult> {
+/** 이 이슈의 "개발계 반영" 구역. */
+export const buildDevBlock = (event: PushEvent, key: string): AdfNode[] => buildDeployBlock(event, key, DEV_TARGET);
+
+/** 이 이슈의 "운영 반영" 구역. */
+export const buildProdBlock = (event: PushEvent, key: string): AdfNode[] => buildDeployBlock(event, key, PROD_TARGET);
+
+/** dev·main push를 이슈 본문 구역에 반영한다. 이슈가 없거나 권한이 없으면 건너뛰고, 그 밖의 오류는 던진다. */
+async function syncDeployPush(event: PushEvent, env: SyncEnv, fetchImpl: typeof fetch, target: DeployTarget): Promise<SyncResult> {
   const result: SyncResult = { updated: [], skipped: [] };
   if (event.deleted) { result.skipped.push({ key: '-', reason: '브랜치 삭제' }); return result; }
   const keys = devIssueKeys(event, env.projects);
-  if (!keys.length) { result.skipped.push({ key: '-', reason: 'dev 병합 메시지·커밋 제목에 이슈 번호가 없음' }); return result; }
+  if (!keys.length) { result.skipped.push({ key: '-', reason: `${target.branch} 병합 메시지·커밋 제목에 이슈 번호가 없음` }); return result; }
   for (const key of keys) {
     const got = await jiraRequest(env, fetchImpl, 'GET', `issue/${key}?fields=description`);
     if (got.status === 404 || got.status === 400) { result.skipped.push({ key, reason: `이슈를 찾지 못함(${got.status})` }); continue; }
     if (!got.ok) throw new Error(`Jira 조회 실패 ${key}: ${got.status}`);
     const current = ((await got.json()) as { fields?: { description?: AdfDoc | null } }).fields?.description ?? null;
-    const next = replaceSection(current, HEADING_DEV, buildDevBlock(event, key));
+    const next = replaceSection(current, target.heading, buildDeployBlock(event, key, target));
     if (env.dryRun) { console.log(JSON.stringify({ key, description: next }, null, 2)); result.updated.push(key); continue; }
     const put = await jiraRequest(env, fetchImpl, 'PUT', `issue/${key}`, { fields: { description: next } });
     if (put.status === 404 || put.status === 400) { result.skipped.push({ key, reason: `본문을 고치지 못함(${put.status})` }); continue; }
@@ -163,10 +178,14 @@ export async function syncDevPush(event: PushEvent, env: SyncEnv, fetchImpl: typ
   return result;
 }
 
-/** push 이벤트 하나를 처리한다. dev는 본문 구역, 이슈 번호 브랜치는 댓글, main·그 밖은 건너뛴다. */
-export async function syncPush(event: PushEvent, env: SyncEnv, fetchImpl: typeof fetch = fetch): Promise<SyncResult & { kind: 'dev' | 'branch' | 'none' }> {
+export const syncDevPush = (event: PushEvent, env: SyncEnv, fetchImpl: typeof fetch = fetch): Promise<SyncResult> => syncDeployPush(event, env, fetchImpl, DEV_TARGET);
+export const syncProdPush = (event: PushEvent, env: SyncEnv, fetchImpl: typeof fetch = fetch): Promise<SyncResult> => syncDeployPush(event, env, fetchImpl, PROD_TARGET);
+
+/** push 이벤트 하나를 처리한다. dev는 "개발계 반영", main은 "운영 반영" 본문 구역, 이슈 번호 브랜치는 댓글, 그 밖은 건너뛴다. */
+export async function syncPush(event: PushEvent, env: SyncEnv, fetchImpl: typeof fetch = fetch): Promise<SyncResult & { kind: 'dev' | 'prod' | 'branch' | 'none' }> {
   const branch = event.ref.replace(/^refs\/heads\//, '');
-  if (!event.ref.startsWith('refs/heads/') || branch === 'main') return { kind: 'none', updated: [], skipped: [{ key: '-', reason: `${event.ref}는 기록 대상이 아님` }] };
+  if (!event.ref.startsWith('refs/heads/')) return { kind: 'none', updated: [], skipped: [{ key: '-', reason: `${event.ref}는 기록 대상이 아님` }] };
+  if (branch === PROD_BRANCH) return { kind: 'prod', ...(await syncProdPush(event, env, fetchImpl)) };
   if (branch === DEV_BRANCH) return { kind: 'dev', ...(await syncDevPush(event, env, fetchImpl)) };
   return { kind: 'branch', ...(await syncBranchPush(event, env, fetchImpl)) };
 }
@@ -182,7 +201,7 @@ async function main(): Promise<void> {
   const env: SyncEnv = { baseUrl: JIRA_BASE_URL.replace(/\/+$/, ''), email: JIRA_EMAIL, token: JIRA_API_TOKEN, projects: (JIRA_PROJECT_KEYS || 'AHA').split(',').map((s) => s.trim()).filter(Boolean), dryRun: JIRA_DRY_RUN === '1' };
   const r = await syncPush(event, env);
   for (const s of r.skipped) console.log(`::notice::건너뜀 ${s.key}: ${s.reason}`);
-  console.log(`Jira ${r.kind === 'dev' ? '본문 "개발계 반영"' : '댓글'} 반영: ${r.updated.length ? r.updated.join(', ') : '없음'} (${event.ref})`);
+  console.log(`Jira ${r.kind === 'dev' ? '본문 "개발계 반영"' : r.kind === 'prod' ? '본문 "운영 반영"' : '댓글'} 반영: ${r.updated.length ? r.updated.join(', ') : '없음'} (${event.ref})`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
