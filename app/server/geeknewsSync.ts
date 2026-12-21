@@ -5,6 +5,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { jobSchema, newsColumns, newsSchema, saveJobRow } from './routes/admin.js';
@@ -17,6 +18,8 @@ export const MAX_ITEMS = 50;
 /** 채용·뉴스레터는 본문이 길어서 한 번에 이만큼씩만 보낸다(받는 쪽 본문 한도 때문) */
 export const CHUNK_ITEMS = 5;
 const MAX_AGE_MS = 5 * 60_000;
+/** 받는 본문의 한도. 뉴스레터·채용공고 5건(본문 각 20,000자)을 담고도 남는 크기 */
+export const MAX_BODY_BYTES = 512 * 1024;
 
 export const sign = (secret: string, timestamp: string, body: string): string =>
   createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
@@ -61,7 +64,7 @@ export interface PublishResult { inserted: number; skipped: number }
 /** 운영이 받는 쪽. 운영 주소(PRODUCTION_URL)이고 비밀 키가 있을 때만 켜지고, 아니면 모두 404다. */
 export function syncReceiver(pool: Pool, appUrl: string, secret: string | undefined): Hono {
   const app = new Hono();
-  app.post(SYNC_PATH, async (c) => {
+  app.post(SYNC_PATH, bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: { code: 'too_long', message: 'request body is too large' } }, 413) }), async (c) => {
     const notFound = () => c.json({ error: { code: 'not_found', message: 'not found' } }, 404);
     if (appUrl !== PRODUCTION_URL || !secret?.trim()) return notFound();
     const raw = await c.req.text();

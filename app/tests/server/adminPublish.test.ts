@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../../server/app.js';
 import { DEVELOPMENT_URL } from '../../server/collect/geeknews.js';
-import { PRODUCTION_URL, syncReceiver } from '../../server/geeknewsSync.js';
+import { PRODUCTION_URL, SYNC_PATH, sign, syncReceiver } from '../../server/geeknewsSync.js';
 import { adminPublishRoutes } from '../../server/routes/adminPublish.js';
 import type { RouteDeps } from '../../server/routes/deps.js';
-import { emptyTables, openTestDb } from './helpers.js';
+import { emptyTables, openTestDb, testEnv } from './helpers.js';
 
 // 개발계에서 올린 채용공고·뉴스레터를 운영계로 게시하고, 운영에 올라갔는지 확인한다(개발계 DB·운영 DB 두 개로 시험).
 const SECRET = 'test-publish-secret-0123456789';
@@ -109,5 +110,33 @@ describe('안전장치', () => {
     const down = devApp({ fetchImpl: async () => { throw new Error('network'); } });
     expect((await post(down, '/api/admin/publish/job', { ids: [id] })).status).toBe(503);
     expect((await post(down, '/api/admin/publish/status', { kind: 'job', ids: [id] })).status).toBe(503);
+  });
+});
+
+describe('운영 서버 전체(Origin 검사 포함)를 거쳐도 받는다', () => {
+  // 개발계 서버는 브라우저가 아니라서 Origin 머리글이 없다. 받기 주소는 로그인·Origin이 아니라 서명으로만 확인한다.
+  const full = () => createApp({ pool: prod, env: { ...testEnv, APP_URL: PRODUCTION_URL }, publishSecret: SECRET });
+  const send = (body: string, headers: Record<string, string>) => full().request(SYNC_PATH, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
+  const signed = (body: string, secret = SECRET) => { const ts = String(Date.now()); return { 'x-sync-timestamp': ts, 'x-sync-signature': sign(secret, ts, body) }; };
+
+  it('Origin 없이 서명이 맞으면 처리한다', async () => {
+    const body = JSON.stringify({ action: 'check', urlKeys: ['https://example.com/x'] });
+    const res = await send(body, signed(body));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ existing: [] });
+  });
+  it('서명이 틀리면 forbidden이고, 너무 큰 본문은 413이다', async () => {
+    const body = JSON.stringify({ action: 'check', urlKeys: [] });
+    const bad = await send(body, signed(body, '틀린 키'));
+    expect(bad.status).toBe(403);
+    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe('forbidden');
+    const big = JSON.stringify({ action: 'check', urlKeys: [], pad: 'x'.repeat(600 * 1024) });
+    expect((await send(big, signed(big))).status).toBe(413);
+  });
+  it('개발계가 운영 전체 앱으로 채용공고를 올린다', async () => {
+    const id = await addJob('https://example.com/job/full');
+    const viaFull: typeof fetch = async (input, init) => full().request(new URL(String(input)).pathname, init as RequestInit);
+    const res = await post(devApp({ fetchImpl: viaFull }), '/api/admin/publish/job', { ids: [id] });
+    expect(await res.json()).toEqual({ inserted: 1, skipped: 0, failed: 0 });
   });
 });
