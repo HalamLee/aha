@@ -116,7 +116,7 @@ const newsSchemaFor = <P extends readonly [string, ...string[]]>(platforms: P) =
     .strictObject({
       platform: z.enum(platforms),
       platformEtc: optionalText(20),
-      category: z.enum(['fintech', 'pm', 'dev']),
+      category: z.enum(['fintech', 'pm', 'dev', 'ai']),
       outlet: text(1, 30),
       title: text(2, 100),
       url: httpUrl,

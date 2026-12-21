@@ -26,7 +26,7 @@ export type HeartTarget = 'post' | 'comment'
 export type ScrapTarget = 'post' | 'job' | 'news'
 export type JobPlatform = 'wanted' | 'saramin' | 'jobkorea' | 'remember' | 'rocketpunch' | 'jumpit' | 'company' | 'etc'
 export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'yozm' | 'etc'
-export type NewsCategory = 'fintech' | 'pm' | 'dev'
+export type NewsCategory = 'fintech' | 'pm' | 'dev' | 'ai'
 
 // ── 오류 ────────────────────────────────────────────────
 

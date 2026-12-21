@@ -86,6 +86,12 @@ describe('운영 받기 주소', () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ platform: 'geeknews', category: 'dev', outlet: 'GeekNews', hidden: false, url_key: 'https://news.hada.io/topic?id=1' });
   });
+  it('분류를 함께 보내면 그대로 저장하고, 모르는 분류는 400이다', async () => {
+    const res = await send(receiver(), { action: 'publish', items: [{ ...item('1'), category: 'ai' }, { ...item('2'), category: 'dev' }, item('3')] });
+    expect(await res.json()).toEqual({ inserted: 3, skipped: 0 });
+    expect((await prod.query('select url_key, category from news order by url_key')).rows.map((r) => r.category)).toEqual(['ai', 'dev', 'dev']);
+    expect((await send(receiver(), { action: 'publish', items: [{ ...item('4'), category: 'pm' }] })).status).toBe(400);
+  });
   it('이미 있는 주소를 알려 준다(숨긴 글 포함)', async () => {
     await send(receiver(), { action: 'publish', items: [item('1')] });
     await prod.query('update news set hidden = true');
@@ -164,6 +170,15 @@ describe('개발계 → 운영 게시', () => {
     expect(res.status).toBe(200);
     const { items } = (await res.json()) as { items: { url: string }[] };
     expect(items.map((i) => i.url)).toEqual(['https://news.hada.io/topic?id=2']);
+  });
+  it('개발계에서 ai로 분류된 글은 ai로 운영에 올린다', async () => {
+    await seedDev('1', '2');
+    await dev.query("update news set category = 'ai' where external_id like '%id=2'");
+    const ids = (await dev.query<{ id: string }>('select id from news')).rows.map((r) => r.id);
+    expect((await post(devApp(), '/api/admin/geeknews/publish', { ids })).status).toBe(200);
+    expect((await prod.query('select url_key, category from news order by url_key')).rows).toEqual([
+      { url_key: 'https://news.hada.io/topic?id=1', category: 'dev' }, { url_key: 'https://news.hada.io/topic?id=2', category: 'ai' },
+    ]);
   });
   it('고른 글만 운영에 올리고, 내용은 개발계 DB에서 읽는다', async () => {
     await seedDev('1', '2');
