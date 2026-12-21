@@ -732,3 +732,8 @@ tr.is-focus td { animation: row-focus 2.8s ease-out; }
 .list-table tbody tr { cursor: pointer; }
 .list-table tbody tr:hover { background: var(--gray-50); }
 .list-table tr.closed td, .list-table tr.closed td.t a { color: var(--color-text-muted); }
+
+/* 채용·소식 관리 표: 넓게 펴고, 줄바꿈 없이 표 안에서 가로로 스크롤해요 */
+.container.admin-wide { max-width: 1600px; }
+.data-table.nowrap { min-width: 1100px; }
+.data-table.nowrap th, .data-table.nowrap td { white-space: nowrap; }

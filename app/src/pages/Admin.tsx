@@ -27,7 +27,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
     <a href={`${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
   )
   return (
-    <div className="container page">
+    <div className={`container page${/^\/admin\/(jobs|news)\/?$/.test(path) ? ' admin-wide' : ''}`}>
       <div className="admin">
         <nav className="admin-nav" aria-label="관리자 메뉴">
           <p className="cap">관리자</p>
@@ -203,7 +203,7 @@ function JobsAdmin() {
   return (
     <>
       <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
-      <div className="table-scroll"><table className="data-table">
+      <div className="table-scroll"><table className="data-table nowrap">
         <thead><tr><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><th>등록 시각</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
@@ -236,12 +236,12 @@ function NewsAdmin() {
   return (
     <>
       <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
-      <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행일</th><th>플랫폼</th><th>상태</th><th /></tr></thead>
+      <div className="table-scroll"><table className="data-table nowrap">
+        <thead><tr><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
           <tr key={n.id} className={n.hidden ? 'hidden-row' : ''}>
             <td className="t">{n.title}</td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
-            <td>{dateOnly(n.publishedAt)}</td>
+            <td>{stampTime(n.publishedAt)}</td>
             <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
             <td style={{ whiteSpace: 'nowrap' }}>
