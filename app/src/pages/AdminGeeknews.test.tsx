@@ -20,6 +20,7 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); box = document.
 afterEach(async () => { await settle(async () => root.unmount()); box.remove(); vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 it('운영에서는 서버를 부르지 않고 개발계에서 하라는 안내만 보여요', async () => {
+  vi.stubEnv('VITE_APP_ENV', '') // 개발계 빌드(VITE_APP_ENV=preview)에서 돌려도 운영 상황으로 시험해요
   const fetchMock = vi.fn()
   vi.stubGlobal('fetch', fetchMock)
   await render()
