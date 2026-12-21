@@ -12,6 +12,7 @@
 | 서버 오류 수집 | 실제 모드 + `SENTRY_DSN`이 있을 때. `app.onError`로 온 500 오류만 | Sentry | `app/server/sentry.ts`, `app/server/app.ts` |
 | 오류 Slack 알림 | Sentry 알림 규칙 → 우리 서버 `POST /api/hooks/sentry` → Slack 수신 웹훅 | Slack 채널 | `app/server/routes/hooks.ts`, `app/server/alerts.ts` |
 | 문의/건의 새 글 알림 | `category = 'ask'` 글이 새로 저장되면(두 번 누른 같은 글은 빼고) | Slack 채널 | `app/server/routes/posts.ts`, `app/server/alerts.ts` |
+| 문의/건의 Jira CS 이슈 | `category = 'ask'` 글이 새로 저장되면 Slack 알림과 같은 때. 개발계는 제목 앞에 `[개발계 테스트]` | Jira 프로젝트 `AHA`의 업무 유형 `CS`(요약=글 제목, 설명=작성자·글 링크·본문 글자. 이메일 없음). 진행 중인 스프린트가 있으면 거기에 넣어요 | `app/server/jira.ts`, `app/server/routes/posts.ts` |
 | 가입 알림 | 가입 동의를 마치거나(수강생·강사·매니저), 거절 뒤 구분을 다시 고르면 | Slack 채널(이름·이메일·구분·승인 화면 또는 회원 관리 링크) | `app/server/routes/me.ts`, `app/server/alerts.ts` |
 
 - 데모(`aha-prototype`)는 Sentry가 꺼져 있어요. 조건이 빌드 때 거짓이라 Sentry 코드가 화면 묶음에서 빠지고, 서버는 `/api` 전부 404라 아무것도 보내지 않아요.
@@ -26,6 +27,11 @@
 | `VITE_SENTRY_DSN` | 브라우저에 공개(DSN은 비밀이 아니에요) | `aha-sesac`, `aha-sesac-dev`의 Production | 화면 오류를 보낼 Sentry 주소 |
 | `SENTRY_DSN` | 서버 전용 | 같음 | 서버 오류를 보낼 Sentry 주소 |
 | `SENTRY_WEBHOOK_SECRET` | **비밀** | 같음 | Sentry 내부 연동(Internal Integration)의 Client Secret. 알림 웹훅 서명 확인용. 없으면 `/api/hooks/sentry`는 404 |
+| `JIRA_BASE_URL` | 서버 전용 | 같음 | Jira 사이트 주소(`https://…atlassian.net`). `JIRA_EMAIL`·`JIRA_API_TOKEN`과 함께 모두 있어야 Jira 이슈를 만들어요 |
+| `JIRA_EMAIL` | **비밀** | 같음 | 이슈를 만들 Atlassian 계정 이메일(API 토큰의 주인) |
+| `JIRA_API_TOKEN` | **비밀** | 같음 | Atlassian API 토큰. 이슈 생성에만 쓰며 로그·오류에 남기지 않아요. 만료일 전에 다시 발급해야 해요 |
+| `JIRA_PROJECT_KEY` | 서버 전용 | 같음 | 이슈를 만들 프로젝트 키. 없으면 `AHA` |
+| `JIRA_BOARD_ID` | 서버 전용 | 같음 | 스크럼 보드 번호(`AHA`는 1). 있으면 진행 중인 스프린트에 넣어 이슈가 보드의 "해야 할 일"에 생겨요. 진행 중인 스프린트가 없으면 백로그로 만들어져요 |
 | `SLACK_WEBHOOK_URL` | **비밀** | 같음 | Slack 수신 웹훅 주소. 없으면 Slack 알림을 보내지 않아요 |
 
 - 넷 다 없어도 앱은 켜져요. 그 기능만 꺼져요(`app/api/index.ts`).

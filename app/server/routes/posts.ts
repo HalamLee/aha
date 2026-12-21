@@ -6,7 +6,8 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { cleanText, hasHiddenChar } from '../../src/lib/textRules.js';
-import { askMessage, notifyLater } from '../alerts.js';
+import { askMessage, notifyLater, type AskPost } from '../alerts.js';
+import { createCsLater, csIssue } from '../jira.js';
 import { needConsent, needProfile, viewerOf } from '../guards.js';
 import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadPost } from '../load/board.js';
@@ -69,7 +70,7 @@ function checkBody(c: Context<AppEnv>, raw: string): BodyCheck {
   return { ok: true, html, length };
 }
 
-export function postRoutes({ pool, appUrl, slack, stage }: RouteDeps): Hono<AppEnv> {
+export function postRoutes({ pool, appUrl, slack, jira, stage }: RouteDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   app.post('/posts', needProfile, async (c) => {
@@ -108,16 +109,20 @@ export function postRoutes({ pool, appUrl, slack, stage }: RouteDeps): Hono<AppE
       return { id: made.rows[0]!.id, created: true };
     });
     if (result === null) return fail(c, 429, 'too_many', 'too many posts, try again later');
-    // 문의/건의 새 글은 운영진 Slack 채널에 알린다. 응답 뒤에 보내서 Slack이 느리거나 실패해도 글 등록은 그대로 성공한다.
+    // 문의/건의 새 글은 운영진 Slack 채널에 알리고 Jira CS 이슈로도 만든다. 응답 뒤에 보내서 둘이 느리거나 실패해도 글 등록은 그대로 성공한다.
     if (result.created && category === 'ask') {
       const { id } = result;
-      notifyLater(slack, 'ask', async () => {
-        // 화면과 같은 이름: 관리자 모드 글은 "관리자"(src/store/selectors.ts ADMIN_NAME), 아니면 프로필 이름
-        const name = asAdmin
-          ? '관리자'
-          : (await pool.query<{ name: string }>('select name from profile where user_id = $1', [viewer.id])).rows[0]?.name;
-        return askMessage(stage, appUrl, { id, title, body: body.html, authorName: name ?? '프로필 등록 전' });
-      });
+      // 화면과 같은 이름: 관리자 모드 글은 "관리자"(src/store/selectors.ts ADMIN_NAME), 아니면 프로필 이름. Slack·Jira가 한 번만 조회한다.
+      let cached: Promise<AskPost> | undefined;
+      const askPost = (): Promise<AskPost> =>
+        (cached ??= (async () => {
+          const name = asAdmin
+            ? '관리자'
+            : (await pool.query<{ name: string }>('select name from profile where user_id = $1', [viewer.id])).rows[0]?.name;
+          return { id, title, body: body.html, authorName: name ?? '프로필 등록 전' };
+        })());
+      notifyLater(slack, 'ask', async () => askMessage(stage, appUrl, await askPost()));
+      createCsLater(jira, 'ask', async () => csIssue(stage, appUrl, await askPost()));
     }
     return c.json({ post: await loadPost(pool, viewer, result.id) });
   });
