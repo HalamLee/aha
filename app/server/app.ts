@@ -15,7 +15,8 @@
  */
 import { Hono, type Context } from 'hono';
 import { timingSafeEqual } from 'node:crypto';
-import { collectGeekNews, DEVELOPMENT_URL } from './collect/geeknews.js';
+import { collectAll } from './collect/all.js';
+import { DEVELOPMENT_URL } from './collect/geeknews.js';
 import { bodyLimit } from 'hono/body-limit';
 import { matchedRoutes, routePath } from 'hono/route';
 import type { Pool } from 'pg';
@@ -186,7 +187,7 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
       return c.json({ error: { code: 'unauthorized' } }, 401);
     }
     try {
-      const result = await collectGeekNews(pool);
+      const result = await collectAll(pool);
       console.info(JSON.stringify({ event: 'geeknews_collected', ...result }));
       return c.json({ ok: true, ...result });
     } catch {

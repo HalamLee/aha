@@ -5,8 +5,10 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../../src/live/contract.js';
-import { collectGeekNews, DEVELOPMENT_URL } from '../collect/geeknews.js';
+import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus, InsightPendingResponse, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../../src/live/contract.js';
+import { collectAll } from '../collect/all.js';
+import { AUTO_PLATFORMS } from '../collect/autoSources.js';
+import { DEVELOPMENT_URL } from '../collect/geeknews.js';
 import { callProduction, MAX_ITEMS, type CheckResult, type PublishResult, type SyncItem } from '../geeknewsSync.js';
 import { fail, readBody, badBody, type AppEnv } from '../http.js';
 import { hitLimit, windowStart } from '../rateLimit.js';
@@ -35,15 +37,27 @@ export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: 
     } satisfies GeekNewsCollectStatus);
   });
 
+  // 인사이트가 아직 없는 자동 수집 글(최근 7일, 숨기지 않은 것). 이 Mac의 Orca 자동화가 이 목록을 보고 인사이트를 작성한다
+  app.get('/geeknews/insight-pending', async (c) => {
+    const { rows } = await pool.query<{ id: string; platform: 'geeknews' | 'yozm'; title: string; url_key: string; published_at: Date }>(
+      `select id, platform, title, url_key, published_at from news
+       where platform = any($1::text[]) and deleted_at is null and not hidden
+         and coalesce(btrim(insight), '') = '' and published_at > now() - interval '7 days'
+       order by published_at desc limit 100`,
+      [AUTO_PLATFORMS],
+    );
+    return c.json({ items: rows.map((r) => ({ id: r.id, platform: r.platform, title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString() })) } satisfies InsightPendingResponse);
+  });
+
   // 지금 읽기: 10분에 한 번만(서버가 센다. 화면 쿨다운은 보조일 뿐이다)
   app.post('/geeknews/collect', async (c) => {
     if (!(await hitLimit(pool, COLLECT_KEY, 1, COOLDOWN_SECONDS))) {
       return fail(c, 429, 'too_many', 'collect is limited to once per 10 minutes');
     }
     try {
-      const result = await collectGeekNews(pool);
+      const result = await collectAll(pool);
       console.info(JSON.stringify({ event: 'geeknews_collected', trigger: 'admin', ...result }));
-      return c.json({ received: result.received, inserted: result.inserted, skipped: result.skipped } satisfies GeekNewsCollectResponse);
+      return c.json(result satisfies GeekNewsCollectResponse);
     } catch {
       console.error('geeknews_collection_failed');
       return fail(c, 502, 'server_error', 'feed unavailable');

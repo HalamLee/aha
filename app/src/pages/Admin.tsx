@@ -3,7 +3,7 @@ import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../compone
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
-import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
+import { isAutoNews, jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
 import { track } from '../lib/analytics'
 import { navigate } from '../lib/router'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
@@ -133,7 +133,7 @@ function Collect() {
   }
   return (
     <>
-      <Head title="수집 현황" desc="채용공고와 뉴스레터는 직접 등록해요. 개발 소식(GeekNews)만 공식 피드로 자동으로 들어와요." />
+      <Head title="수집 현황" desc="채용공고와 뉴스레터는 직접 등록해요. GeekNews·요즘IT만 공식 피드로 자동으로 들어와요." />
       {waiting > 0 && (
         <div className="prompt-banner" role="status" style={{ marginBottom: 20 }}>
           <span className="pb-icon"><Icon name="idcard" /></span>
@@ -154,10 +154,10 @@ function Collect() {
       <PlatformTable title="채용공고 · 플랫폼별 등록" list={JOB_PLATFORMS} items={db.jobs} name={(c) => jobPlatformName(c)} />
       <PlatformTable title="소식 · 플랫폼별 등록" list={NEWS_PLATFORMS} items={db.news} name={(c) => newsPlatformName(c)} />
       <section className="plat-block">
-        <h2>GeekNews 자동 수집</h2>
+        <h2>GeekNews·요즘IT 자동 수집</h2>
         <div className="collect-bar">
           {mode === 'live'
-            ? <p>GeekNews는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 개발계 관리자에서 <b>운영계로 게시하기</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
+            ? <p>GeekNews와 요즘IT는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 GeekNews는 <b>운영계로 게시하기</b>, 요즘IT는 소식 관리의 <b>운영에 게시</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
             : <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>}
           {mode === 'live'
             ? <LiveGeekNewsActions />
@@ -254,7 +254,7 @@ function NewsAdmin() {
   const pub = usePublish('news', rows.map((n) => n.id))
   return (
     <>
-      <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
+      <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. GeekNews·요즘IT는 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
       <PublishBar pub={pub} />
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
         <thead><tr><PublishHead pub={pub} /><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th /></tr></thead>
@@ -269,7 +269,7 @@ function NewsAdmin() {
             <td style={{ whiteSpace: 'nowrap' }}>
               <PublishButton pub={pub} id={n.id} />
               <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
-              {n.platform !== 'geeknews' && <>
+              {!isAutoNews(n.platform) && <>
                 <a className="btn btn-ghost btn-sm" href={`/admin/news/${n.id}/edit`}>수정</a>
                 <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteNews(n.id))}>삭제</button>
               </>}
@@ -278,7 +278,7 @@ function NewsAdmin() {
         ))}</tbody>
       </table></div>
       <Pager {...pg} shown={rows.length} />
-      <p className="help" style={{ marginTop: 12 }}>GeekNews에서 자동으로 들어온 소식은 숨기기만 할 수 있어요. 나머지는 ‘수정’으로 고칠 수 있어요.</p>
+      <p className="help" style={{ marginTop: 12 }}>GeekNews·요즘IT에서 자동으로 들어온 소식은 숨기기만 할 수 있어요. 나머지는 ‘수정’으로 고칠 수 있어요.</p>
     </>
   )
 }

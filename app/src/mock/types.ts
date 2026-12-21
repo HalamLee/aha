@@ -113,7 +113,7 @@ export interface ScrapSaved {
 
 // 채용·소식은 관리자가 직접 등록해요(붙여 넣기 또는 Claude가 폼을 채움). GeekNews만 공식 피드로 자동으로 들어와요.
 export type JobPlatform = 'wanted' | 'saramin' | 'jobkorea' | 'remember' | 'rocketpunch' | 'jumpit' | 'company' | 'etc'
-export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'etc'
+export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'yozm' | 'etc'
 
 /** 같은 공고가 다른 플랫폼에도 올라왔을 때 더하는 원문 링크(대표 링크 url은 따로) */
 export interface JobLink {

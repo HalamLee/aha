@@ -6,6 +6,7 @@ import { PRODUCTION_URL, SYNC_PATH, sign, syncReceiver, verify } from '../../ser
 import { adminGeeknewsRoutes } from '../../server/routes/adminGeeknews.js';
 import type { RouteDeps } from '../../server/routes/deps.js';
 import { emptyTables, openTestDb } from './helpers.js';
+import { bothFeeds } from './yozmFixtures.js';
 
 const SECRET = 'test-publish-secret-0123456789';
 const entry = (id: string, date = '2026-12-20T05:00:00Z') => `<entry><id>https://news.hada.io/topic?id=${id}</id><title>글 ${id}</title><link rel="alternate" href="https://news.hada.io/topic?id=${id}"/><published>${date}</published></entry>`;
@@ -98,15 +99,15 @@ describe('개발계 지금 읽기', () => {
     expect((await post(devApp({ appUrl: PRODUCTION_URL }), '/api/admin/geeknews/collect')).status).toBe(404);
     expect((await devApp({ appUrl: PRODUCTION_URL }).request('/api/admin/geeknews/publishable')).status).toBe(404);
   });
-  it('읽어 와서 저장하고, 10분 안에 다시 누르면 429다', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockImplementation(async () => new Response(feed('1', '2'))));
+  it('GeekNews와 요즘IT를 읽어 와서 저장하고, 10분 안에 다시 누르면 429다', async () => {
+    vi.stubGlobal('fetch', bothFeeds(feed('1', '2')));
     const app = devApp();
     const first = await post(app, '/api/admin/geeknews/collect');
     expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ received: 2, inserted: 2, skipped: 0 });
+    expect(await first.json()).toEqual({ received: 3, inserted: 3, skipped: 0, deferred: 0, failed: [] });
     const second = await post(app, '/api/admin/geeknews/collect');
     expect(second.status).toBe(429);
-    expect((await dev.query('select count(*) from news')).rows[0]).toEqual({ count: '2' });
+    expect((await dev.query('select count(*) from news')).rows[0]).toEqual({ count: '3' });
   });
   it('마지막 읽은 시각과 다시 쓸 수 있는 시각을 알려 준다', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockImplementation(async () => new Response(feed('1'))));
@@ -128,6 +129,28 @@ describe('개발계 지금 읽기', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response('x', { status: 503 })));
     expect((await post(devApp(), '/api/admin/geeknews/collect')).status).toBe(502);
+  });
+});
+
+describe('인사이트가 필요한 글 목록', () => {
+  const add = (platform: string, id: string, extra = '') => dev.query(
+    `insert into news (platform, category, outlet, title, url, url_key, published_at, insight, hidden) values ($1,'dev','출처',$2,$3,$3, now() - interval '${extra || '1 day'}', $4, $5)`,
+    [platform, `글 ${id}`, `https://example.com/${id}`, id === 'done' ? '이미 있음' : null, id === 'hidden'],
+  );
+  it('인사이트가 없는 최근 7일 GeekNews·요즘IT 글만, 최신순으로 준다', async () => {
+    await add('yozm', 'y1', '1 hour');
+    await add('geeknews', 'g1');
+    await add('yozm', 'done');
+    await add('geeknews', 'hidden');
+    await add('geeknews', 'old', '8 days');
+    await add('web', 'letter');
+    const res = await devApp().request('/api/admin/geeknews/insight-pending');
+    expect(res.status).toBe(200);
+    const { items } = (await res.json()) as { items: { platform: string; title: string }[] };
+    expect(items.map((i) => [i.platform, i.title])).toEqual([['yozm', '글 y1'], ['geeknews', '글 g1']]);
+  });
+  it('개발계가 아니면 404다', async () => {
+    expect((await devApp({ appUrl: PRODUCTION_URL }).request('/api/admin/geeknews/insight-pending')).status).toBe(404);
   });
 });
 
