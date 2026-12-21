@@ -8,6 +8,8 @@ import { stampTime } from '../lib/time'
 // 실제 모드(live)의 GeekNews 지금 읽기 · 운영계 게시. 운영(aha-sesac)은 직접 읽지 않고, 개발계에서 읽어 운영으로 게시해요.
 const DEV_ADMIN_URL = 'https://aha-sesac-dev.vercel.app/admin'
 /** 개발계 배포인지(VITE_APP_ENV=preview). 운영에는 이 값이 없어요. */
+/** 요즘IT는 글마다 5초 간격으로 읽어서 한 번에 1분 가까이 걸려요. 공통 제한(20초)보다 길게 기다려요 */
+const COLLECT_TIMEOUT_MS = 120_000
 export const isDevEnv = () => import.meta.env.VITE_APP_ENV === 'preview'
 
 export const PROD_NOTICE = "운영계에서는 GeekNews를 직접 읽지 않아요. 개발계 관리자에서 '지금 읽기' 후 '운영계로 게시하기'를 눌러 주세요."
@@ -44,7 +46,7 @@ export function LiveGeekNewsActions() {
     if (busy) return
     setBusy(true)
     try {
-      const r = await api<GeekNewsCollectResponse>('POST', '/api/admin/geeknews/collect')
+      const r = await api<GeekNewsCollectResponse>('POST', '/api/admin/geeknews/collect', undefined, COLLECT_TIMEOUT_MS)
       void loadStatus()
       setNow(Date.now())
       const names = { geeknews: 'GeekNews', yozm: '요즘IT' }
@@ -64,7 +66,7 @@ export function LiveGeekNewsActions() {
 
   return (
     <div className="collect-actions">
-      <button className="btn btn-strong" onClick={collect} disabled={busy || waitMin > 0}><Icon name="refresh" size="sm" />{busy ? '읽는 중…' : '지금 읽기'}</button>
+      <button className="btn btn-strong" onClick={collect} disabled={busy || waitMin > 0}><Icon name="refresh" size="sm" />{busy ? '읽는 중… (최대 1분)' : '지금 읽기'}</button>
       <button className="btn btn-secondary" onClick={() => setPublishing(true)}><Icon name="external" size="sm" />운영계로 게시하기</button>
       <p className="help collect-status" role="status">
         {status?.lastRunAt

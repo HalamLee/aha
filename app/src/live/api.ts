@@ -43,14 +43,14 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-export async function api<T>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: Method, path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   // bootstrap(GET)에는 붙이지 않아요. 계정이 바뀐 뒤 새 계정으로 다시 불러올 수 있어야 해요.
   if (method !== 'GET' && userId) headers['X-User-Id'] = userId
 
   const ctrl = new AbortController()
-  const timer = window.setTimeout(() => ctrl.abort(), TIMEOUT_MS)
+  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs)
   let res: Response
   try {
     res = await fetch(path, {
