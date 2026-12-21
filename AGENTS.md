@@ -6,6 +6,7 @@
 - `main`에는 직접 push하지 않는다(GitHub 브랜치 보호로 막혀 있다). 운영 반영은 `dev` → `main` PR로 하며, 사용자가 요청할 때만 병합한다. 두 브랜치가 갈라지지 않게 squash·rebase 대신 merge commit을 쓴다. 보호 설정을 끄거나 우회하지 않는다.
 - 로컬 수정이나 Vercel 수동 배포만으로 완료했다고 보고하지 않는다. push 후 원격 커밋 일치 여부를 확인한다.
 - 작업 범위 밖의 기존 변경과 `.bkit/` 같은 사용자 미추적 파일은 커밋하지 않는다.
+- Jira 이슈 작업은 브랜치 이름이나 PR 제목에 이슈 번호(예: `AHA-40`)를 넣는다. PR이 열리거나 고쳐지거나 병합되면 `.github/workflows/jira-pr-sync.yml`이 그 이슈 본문 끝의 "PR #N · 제목" 구역에 PR 링크·상태·본문을 자동으로 넣고 갱신한다(AI 없이 스크립트 `app/scripts/jiraPrSync.ts`로). 저장소 비밀 값 `JIRA_EMAIL`·`JIRA_API_TOKEN`(토큰 `aha-github-pr-sync`, 2027-12-20 만료)이 필요하다.
 - 코드 변경은 `app/`에서 타입 검사와 관련 테스트를 실행한다. 문서 변경은 링크·서식 등 적절한 검사만 실행한다.
 
 ## 배포
