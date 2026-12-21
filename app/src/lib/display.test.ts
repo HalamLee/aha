@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clipRaw } from './rawtext'
+import { clipRaw, LONG_MARK, LONG_SHOW, splitLong } from './rawtext'
 import { sanitizeHtml } from './richtext'
 import { fullTime, listDate, newsDate } from './time'
 
@@ -35,4 +35,21 @@ describe('clipRaw([더 보기] 기준 글자 수)', () => {
 
 it('본문 링크에는 nofollow를 함께 붙여요', () => {
   expect(sanitizeHtml('<p><a href="https://example.com">링크</a></p>')).toContain('rel="noopener noreferrer nofollow"')
+})
+
+describe('splitLong(원문이 길어 일부만 실은 글)', () => {
+  it('표시가 없으면 본문을 그대로 돌려줘요', () => {
+    expect(splitLong('가'.repeat(9000))).toEqual({ text: '가'.repeat(9000), long: false })
+  })
+  it('표시가 마지막 줄에 있으면 앞 5,000자만 남기고 말줄임표를 붙이며 표시 줄은 지워요', () => {
+    const r = splitLong(`${'가'.repeat(LONG_SHOW + 100)}\n${LONG_MARK}\n`)
+    expect(r.long).toBe(true)
+    expect(r.text).toBe(`${'가'.repeat(LONG_SHOW)}…`)
+  })
+  it('이미 5,000자 이하여도 일부만 실은 글이라 말줄임표를 붙여요', () => {
+    expect(splitLong(`앞부분\n${LONG_MARK}`)).toEqual({ text: '앞부분…', long: true })
+  })
+  it('본문 중간에 표시와 같은 줄이 있어도 마지막 줄이 아니면 무시해요', () => {
+    expect(splitLong(`${LONG_MARK}\n뒷글`).long).toBe(false)
+  })
 })

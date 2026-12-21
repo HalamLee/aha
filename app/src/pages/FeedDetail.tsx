@@ -8,7 +8,7 @@ import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
 import { isImageUrl } from '../lib/imageUrls'
 import { careerName, domainName, isAutoNews, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
-import { clipRaw, CREDIT, parseJobText, parseRawText } from '../lib/rawtext'
+import { clipRaw, CREDIT, parseJobText, parseRawText, splitLong } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { isScrapped } from '../store/selectors'
@@ -323,6 +323,7 @@ function NewsInsight({ text, summary }: { text: string; summary?: string }) {
 
 export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
   const feed = isAutoNews(n.platform) // 자동 수집 메타데이터와 관리자가 쓴 인사이트·편집 본문을 보여 준다.
+  const { text: bodyText, long } = splitLong(n.content) // 원문이 너무 길어 앞부분만 저장한 글은 5,000자까지만 보여 준다.
   return (
     <article className={`doc${preview ? ' doc-preview' : ''}`}>
       <header className="doc-head">
@@ -341,7 +342,13 @@ export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
       </header>
       {n.insight?.trim() && <NewsInsight text={n.insight} summary={n.summary} />}
       {(!feed || n.content.trim().length > 0) && <div className="doc-body news-body">
-        <Body parse={parseRawText} content={n.content} limit={0} empty="전체 내용은 원문에서 확인하세요." />
+        <Body parse={parseRawText} content={bodyText} limit={0} empty="전체 내용은 원문에서 확인하세요." />
+        {long && (
+          <div className="news-long">
+            <p className="doc-note"><Icon name="alert" size="sm" />원문이 길어 앞부분만 보여 드려요. 전체 내용은 원문에서 보는 걸 추천해요.</p>
+            <a className="btn btn-secondary btn-block" href={n.url} target="_blank" rel="noopener noreferrer">원문에서 전체 보기<Icon name="external" /></a>
+          </div>
+        )}
       </div>}
     </article>
   )
