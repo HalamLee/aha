@@ -213,6 +213,10 @@
 .quick-links span { margin-left: auto; font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 400; }
 .src-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--gray-100); color: var(--gray-800); white-space: nowrap; }
 .src-pill.manual { background: var(--sky-50); color: var(--sky-700); }
+tr.row-click { cursor: pointer; }
+tr.row-click:hover td { background: var(--gray-50); }
+.data-table td.t a { color: inherit; }
+.data-table td.t a:hover { text-decoration: underline; }
 tr.hidden-row td { color: var(--color-text-muted); background: var(--gray-50); }
 tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(--gray-400); }
 .admin-nav a { position: relative; }
