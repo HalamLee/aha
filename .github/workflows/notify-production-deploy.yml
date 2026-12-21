@@ -24,6 +24,7 @@ jobs:
           STATE: ${{ github.event.state }}
           SHA: ${{ github.event.sha }}
           LINK: ${{ github.event.target_url }}
+          REPO: ${{ github.repository }}
           # 커밋 메시지는 사용자 입력이라 환경 변수로만 넘기고 스크립트에 직접 끼워 넣지 않아요
           MSG: ${{ github.event.commit.commit.message }}
         run: |
@@ -32,15 +33,22 @@ jobs:
           # 병합 커밋이면 둘째 줄(PR 제목)을 보여 줘요
           LINES=$(printf '%s\n' "$MSG" | sed '/^[[:space:]]*$/d')
           FIRST=$(printf '%s\n' "$LINES" | sed -n 1p)
+          PR_URL=""
           case "$FIRST" in
-            "Merge pull request"*) TITLE=$(printf '%s\n' "$LINES" | sed -n 2p) ;;
+            "Merge pull request"*)
+              TITLE=$(printf '%s\n' "$LINES" | sed -n 2p)
+              # "Merge pull request #9 from ..."에서 번호만 꺼내요. 숫자가 아니면 링크를 만들지 않아요
+              PR_NUM=$(printf '%s' "$FIRST" | sed -n 's/^Merge pull request #\([0-9][0-9]*\) .*/\1/p')
+              if [ -n "$PR_NUM" ]; then PR_URL="https://github.com/$REPO/pull/$PR_NUM"; fi ;;
             *) TITLE="$FIRST" ;;
           esac
           TITLE=$(printf '%s' "$TITLE" | cut -c1-120)
-          jq -n --arg h "$HEAD" --arg t "$TITLE" --arg s "${SHA:0:7}" --arg l "$LINK" \
+          LINKS="<$LINK|Vercel 배포 보기> · https://aha-sesac.vercel.app"
+          if [ -n "$PR_URL" ]; then LINKS="<$PR_URL|PR #$PR_NUM 보기> · $LINKS"; fi
+          jq -n --arg h "$HEAD" --arg t "$TITLE" --arg s "${SHA:0:7}" --arg l "$LINKS" \
             '{text:("[운영] "+$h), blocks:[
               {type:"header",text:{type:"plain_text",text:("[운영] "+$h)}},
               {type:"section",text:{type:"plain_text",text:("커밋 "+$s+": "+$t)}},
-              {type:"section",text:{type:"mrkdwn",text:("<"+$l+"|Vercel 배포 보기> · https://aha-sesac.vercel.app")}}
+              {type:"section",text:{type:"mrkdwn",text:$l}}
             ]}' \
           | curl -fsS --max-time 10 -X POST -H 'Content-Type: application/json' --data @- "$SLACK_WEBHOOK_URL"
