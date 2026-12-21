@@ -56,6 +56,7 @@ async function liveApp() {
     jira,
     stage: stageOf(appEnv),
     sentryHookSecret: optional('SENTRY_WEBHOOK_SECRET'),
+    publishSecret: optional('GEEKNEWS_PUBLISH_SECRET'),
   });
 }
 

@@ -1,0 +1,37 @@
+name: PR 내용을 Jira 이슈 본문에 반영
+
+# PR 제목이나 브랜치 이름에 이슈 번호(예: AHA-40)가 있으면, PR이 열리거나 고쳐지거나 병합될 때마다
+# 그 이슈 본문 끝의 "PR #N · 제목" 구역에 PR 링크·상태·본문을 자동으로 넣고 갱신해요. AI는 쓰지 않아요.
+# 병합되면 같은 구역이 "병합됨"과 최종 본문으로 바뀌어요. 이 구역 밖의 본문은 건드리지 않아요.
+on:
+  pull_request:
+    types: [opened, edited, reopened, ready_for_review, converted_to_draft, closed]
+
+permissions:
+  contents: read
+
+# 같은 PR의 이벤트는 순서대로 처리해요(병합 직후 본문 수정과 겹쳐도 마지막이 이겨요)
+concurrency:
+  group: jira-pr-sync-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: app/scripts/jiraPrSync.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Jira 이슈 본문 갱신
+        env:
+          JIRA_BASE_URL: https://fintech-study.atlassian.net
+          JIRA_PROJECT_KEYS: AHA
+          # 이메일·토큰은 저장소 비밀 값이에요. 없으면 건너뛰어요(실패로 만들지 않아요)
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: node app/scripts/jiraPrSync.ts

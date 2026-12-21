@@ -444,3 +444,19 @@ export interface ApprovalsResponse {
 export interface HealthResponse {
   ok: true
 }
+
+// ── GeekNews 지금 읽기 · 운영 게시(개발계 관리자 전용) ──
+
+/** 개발계에서 읽어 온 GeekNews 글 중 운영에 아직 없는 것 */
+export interface GeekNewsCandidate { id: string; title: string; url: string; publishedAt: string }
+export interface GeekNewsCollectResponse { received: number; inserted: number; skipped: number }
+export interface GeekNewsPublishableResponse { items: GeekNewsCandidate[] }
+export interface GeekNewsPublishResponse { inserted: number; skipped: number }
+
+// ── 채용공고·뉴스레터 운영 게시(개발계 관리자 전용) ──
+
+export type PublishKind = 'job' | 'news'
+/** 고른 글 중 운영에 이미 있는 것의 id */
+export interface PublishStatusResponse { published: string[] }
+/** failed = 운영이 받아 주지 않은 글(입력 규칙에 안 맞는 것) */
+export interface PublishResponse { inserted: number; skipped: number; failed: number }

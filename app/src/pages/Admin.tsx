@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
 import { Icon } from '../components/Icon'
+import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
 import { track } from '../lib/analytics'
@@ -10,6 +11,8 @@ import { hasStudentFields } from '../store/actions'
 import { displayName, failedSources, authorName, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
+import { LiveGeekNewsActions } from './AdminGeeknews'
+import { PublishBar, PublishButton, PublishCell, PublishCheck, PublishHead, PublishHeadStatus, usePublish } from './AdminPublish'
 
 // SCR-ADMIN-01~06 관리자 (ADMIN-01·02·04·06, SRC-05·06). 관리자가 아니면 App에서 404를 보여 줘요.
 // 채용·뉴스레터는 관리자가 직접 등록해요(붙여 넣기, 또는 Claude가 이 폼을 채워요). GeekNews만 공식 피드로 자동 수집해요.
@@ -26,7 +29,7 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
     <a href={`${to}`} aria-current={(to === '/admin' ? path === to : path.startsWith(to)) ? 'page' : undefined}><Icon name={icon} size="sm" />{label}{extra}</a>
   )
   return (
-    <div className="container page">
+    <div className={`container page${/^\/admin\/(jobs|news)\/?$/.test(path) ? ' admin-wide' : ''}`}>
       <div className="admin">
         <nav className="admin-nav" aria-label="관리자 메뉴">
           <p className="cap">관리자</p>
@@ -109,7 +112,7 @@ function NewMembers() {
 }
 
 function Collect() {
-  const { db, demo } = useStore()
+  const { db, demo, mode } = useStore()
   const ui = useUi()
   const failed = failedSources(db)
   const waiting = pendingUsers(db).length
@@ -147,8 +150,12 @@ function Collect() {
       <section className="plat-block">
         <h2>GeekNews 자동 수집</h2>
         <div className="collect-bar">
-          <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
-          <button className="btn btn-strong" onClick={run}><Icon name="refresh" size="sm" />지금 읽기</button>
+          {mode === 'live'
+            ? <p>GeekNews는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 개발계 관리자에서 <b>운영계로 게시하기</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
+            : <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>}
+          {mode === 'live'
+            ? <LiveGeekNewsActions />
+            : <button className="btn btn-strong" onClick={run}><Icon name="refresh" size="sm" />지금 읽기</button>}
         </div>
         <div className="table-scroll"><table className="data-table">
           <thead><tr><th>피드</th><th>상태</th><th>마지막 성공</th><th>마지막 시도</th><th>읽은 건수</th><th>실패 이유</th></tr></thead>
@@ -194,22 +201,29 @@ function JobsAdmin() {
   const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
-  const rows = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
+  const all = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
+  const pg = usePaged(all)
+  const rows = pg.items
+  const pub = usePublish('job', rows.map((j) => j.id))
   return (
     <>
       <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
-      <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><th>등록 시각</th><th /></tr></thead>
-        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
+      <PublishBar pub={pub} />
+      <div className="table-scroll sticky-head"><table className="data-table nowrap">
+        <thead><tr><PublishHead pub={pub} /><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th>등록 시각</th><th /></tr></thead>
+        <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
           return (
             <tr key={j.id} className={j.hidden ? 'hidden-row' : ''}>
+              <PublishCheck pub={pub} id={j.id} />
               <td>{j.company}</td><td className="t">{j.title}</td>
               <td><Dday deadline={j.deadline} closed={j.recruitClosed} /></td>
               <td><span className="src-pill">{jobPlatformName(j.platform, j.platformEtc)}{j.links?.length ? ` +${j.links.length}` : ''}</span></td>
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>
+              <PublishCell pub={pub} id={j.id} />
               <td className="muted">{short(j.collectedAt)}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
+                <PublishButton pub={pub} id={j.id} />
                 <button className={`btn ${j.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(j.hidden, () => act.setJobHidden(j.id, !j.hidden))}>{j.hidden ? '다시 보이기' : '숨김'}</button>
                 <a className="btn btn-ghost btn-sm" href={`/admin/jobs/${j.id}/edit`}>수정</a>
                 <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteJob(j.id))}>삭제</button>
@@ -218,6 +232,7 @@ function JobsAdmin() {
           )
         })}</tbody>
       </table></div>
+      <Pager {...pg} shown={rows.length} />
       <p className="help" style={{ marginTop: 12 }}>‘숨김’은 수강생 화면에서만 내려가요. 내용이 틀리면 ‘수정’에서 원문 본문을 다시 붙여 넣어 주세요.</p>
     </>
   )
@@ -227,19 +242,26 @@ function NewsAdmin() {
   const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
-  const rows = db.news.filter((n) => !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  const all = db.news.filter((n) => !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  const pg = usePaged(all)
+  const rows = pg.items
+  const pub = usePublish('news', rows.map((n) => n.id))
   return (
     <>
       <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
-      <div className="table-scroll"><table className="data-table">
-        <thead><tr><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행일</th><th>플랫폼</th><th>상태</th><th /></tr></thead>
-        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
+      <PublishBar pub={pub} />
+      <div className="table-scroll sticky-head"><table className="data-table nowrap">
+        <thead><tr><PublishHead pub={pub} /><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th /></tr></thead>
+        <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
           <tr key={n.id} className={n.hidden ? 'hidden-row' : ''}>
+            <PublishCheck pub={pub} id={n.id} />
             <td className="t">{n.title}</td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
-            <td>{dateOnly(n.publishedAt)}</td>
+            <td>{stampTime(n.publishedAt)}</td>
             <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
+            <PublishCell pub={pub} id={n.id} />
             <td style={{ whiteSpace: 'nowrap' }}>
+              <PublishButton pub={pub} id={n.id} />
               <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
               {n.platform !== 'geeknews' && <>
                 <a className="btn btn-ghost btn-sm" href={`/admin/news/${n.id}/edit`}>수정</a>
@@ -249,6 +271,7 @@ function NewsAdmin() {
           </tr>
         ))}</tbody>
       </table></div>
+      <Pager {...pg} shown={rows.length} />
       <p className="help" style={{ marginTop: 12 }}>GeekNews에서 자동으로 들어온 소식은 숨기기만 할 수 있어요. 나머지는 ‘수정’으로 고칠 수 있어요.</p>
     </>
   )
@@ -260,8 +283,10 @@ function PostsAdmin() {
   const ui = useUi()
   const [q, setQ] = useState('')
   const term = q.trim()
-  const rows = visiblePosts(db).filter((p) => p.title.includes(term))
-  const remove = (p: (typeof rows)[number]) => ui.confirm({
+  const all = visiblePosts(db).filter((p) => p.title.includes(term))
+  const pg = usePaged(all, term)
+  const rows = pg.items
+  const remove = (p: (typeof all)[number]) => ui.confirm({
     title: '글을 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
     onOk: () => {
       const by = p.authorId === me?.id ? 'author' : 'admin'
@@ -276,7 +301,7 @@ function PostsAdmin() {
     <>
       <Head title="게시글 관리" desc="게시판에 올라온 글을 제목으로 찾아 삭제해요." />
       <label className="search" style={{ display: 'block', marginBottom: 16 }}><span className="sr-only">제목 검색</span><Icon name="search" /><input className="input" placeholder="제목으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      <div className="table-scroll"><table className="data-table">
+      <div className="table-scroll sticky-head"><table className="data-table">
         <thead><tr><th>분류</th><th>제목</th><th>작성자</th><th>작성일</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={5} className="empty-inline-cell"><p className="empty-inline">{term ? '검색 결과가 없어요.' : '아직 올라온 글이 없어요.'}</p></td></tr>}{rows.map((p) => (
           <tr key={p.id}>
@@ -288,6 +313,7 @@ function PostsAdmin() {
           </tr>
         ))}</tbody>
       </table></div>
+      <Pager {...pg} shown={rows.length} />
     </>
   )
 }

@@ -26,7 +26,10 @@ import { fail, logError, PHOTO_CACHE, type AppEnv, type Monitor } from './http.j
 import type { JiraCreate } from './jira.js';
 import { clientIp, hitLimit } from './rateLimit.js';
 import { serverTiming, startTiming } from './timing.js';
+import { syncReceiver } from './geeknewsSync.js';
 import { adminRoutes } from './routes/admin.js';
+import { adminPublishRoutes } from './routes/adminPublish.js';
+import { adminGeeknewsRoutes } from './routes/adminGeeknews.js';
 import { authRoutes } from './routes/auth.js';
 import { bootstrapRoutes } from './routes/bootstrap.js';
 import { commentRoutes } from './routes/comments.js';
@@ -50,6 +53,7 @@ const BODY_LIMITS: Record<string, number> = {
   'PUT /api/admin/news/:id': 128 * KB,
   'PUT /api/admin/news/:id/insight': 128 * KB,
   'PUT /api/me/profile': 256 * KB,
+  'POST /api/internal/geeknews': 512 * KB,
 };
 
 /** 가입 동의 전에도 되는 주소(2.4절 끝). 로그아웃은 /api/auth라 이 검사 앞에서 끝난다. */
@@ -87,14 +91,18 @@ export interface AppDeps {
   stage?: Stage;
   /** Sentry 알림 웹훅 서명 확인용 비밀 값(SENTRY_WEBHOOK_SECRET) */
   sentryHookSecret?: string;
+  /** 개발계 → 운영 GeekNews 게시 서명 키(GEEKNEWS_PUBLISH_SECRET). 없으면 게시 기능이 꺼진다. */
+  publishSecret?: string;
+  /** 테스트에서 바꿔 끼우는 외부 호출. 기본은 fetch */
+  fetchImpl?: typeof fetch;
   /** 이 시간(ms)을 넘긴 요청은 단계별 시간을 로그로 남기고 monitor에 알린다. 기본 5000 */
   slowMs?: number;
 }
 
-export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor, slack, jira, stage = 'local', sentryHookSecret, slowMs = SLOW_REQUEST_MS }: AppDeps): Hono<AppEnv> {
+export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor, slack, jira, stage = 'local', sentryHookSecret, publishSecret, fetchImpl, slowMs = SLOW_REQUEST_MS }: AppDeps): Hono<AppEnv> {
   const appUrl = env.APP_URL;
   const auth = createAuth(pool, env);
-  const deps: RouteDeps = { pool, auth, appUrl, slack, jira, stage };
+  const deps: RouteDeps = { pool, auth, appUrl, slack, jira, publishSecret, fetchImpl, stage };
   const app = new Hono<AppEnv>();
 
   // 0. 단계별 시간을 재고, 느린 요청은 알린다. 사용자 값은 남기지 않고 경로 패턴·상태·시간·연결 수만 남긴다.
@@ -162,6 +170,8 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
 
   // 4. 로그인하지 않아도 되는 주소. 누구나 부를 수 있어서 DB를 깨우지 않는다.
   app.get('/api/health', (c) => c.json({ ok: true }));
+  // 개발계가 보내는 GeekNews 게시는 세션이 아니라 서명으로 확인한다(운영에서만 켜진다).
+  app.route('/', syncReceiver(pool, appUrl, publishSecret));
   app.route('/api/auth', authRoutes(auth, appUrl));
   app.all('/api/auth/*', (c) => c.notFound());
 
@@ -255,6 +265,8 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
   app.route('/api', feedRoutes(deps)); // GET /api/jobs/:id, GET /api/news/:id
   app.route('/api/notifications', notificationRoutes(deps)); // POST /api/notifications/read
   app.route('/api/admin', adminRoutes(deps)); // /api/admin/jobs, news, users/:id, approvals
+  app.route('/api/admin', adminGeeknewsRoutes(deps)); // 개발계 전용: /api/admin/geeknews/collect, publishable, publish
+  app.route('/api/admin', adminPublishRoutes(deps)); // 개발계 전용: /api/admin/publish/status, job, news
 
   app.notFound((c) => fail(c, 404, 'not_found', 'not found'));
   app.onError((error, c) => {

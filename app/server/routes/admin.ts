@@ -82,7 +82,7 @@ const jobLinkSchema = z
 /** 한 공고에 더할 수 있는 추가 링크 수(대표 링크 빼고). 플랫폼 여덟 곳 중 대표를 뺀 수예요 */
 const LINKS_MAX = 7;
 
-const jobSchema = z
+export const jobSchema = z
   .strictObject({
     platform: z.enum(JOB_PLATFORMS),
     platformEtc: optionalText(20),
@@ -110,7 +110,7 @@ const jobSchema = z
     if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', path: ['links'], message: 'the same link appears twice' });
   });
 
-const newsSchema = z
+export const newsSchema = z
   .strictObject({
     platform: z.enum(NEWS_PLATFORMS),
     platformEtc: optionalText(20),
@@ -153,10 +153,10 @@ async function parseBody<T>(c: Context<AppEnv>, schema: z.ZodType<T>): Promise<{
 
 // ── 채용·소식 저장 ───────────────────────────────────────
 
-type JobInputParsed = z.infer<typeof jobSchema>;
-type NewsInputParsed = z.infer<typeof newsSchema>;
+export type JobInputParsed = z.infer<typeof jobSchema>;
+export type NewsInputParsed = z.infer<typeof newsSchema>;
 
-const emptyToNull = (s: string | undefined): string | null => (s ? s : null);
+export const emptyToNull = (s: string | undefined): string | null => (s ? s : null);
 
 const jobColumns = (v: JobInputParsed) => [
   v.platform,
@@ -173,7 +173,7 @@ const jobColumns = (v: JobInputParsed) => [
   v.hidden,
 ];
 
-const newsColumns = (v: NewsInputParsed) => [
+export const newsColumns = (v: NewsInputParsed) => [
   v.platform,
   v.platform === 'etc' ? emptyToNull(v.platformEtc) : null,
   v.category,
@@ -203,7 +203,7 @@ const duplicate = (c: Context<AppEnv>, id: string | null, field?: string) =>
 
 // ── 채용: 대표 링크 + 추가 링크 저장 ─────────────────────
 
-type JobSaveResult =
+export type JobSaveResult =
   | { kind: 'ok'; id: string }
   | { kind: 'duplicate'; id: string; field: string }
   | { kind: 'bad'; field: string }
@@ -236,7 +236,7 @@ async function writeLinks(db: Queryable, jobId: string, links: NonNullable<JobIn
  * job.url_key와 job_link.url_key 사이의 중복(표가 달라 unique로는 못 막는 것)도 막는다.
  * 수정에서 links·imageUrls·employment를 빼면 지금 값을 그대로 둔다.
  */
-async function saveJobRow(pool: Pool, v: JobInputParsed, by: string, id?: string): Promise<JobSaveResult> {
+export async function saveJobRow(pool: Pool, v: JobInputParsed, by: string | null, id?: string): Promise<JobSaveResult> {
   return inTransaction(pool, async (db): Promise<JobSaveResult> => {
     await db.query(`select pg_advisory_xact_lock(hashtext('job_url_key'))`);
     if (id && !(await db.query('select 1 from job where id = $1 and deleted_at is null for update', [id])).rowCount) return { kind: 'not_found' };

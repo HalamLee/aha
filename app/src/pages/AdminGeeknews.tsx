@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react'
+import { Icon } from '../components/Icon'
+import { Dialog, useUi } from '../components/Ui'
+import { api, ApiError } from '../live/api'
+import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../live/contract'
+import { dateOnly } from '../lib/time'
+
+// 실제 모드(live)의 GeekNews 지금 읽기 · 운영계 게시. 운영(aha-sesac)은 직접 읽지 않고, 개발계에서 읽어 운영으로 게시해요.
+const DEV_ADMIN_URL = 'https://aha-sesac-dev.vercel.app/admin'
+/** 개발계 배포인지(VITE_APP_ENV=preview). 운영에는 이 값이 없어요. */
+export const isDevEnv = () => import.meta.env.VITE_APP_ENV === 'preview'
+
+export const PROD_NOTICE = "운영계에서는 GeekNews를 직접 읽지 않아요. 개발계 관리자에서 '지금 읽기' 후 '운영계로 게시하기'를 눌러 주세요."
+
+export function LiveGeekNewsActions() {
+  const ui = useUi()
+  const [busy, setBusy] = useState(false)
+  const [publishing, setPublishing] = useState(false)
+
+  if (!isDevEnv()) {
+    return (
+      <div className="collect-actions">
+        <button className="btn btn-strong" onClick={() => ui.toast(PROD_NOTICE)}><Icon name="refresh" size="sm" />지금 읽기</button>
+        <a className="btn btn-secondary" href={DEV_ADMIN_URL} target="_blank" rel="noreferrer">개발계 관리자 열기</a>
+      </div>
+    )
+  }
+
+  const collect = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const r = await api<GeekNewsCollectResponse>('POST', '/api/admin/geeknews/collect')
+      ui.toast(r.inserted > 0 ? `새 글 ${r.inserted}건을 읽었어요. 운영에 올리려면 '운영계로 게시하기'를 눌러 주세요` : '새로 읽을 글이 없어요')
+    } catch (e) {
+      ui.toast(e instanceof ApiError && e.code === 'too_many' ? '지금 읽기는 10분에 한 번 쓸 수 있어요. 잠시 뒤에 다시 눌러 주세요' : 'GeekNews 피드를 읽지 못했어요. 잠시 뒤에 다시 시도해 주세요')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="collect-actions">
+      <button className="btn btn-strong" onClick={collect} disabled={busy}><Icon name="refresh" size="sm" />{busy ? '읽는 중…' : '지금 읽기'}</button>
+      <button className="btn btn-secondary" onClick={() => setPublishing(true)}><Icon name="external" size="sm" />운영계로 게시하기</button>
+      {publishing && <PublishDialog onClose={() => setPublishing(false)} />}
+    </div>
+  )
+}
+
+function PublishDialog({ onClose }: { onClose: () => void }) {
+  const ui = useUi()
+  const [items, setItems] = useState<GeekNewsCandidate[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    api<GeekNewsPublishableResponse>('GET', '/api/admin/geeknews/publishable').then(
+      (r) => { if (alive) { setItems(r.items); setPicked(new Set(r.items.map((i) => i.id))) } },
+      () => { if (alive) setFailed(true) },
+    )
+    return () => { alive = false }
+  }, [])
+
+  const toggle = (id: string) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
+  const publish = async () => {
+    if (!picked.size || sending) return
+    setSending(true)
+    try {
+      const r = await api<GeekNewsPublishResponse>('POST', '/api/admin/geeknews/publish', { ids: [...picked] })
+      ui.toast(`운영계에 ${r.inserted}건을 게시했어요${r.skipped ? ` (이미 있던 ${r.skipped}건은 건너뜀)` : ''}`)
+      onClose()
+    } catch {
+      ui.toast('운영계에 게시하지 못했어요. 잠시 뒤에 다시 시도해 주세요')
+      setSending(false)
+    }
+  }
+
+  return (
+    <Dialog onClose={onClose} labelId="geeknews-publish-title">
+      <h2 id="geeknews-publish-title">운영계로 게시하기</h2>
+      {failed && <p role="alert">운영계에 없는 글을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>}
+      {!failed && items === null && <p>불러오는 중이에요…</p>}
+      {items !== null && items.length === 0 && <p>운영계에 올릴 새 글이 없어요.</p>}
+      {items !== null && items.length > 0 && (
+        <>
+          <p className="help">운영계에 아직 없는 GeekNews 글이에요. 올릴 글을 골라 주세요. ({picked.size}/{items.length}건 선택)</p>
+          <ul className="publish-list">{items.map((i) => (
+            <li key={i.id}>
+              <label>
+                <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
+                <span className="t">{i.title}</span>
+                <span className="muted">{dateOnly(i.publishedAt)}</span>
+              </label>
+            </li>
+          ))}</ul>
+          <div className="dlg-actions">
+            <button className="btn btn-secondary" onClick={onClose}>닫기</button>
+            <button className="btn btn-strong" onClick={publish} disabled={!picked.size || sending}>{sending ? '게시 중…' : `선택한 ${picked.size}건 게시`}</button>
+          </div>
+        </>
+      )}
+    </Dialog>
+  )
+}

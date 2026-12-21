@@ -197,6 +197,12 @@
 .collect-bar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 16px 20px; margin-bottom: 20px; }
 .collect-bar p { font-size: var(--text-sm); color: var(--color-text-sub); }
 .collect-bar b { color: var(--color-text); }
+.collect-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.publish-list { list-style: none; margin: 12px 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.publish-list li + li { border-top: 1px solid var(--color-border); }
+.publish-list label { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; }
+.publish-list .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .quick-links { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
 .quick-links a { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 14px 18px; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); color: var(--color-text); font-weight: 600; }
 .quick-links a:hover { text-decoration: none; border-color: var(--lime-500); }
@@ -208,7 +214,7 @@ tr.hidden-row td { color: var(--color-text-muted); background: var(--gray-50); }
 tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(--gray-400); }
 .admin-nav a { position: relative; }
 .admin-nav a .alert-dot.static { position: static; margin-left: 2px; }
-@media (max-width: 767px) { .fail-box li { grid-template-columns: 1fr; gap: 2px; } .quick-links { grid-template-columns: 1fr; } .collect-bar .btn { width: 100%; } }
+@media (max-width: 767px) { .fail-box li { grid-template-columns: 1fr; gap: 2px; } .quick-links { grid-template-columns: 1fr; } .collect-bar .btn, .collect-actions { width: 100%; } .collect-actions .btn { flex: 1; } }
 .tg-mini { display: inline-block; width: 36px; height: 22px; border-radius: 999px; background: var(--lime-800); position: relative; vertical-align: middle; }
 .tg-mini::after { content: ""; position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; }
 .my { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
@@ -726,3 +732,22 @@ tr.is-focus td { animation: row-focus 2.8s ease-out; }
 .list-table tbody tr { cursor: pointer; }
 .list-table tbody tr:hover { background: var(--gray-50); }
 .list-table tr.closed td, .list-table tr.closed td.t a { color: var(--color-text-muted); }
+
+/* 채용·소식 관리 표: 넓게 펴고, 줄바꿈 없이 표 안에서 가로로 스크롤해요 */
+.container.admin-wide { max-width: 1600px; }
+.data-table.nowrap { min-width: 1100px; }
+.data-table.nowrap th, .data-table.nowrap td { white-space: nowrap; }
+
+/* 관리 표: 머리글 고정(표 안에서 세로 스크롤) + 쪽 나누기 */
+.table-scroll.sticky-head { max-height: calc(100vh - 280px); min-height: 240px; overflow: auto; }
+.table-scroll.sticky-head thead th { position: sticky; top: 0; z-index: 1; box-shadow: 0 1px 0 var(--color-border); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 12px; font-size: var(--text-sm); color: var(--color-text-sub); }
+.pager-info { margin: 0; margin-right: auto; }
+.pager-size { display: flex; align-items: center; gap: 8px; }
+.pager-size .select { width: auto; min-height: 36px; padding-top: 0; padding-bottom: 0; }
+.pager-nav { display: flex; align-items: center; gap: 8px; }
+.pager-page { min-width: 56px; text-align: center; font-weight: 600; color: var(--color-text); }
+
+/* 개발계 표: 운영 게시 */
+.publish-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.publish-bar .help { margin: 0; }
