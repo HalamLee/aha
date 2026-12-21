@@ -7,11 +7,15 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import type { Pool } from 'pg';
 import { z } from 'zod';
+import { jobSchema, newsColumns, newsSchema, saveJobRow } from './routes/admin.js';
+import { UNIQUE_VIOLATION } from './errorCode.js';
 import { urlKey } from './urlKey.js';
 
 export const PRODUCTION_URL = 'https://aha-sesac.vercel.app';
 export const SYNC_PATH = '/api/internal/geeknews';
 export const MAX_ITEMS = 50;
+/** 채용·뉴스레터는 본문이 길어서 한 번에 이만큼씩만 보낸다(받는 쪽 본문 한도 때문) */
+export const CHUNK_ITEMS = 5;
 const MAX_AGE_MS = 5 * 60_000;
 
 export const sign = (secret: string, timestamp: string, body: string): string =>
@@ -43,8 +47,11 @@ const item = z.strictObject({
 export type SyncItem = z.infer<typeof item>;
 
 const requestSchema = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('check'), urlKeys: z.array(z.string().max(500)).max(MAX_ITEMS * 2) }),
+  z.strictObject({ action: z.literal('check'), kind: z.enum(['news', 'job']).optional(), urlKeys: z.array(z.string().max(500)).max(MAX_ITEMS * 2) }),
   z.strictObject({ action: z.literal('publish'), items: z.array(item).min(1).max(MAX_ITEMS) }),
+  // 관리자가 직접 올린 뉴스레터·채용공고: 관리자 폼과 같은 검사를 거친다
+  z.strictObject({ action: z.literal('publishNews'), items: z.array(newsSchema).min(1).max(CHUNK_ITEMS) }),
+  z.strictObject({ action: z.literal('publishJobs'), items: z.array(jobSchema).min(1).max(CHUNK_ITEMS) }),
 ]);
 export type SyncRequest = z.infer<typeof requestSchema>;
 
@@ -67,9 +74,13 @@ export function syncReceiver(pool: Pool, appUrl: string, secret: string | undefi
     if (!parsed.success) return c.json({ error: { code: 'bad_request', message: 'invalid body' } }, 400);
 
     if (parsed.data.action === 'check') {
-      const { rows } = await pool.query<{ url_key: string }>('select url_key from news where url_key = any($1::text[])', [parsed.data.urlKeys]);
+      const sql = parsed.data.kind === 'job'
+        ? 'select url_key from job where url_key = any($1::text[]) union select url_key from job_link where url_key = any($1::text[])'
+        : 'select url_key from news where url_key = any($1::text[])';
+      const { rows } = await pool.query<{ url_key: string }>(sql, [parsed.data.urlKeys]);
       return c.json({ existing: rows.map((r) => r.url_key) } satisfies CheckResult);
     }
+    if (parsed.data.action === 'publishNews' || parsed.data.action === 'publishJobs') return c.json(await saveMany(pool, parsed.data));
     let inserted = 0;
     for (const entry of parsed.data.items) {
       const key = urlKey(entry.url)!;
@@ -83,6 +94,33 @@ export function syncReceiver(pool: Pool, appUrl: string, secret: string | undefi
     return c.json({ inserted, skipped: parsed.data.items.length - inserted } satisfies PublishResult);
   });
   return app;
+}
+
+const isUnique = (e: unknown): boolean => typeof e === 'object' && e !== null && (e as { code?: string }).code === UNIQUE_VIOLATION;
+
+/** 뉴스레터·채용공고 저장. 같은 원문 링크가 이미 있으면 건너뛴다(여러 번 보내도 안전). 만든 사람은 비워 둔다(개발계 관리자는 운영 회원이 아니다). */
+async function saveMany(pool: Pool, request: Extract<SyncRequest, { action: 'publishNews' | 'publishJobs' }>): Promise<PublishResult> {
+  let inserted = 0;
+  const run = async (save: () => Promise<boolean>) => {
+    try { if (await save()) inserted += 1; } catch (error) { if (!isUnique(error)) throw error; }
+  };
+  if (request.action === 'publishNews') {
+    for (const v of request.items) {
+      await run(async () => {
+        const key = urlKey(v.url)!;
+        if ((await pool.query('select 1 from news where url_key = $1', [key])).rowCount) return false;
+        await pool.query(
+          `insert into news (platform, platform_etc, category, outlet, title, summary, url, content, published_at, hidden, insight, url_key, created_by)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz, $10, $11, $12, null)`,
+          [...newsColumns(v), key],
+        );
+        return true;
+      });
+    }
+  } else {
+    for (const v of request.items) await run(async () => (await saveJobRow(pool, v, null)).kind === 'ok');
+  }
+  return { inserted, skipped: request.items.length - inserted };
 }
 
 /** 개발계가 운영을 부르는 쪽. 응답이 정상이 아니면 던진다(주소·값은 오류에 담지 않는다). */

@@ -747,3 +747,7 @@ tr.is-focus td { animation: row-focus 2.8s ease-out; }
 .pager-size .select { width: auto; min-height: 36px; padding-top: 0; padding-bottom: 0; }
 .pager-nav { display: flex; align-items: center; gap: 8px; }
 .pager-page { min-width: 56px; text-align: center; font-weight: 600; color: var(--color-text); }
+
+/* 개발계 표: 운영 게시 */
+.publish-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.publish-bar .help { margin: 0; }
