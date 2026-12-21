@@ -1,0 +1,39 @@
+name: push를 Jira 이슈에 기록
+
+# 이슈 번호(예: AHA-46)가 이름에 있는 브랜치에 push하면 그 이슈 댓글에 커밋 목록을 남기고(push 한 번에 댓글 하나),
+# dev에 push하면(작업 브랜치를 dev에 병합) 병합된 작업의 이슈 본문 끝 "개발계 반영" 구역을 넣거나 갱신해요. AI는 쓰지 않아요.
+# main은 PR 구역("PR #N · 제목")이 따로 기록하니 제외해요. 이슈를 못 찾거나 권한이 없으면 건너뛰고 실패로 만들지 않아요.
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+# 같은 브랜치의 push는 순서대로 처리해요(연달아 push해도 댓글·구역이 뒤섞이지 않아요)
+concurrency:
+  group: jira-push-sync-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            app/scripts/jiraPrSync.ts
+            app/scripts/jiraPushSync.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Jira 이슈에 기록
+        env:
+          JIRA_BASE_URL: https://fintech-study.atlassian.net
+          JIRA_PROJECT_KEYS: AHA
+          # 이메일·토큰은 저장소 비밀 값이에요. 없으면 건너뛰어요(실패로 만들지 않아요)
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+        run: node app/scripts/jiraPushSync.ts

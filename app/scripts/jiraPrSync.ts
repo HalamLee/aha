@@ -10,15 +10,15 @@ import { pathToFileURL } from 'node:url';
 
 // ── Atlassian Document Format(ADF) ───────────────────────
 
-interface Mark { type: string; attrs?: Record<string, unknown> }
+export interface Mark { type: string; attrs?: Record<string, unknown> }
 export interface AdfNode { type: string; attrs?: Record<string, unknown>; content?: AdfNode[]; text?: string; marks?: Mark[] }
 export interface AdfDoc { type: 'doc'; version: 1; content: AdfNode[] }
 
 const BODY_MAX = 20_000; // Jira 본문 한도(약 32KB)를 넘지 않게 PR 본문을 자른다
 
-const text = (t: string, marks: Mark[] = []): AdfNode => ({ type: 'text', text: t, ...(marks.length ? { marks } : {}) });
-const para = (content: AdfNode[]): AdfNode => ({ type: 'paragraph', content });
-const link = (href: string): Mark => ({ type: 'link', attrs: { href } });
+export const text = (t: string, marks: Mark[] = []): AdfNode => ({ type: 'text', text: t, ...(marks.length ? { marks } : {}) });
+export const para = (content: AdfNode[]): AdfNode => ({ type: 'paragraph', content });
+export const link = (href: string): Mark => ({ type: 'link', attrs: { href } });
 
 // 코드·굵게·기울임·링크·그림·맨주소. 그림은 이미지를 올리지 않고 대체 글자에 링크만 건다.
 const INLINE = /`([^`\n]+)`|\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>)\]]+)|(?<![\w*])\*([^*\s][^*\n]*?)\*(?![\w*])|(?<!\w)_([^_\s][^_\n]*?)_(?!\w)/g;
@@ -147,7 +147,7 @@ export function issueKeys(pr: Pick<PullRequestEvent, 'title' | 'head'>, projects
   return [...new Set(found.map((k) => k.toUpperCase()).filter((k) => allowed.has(k.split('-')[0]!)))];
 }
 
-const kst = (iso: string): string => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+export const kst = (iso: string): string => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 
 function statusLine(pr: PullRequestEvent): string {
   if (pr.merged) return `병합됨 · ${pr.merged_at ? kst(pr.merged_at) : ''}${pr.merged_by ? ` · ${pr.merged_by.login}` : ''}`.replace(/ · $/, '');
@@ -155,7 +155,7 @@ function statusLine(pr: PullRequestEvent): string {
   return pr.draft ? '초안(리뷰 전)' : '열림(리뷰·병합 대기)';
 }
 
-const headingText = (n: AdfNode): string => (n.content ?? []).map((c) => c.text ?? '').join('');
+export const headingText = (n: AdfNode): string => (n.content ?? []).map((c) => c.text ?? '').join('');
 const HEAD = (number: number) => `PR #${number} · `;
 
 /** 이 PR의 구역(제목 + 상태·링크 + 본문 + 끝 가로줄). */
@@ -179,26 +179,30 @@ export function buildBlock(pr: PullRequestEvent): AdfNode[] {
   ];
 }
 
-/** 본문(doc)에서 같은 PR의 옛 구역을 새 구역으로 바꾼다. 없으면 맨 끝에 붙인다. 다른 내용은 그대로 둔다. */
-export function applyBlock(doc: AdfDoc | null, number: number, block: AdfNode[]): AdfDoc {
+/** 본문(doc)에서 제목이 prefix로 시작하는 옛 구역(제목~끝 가로줄)을 새 구역으로 바꾼다. 없으면 맨 끝에 붙인다. 다른 내용은 그대로 둔다. */
+export function replaceSection(doc: AdfDoc | null, prefix: string, block: AdfNode[]): AdfDoc {
   const content = [...(doc?.content ?? [])];
-  const start = content.findIndex((n) => n.type === 'heading' && headingText(n).startsWith(HEAD(number)));
+  const start = content.findIndex((n) => n.type === 'heading' && headingText(n).startsWith(prefix));
   if (start < 0) return { type: 'doc', version: 1, content: [...content, ...block] };
   const rule = content.findIndex((n, i) => i > start && n.type === 'rule');
   const end = rule < 0 ? content.length : rule + 1;
   return { type: 'doc', version: 1, content: [...content.slice(0, start), ...block, ...content.slice(end)] };
 }
 
+/** 본문(doc)에서 같은 PR의 옛 구역을 새 구역으로 바꾼다. */
+export const applyBlock = (doc: AdfDoc | null, number: number, block: AdfNode[]): AdfDoc => replaceSection(doc, HEAD(number), block);
+
 // ── Jira 호출 ───────────────────────────────────────────
 
 export interface SyncEnv { baseUrl: string; email: string; token: string; projects: string[]; dryRun?: boolean }
 export interface SyncResult { updated: string[]; skipped: { key: string; reason: string }[] }
 
-async function jira(env: SyncEnv, fetchImpl: typeof fetch, method: 'GET' | 'PUT', key: string, body?: unknown): Promise<Response> {
+/** Jira REST 호출. 429·5xx는 최대 3번까지 다시 시도한다. path는 /rest/api/3/ 뒤쪽이다. */
+export async function jiraRequest(env: SyncEnv, fetchImpl: typeof fetch, method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<Response> {
   const auth = Buffer.from(`${env.email}:${env.token}`).toString('base64');
   let response!: Response;
   for (let attempt = 0; attempt < 3; attempt++) {
-    response = await fetchImpl(`${env.baseUrl}/rest/api/3/issue/${key}${method === 'GET' ? '?fields=description' : ''}`, {
+    response = await fetchImpl(`${env.baseUrl}/rest/api/3/${path}`, {
       method,
       headers: { authorization: `Basic ${auth}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -208,6 +212,9 @@ async function jira(env: SyncEnv, fetchImpl: typeof fetch, method: 'GET' | 'PUT'
   }
   return response;
 }
+
+const jira = (env: SyncEnv, fetchImpl: typeof fetch, method: 'GET' | 'PUT', key: string, body?: unknown): Promise<Response> =>
+  jiraRequest(env, fetchImpl, method, `issue/${key}${method === 'GET' ? '?fields=description' : ''}`, body);
 
 /** PR 하나를 이슈 본문에 반영한다. 이슈가 없거나 권한이 없으면 건너뛰고(skipped), 그 밖의 오류는 던진다. */
 export async function syncPullRequest(pr: PullRequestEvent, env: SyncEnv, fetchImpl: typeof fetch = fetch): Promise<SyncResult> {
