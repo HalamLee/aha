@@ -91,6 +91,7 @@ it('운영계로 게시하기는 운영에 없는 글을 보여 주고, 고른 �
   await flush()
   expect(text()).toContain('첫 글')
   expect(text()).toContain('둘째 글')
+  expect(text()).toMatch(/26\.12\.20 \d{2}:\d{2}/) // 날짜 옆에 시각도 보여요
   const boxes = [...document.querySelectorAll<HTMLInputElement>('.publish-list input[type=checkbox]')]
   expect(boxes.every((b) => b.checked)).toBe(true)
   await click(boxes[1]!) // 둘째 글은 빼요
