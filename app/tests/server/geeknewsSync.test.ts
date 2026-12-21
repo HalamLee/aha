@@ -108,6 +108,22 @@ describe('개발계 지금 읽기', () => {
     expect(second.status).toBe(429);
     expect((await dev.query('select count(*) from news')).rows[0]).toEqual({ count: '2' });
   });
+  it('마지막 읽은 시각과 다시 쓸 수 있는 시각을 알려 준다', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockImplementation(async () => new Response(feed('1'))));
+    const app = devApp();
+    const before = await (await app.request('/api/admin/geeknews/collect-status')).json();
+    expect(before).toEqual({ lastRunAt: null, availableAt: null });
+    await post(app, '/api/admin/geeknews/collect');
+    await post(app, '/api/admin/geeknews/collect'); // 429여도 구간 시작 시각은 그대로다
+    const s = (await (await app.request('/api/admin/geeknews/collect-status')).json()) as { lastRunAt: string; availableAt: string };
+    expect(new Date(s.availableAt).getTime() - new Date(s.lastRunAt).getTime()).toBe(600_000);
+    expect(Date.now() - new Date(s.lastRunAt).getTime()).toBeLessThan(60_000);
+    await dev.query("update app_rate set window_start = now() - interval '11 minutes' where key = 'admin:geeknews-collect'");
+    expect(await (await app.request('/api/admin/geeknews/collect-status')).json()).toEqual({ lastRunAt: null, availableAt: null });
+  });
+  it('개발계가 아니면 상태도 404다', async () => {
+    expect((await devApp({ appUrl: PRODUCTION_URL }).request('/api/admin/geeknews/collect-status')).status).toBe(404);
+  });
   it('피드를 못 읽으면 502이고 글은 그대로다', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(new Response('x', { status: 503 })));

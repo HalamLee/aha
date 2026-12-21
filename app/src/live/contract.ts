@@ -450,6 +450,8 @@ export interface HealthResponse {
 /** 개발계에서 읽어 온 GeekNews 글 중 운영에 아직 없는 것 */
 export interface GeekNewsCandidate { id: string; title: string; url: string; publishedAt: string }
 export interface GeekNewsCollectResponse { received: number; inserted: number; skipped: number }
+/** 지금 읽기 마지막 시각과 다음에 쓸 수 있는 시각(쓸 수 있으면 둘 다 null) */
+export interface GeekNewsCollectStatus { lastRunAt: string | null; availableAt: string | null }
 export interface GeekNewsPublishableResponse { items: GeekNewsCandidate[] }
 export interface GeekNewsPublishResponse { inserted: number; skipped: number }
 

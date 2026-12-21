@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Dialog, useUi } from '../components/Ui'
 import { api, ApiError } from '../live/api'
-import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../live/contract'
-import { dateOnly } from '../lib/time'
+import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../live/contract'
+import { dateOnly, stampTime } from '../lib/time'
 
 // 실제 모드(live)의 GeekNews 지금 읽기 · 운영계 게시. 운영(aha-sesac)은 직접 읽지 않고, 개발계에서 읽어 운영으로 게시해요.
 const DEV_ADMIN_URL = 'https://aha-sesac-dev.vercel.app/admin'
@@ -16,8 +16,22 @@ export function LiveGeekNewsActions() {
   const ui = useUi()
   const [busy, setBusy] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const [status, setStatus] = useState<GeekNewsCollectStatus | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const dev = isDevEnv()
 
-  if (!isDevEnv()) {
+  const loadStatus = () => api<GeekNewsCollectStatus>('GET', '/api/admin/geeknews/collect-status').then(setStatus, () => {})
+  useEffect(() => { if (dev) void loadStatus() }, [dev])
+  // 쓸 수 있는 시각이 되면 버튼이 저절로 열리게 시계를 맞춰요
+  const availableMs = status?.availableAt ? new Date(status.availableAt).getTime() : 0
+  useEffect(() => {
+    if (availableMs <= Date.now()) return
+    const t = setInterval(() => setNow(Date.now()), 15_000)
+    return () => clearInterval(t)
+  }, [availableMs])
+  const waitMin = availableMs > now ? Math.ceil((availableMs - now) / 60_000) : 0
+
+  if (!dev) {
     return (
       <div className="collect-actions">
         <button className="btn btn-strong" onClick={() => ui.toast(PROD_NOTICE)}><Icon name="refresh" size="sm" />지금 읽기</button>
@@ -31,9 +45,15 @@ export function LiveGeekNewsActions() {
     setBusy(true)
     try {
       const r = await api<GeekNewsCollectResponse>('POST', '/api/admin/geeknews/collect')
+      void loadStatus()
+      setNow(Date.now())
       ui.toast(r.inserted > 0 ? `새 글 ${r.inserted}건을 읽었어요. 운영에 올리려면 '운영계로 게시하기'를 눌러 주세요` : '새로 읽을 글이 없어요')
     } catch (e) {
-      ui.toast(e instanceof ApiError && e.code === 'too_many' ? '지금 읽기는 10분에 한 번 쓸 수 있어요. 잠시 뒤에 다시 눌러 주세요' : 'GeekNews 피드를 읽지 못했어요. 잠시 뒤에 다시 시도해 주세요')
+      if (e instanceof ApiError && e.code === 'too_many') {
+        void loadStatus()
+        setNow(Date.now())
+        ui.toast('지금 읽기는 10분에 한 번 쓸 수 있어요. 아래 안내의 시각 이후에 다시 눌러 주세요')
+      } else ui.toast('GeekNews 피드를 읽지 못했어요. 잠시 뒤에 다시 시도해 주세요')
     } finally {
       setBusy(false)
     }
@@ -41,8 +61,13 @@ export function LiveGeekNewsActions() {
 
   return (
     <div className="collect-actions">
-      <button className="btn btn-strong" onClick={collect} disabled={busy}><Icon name="refresh" size="sm" />{busy ? '읽는 중…' : '지금 읽기'}</button>
+      <button className="btn btn-strong" onClick={collect} disabled={busy || waitMin > 0}><Icon name="refresh" size="sm" />{busy ? '읽는 중…' : '지금 읽기'}</button>
       <button className="btn btn-secondary" onClick={() => setPublishing(true)}><Icon name="external" size="sm" />운영계로 게시하기</button>
+      <p className="help collect-status" role="status">
+        {status?.lastRunAt
+          ? <>마지막 지금 읽기 {stampTime(status.lastRunAt)}{waitMin > 0 ? <> · <b>{stampTime(status.availableAt!)}</b>부터 다시 쓸 수 있어요 ({waitMin}분 남음)</> : ' · 지금 읽을 수 있어요'}</>
+          : '최근 2시간 안에 지금 읽기를 한 기록이 없어요 · 지금 읽을 수 있어요'}
+      </p>
       {publishing && <PublishDialog onClose={() => setPublishing(false)} />}
     </div>
   )

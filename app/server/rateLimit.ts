@@ -41,6 +41,15 @@ export async function hitLimit(
   return count <= max;
 }
 
+/** 한 키의 현재 구간이 시작된 시각. 구간이 끝났거나 행이 없으면 null(지금 쓸 수 있다). */
+export async function windowStart(db: Queryable, key: string, windowSeconds: number): Promise<Date | null> {
+  const { rows } = await db.query<{ window_start: Date }>(
+    `select window_start from app_rate where key = $1 and window_start > now() - make_interval(secs => $2)`,
+    [key, windowSeconds],
+  );
+  return rows[0]?.window_start ?? null;
+}
+
 /**
  * 요청한 사람의 IP. Better Auth의 로그인 횟수 제한과 같은 방식(같은 머리글·같은 설정)으로 읽는다.
  * 믿을 만한 IP를 못 읽으면 null이다(값이 여러 개인 X-Forwarded-For 등, SECURITY-REVIEW P1).
