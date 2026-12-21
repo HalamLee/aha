@@ -4,10 +4,12 @@ import * as Sentry from '@sentry/node';
 import type { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SlackMessage, SlackSend } from '../../server/alerts.js';
+import { createApp } from '../../server/app.js';
+import { DEVELOPMENT_URL } from '../../server/collect/geeknews.js';
 import type { Monitor } from '../../server/http.js';
 import { SENTRY_ALERTS_PER_HOUR } from '../../server/routes/hooks.js';
 import { startSentry } from '../../server/sentry.js';
-import { APP_URL, emptyTables, openApp, openTestDb } from './helpers.js';
+import { APP_URL, emptyTables, openApp, openTestDb, testEnv } from './helpers.js';
 
 let pool: Pool;
 let closeDb: () => Promise<void>;
@@ -313,6 +315,19 @@ describe('느린 요청 알림', () => {
     const logged = JSON.parse(String(warns.mock.calls[0]?.[0])) as Record<string, unknown>;
     expect(logged).toMatchObject({ event: 'slow_request', route: '/api/bootstrap', status: 200 });
     expect(logged.pool).toEqual({ total: expect.any(Number), idle: expect.any(Number), waiting: expect.any(Number) });
+    warns.mockRestore();
+  });
+
+  it('원래 오래 걸리는 수집 주소는 5초를 넘겨도 알리지 않는다', async () => {
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const slow: { route: string }[] = [];
+    const monitor: Monitor = { captureError: () => {}, captureSlow: (where) => slow.push(where) };
+    // 개발계 주소로 만든 앱: 잘못된 인증이라 401이어도 기준은 요청 경로로 정한다
+    const app = createApp({ pool, env: { ...testEnv, APP_URL: DEVELOPMENT_URL }, cronSecret: 'test-secret', monitor, slowMs: 0 });
+    expect((await app.request(`${DEVELOPMENT_URL}/api/cron/geeknews`, { headers: { authorization: 'Bearer wrong' } })).status).toBe(401);
+    expect(slow).toHaveLength(0);
+    await app.request(`${DEVELOPMENT_URL}/api/health`); // 다른 주소는 같은 기준(0ms)으로 그대로 알린다
+    expect(slow).toHaveLength(1);
     warns.mockRestore();
   });
 
