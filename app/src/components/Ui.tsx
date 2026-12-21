@@ -126,7 +126,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function Dialog({ children, onClose, labelId, confirm, wide }: { children: ReactNode; onClose: () => void; labelId: string; confirm?: boolean; wide?: boolean }) {
+export function Dialog({ children, onClose, labelId, confirm, wide, className }: { children: ReactNode; onClose: () => void; labelId: string; confirm?: boolean; wide?: boolean; className?: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -134,7 +134,7 @@ export function Dialog({ children, onClose, labelId, confirm, wide }: { children
   }, [onClose])
   return (
     <div className="scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`dialog${confirm ? ' confirm' : ''}${wide ? ' member-dlg' : ''}`} role={confirm ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={labelId}>
+      <div className={`dialog${confirm ? ' confirm' : ''}${wide ? ' member-dlg' : ''}${className ? ` ${className}` : ''}`} role={confirm ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby={labelId}>
         {!confirm && <button className="dlg-close" aria-label="닫기" onClick={onClose}><Icon name="x" /></button>}
         {children}
       </div>

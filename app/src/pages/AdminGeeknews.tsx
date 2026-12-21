@@ -3,7 +3,7 @@ import { Icon } from '../components/Icon'
 import { Dialog, useUi } from '../components/Ui'
 import { api, ApiError } from '../live/api'
 import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../live/contract'
-import { dateOnly, stampTime } from '../lib/time'
+import { stampTime } from '../lib/time'
 
 // 실제 모드(live)의 GeekNews 지금 읽기 · 운영계 게시. 운영(aha-sesac)은 직접 읽지 않고, 개발계에서 읽어 운영으로 게시해요.
 const DEV_ADMIN_URL = 'https://aha-sesac-dev.vercel.app/admin'
@@ -104,7 +104,7 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Dialog onClose={onClose} labelId="geeknews-publish-title">
+    <Dialog onClose={onClose} labelId="geeknews-publish-title" className="publish-dlg">
       <h2 id="geeknews-publish-title">운영계로 게시하기</h2>
       {failed && <p role="alert">운영계에 없는 글을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>}
       {!failed && items === null && <p>불러오는 중이에요…</p>}
@@ -117,12 +117,11 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
               <label>
                 <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
                 <span className="t">{i.title}</span>
-                <span className="muted">{dateOnly(i.publishedAt)}</span>
+                <span className="muted">{stampTime(i.publishedAt)}</span>
               </label>
             </li>
           ))}</ul>
           <div className="dlg-actions">
-            <button className="btn btn-secondary" onClick={onClose}>닫기</button>
             <button className="btn btn-strong" onClick={publish} disabled={!picked.size || sending}>{sending ? '게시 중…' : `선택한 ${picked.size}건 게시`}</button>
           </div>
         </>

@@ -199,10 +199,12 @@
 .collect-bar b { color: var(--color-text); }
 .collect-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .collect-actions .collect-status { flex-basis: 100%; margin: 4px 0 0; }
+.dialog.publish-dlg { width: min(760px, 100%); }
 .publish-list { list-style: none; margin: 12px 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
 .publish-list li + li { border-top: 1px solid var(--color-border); }
 .publish-list label { display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; }
-.publish-list .t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.publish-list .muted { white-space: nowrap; }
+.publish-list .t { text-align: left; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .quick-links { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
 .quick-links a { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 14px 18px; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-lg); color: var(--color-text); font-weight: 600; }
