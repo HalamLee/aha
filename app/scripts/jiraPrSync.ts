@@ -179,11 +179,15 @@ export function buildBlock(pr: PullRequestEvent): AdfNode[] {
   ];
 }
 
-/** 본문(doc)에서 제목이 prefix로 시작하는 옛 구역(제목~끝 가로줄)을 새 구역으로 바꾼다. 없으면 맨 끝에 붙인다. 다른 내용은 그대로 둔다. */
+/** 본문(doc)에서 제목이 prefix로 시작하는 옛 구역(제목~끝 가로줄)을 새 구역으로 바꾼다. 없으면 기존 본문 뒤에 가로줄을 두고 맨 끝에 붙인다. 다른 내용은 그대로 둔다. */
 export function replaceSection(doc: AdfDoc | null, prefix: string, block: AdfNode[]): AdfDoc {
   const content = [...(doc?.content ?? [])];
   const start = content.findIndex((n) => n.type === 'heading' && headingText(n).startsWith(prefix));
-  if (start < 0) return { type: 'doc', version: 1, content: [...content, ...block] };
+  if (start < 0) {
+    // 새로 붙일 때는 기존 본문과 구분되도록 가로줄을 하나 두고 그 아래에 붙인다(이미 가로줄로 끝나면 그대로)
+    const needsRule = content.length > 0 && content[content.length - 1]!.type !== 'rule';
+    return { type: 'doc', version: 1, content: [...content, ...(needsRule ? [{ type: 'rule' } as AdfNode] : []), ...block] };
+  }
   const rule = content.findIndex((n, i) => i > start && n.type === 'rule');
   const end = rule < 0 ? content.length : rule + 1;
   return { type: 'doc', version: 1, content: [...content.slice(0, start), ...block, ...content.slice(end)] };
