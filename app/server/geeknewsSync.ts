@@ -1,0 +1,100 @@
+/**
+ * 개발계 → 운영 GeekNews 게시. 두 환경은 DB 비밀번호를 서로 모르므로, 개발계 서버가 운영 서버의 받기 주소를 공유 비밀 키로 서명해 부른다.
+ * 서명 = HMAC-SHA256(비밀 키, `${시각}.${본문 원문}`). 시각이 5분 넘게 어긋나면 받지 않는다.
+ * 받는 쪽은 운영뿐이고, 같은 글을 다시 받아도 주소(url_key)가 겹치면 건너뛰므로 여러 번 보내도 안전하다.
+ */
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Hono } from 'hono';
+import type { Pool } from 'pg';
+import { z } from 'zod';
+import { urlKey } from './urlKey.js';
+
+export const PRODUCTION_URL = 'https://aha-sesac.vercel.app';
+export const SYNC_PATH = '/api/internal/geeknews';
+export const MAX_ITEMS = 50;
+const MAX_AGE_MS = 5 * 60_000;
+
+export const sign = (secret: string, timestamp: string, body: string): string =>
+  createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
+
+/** 서명과 시각이 맞는지. 비밀 키가 없으면 항상 거짓이다. */
+export function verify(secret: string | undefined, timestamp: string | undefined, signature: string | undefined, body: string, now = Date.now()): boolean {
+  if (!secret?.trim() || !timestamp || !signature || !/^\d{13}$/.test(timestamp)) return false;
+  if (Math.abs(now - Number(timestamp)) > MAX_AGE_MS) return false;
+  const expected = Buffer.from(sign(secret, timestamp, body));
+  const supplied = Buffer.from(signature);
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+}
+
+/** GeekNews 토픽 주소만 받는다(수집기와 같은 규칙). */
+const topicUrl = z.string().max(500).refine((s) => {
+  const key = urlKey(s);
+  if (!key) return false;
+  const url = new URL(key);
+  return url.origin === 'https://news.hada.io' && url.pathname === '/topic' && /^\d+$/.test(url.searchParams.get('id') ?? '');
+});
+
+const item = z.strictObject({
+  title: z.string().trim().refine((s) => [...s].length >= 2 && [...s].length <= 100 && !s.includes('\u0000')),
+  url: topicUrl,
+  publishedAt: z.string().refine((s) => !Number.isNaN(Date.parse(s))),
+  externalId: z.string().min(1).max(1000),
+});
+export type SyncItem = z.infer<typeof item>;
+
+const requestSchema = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('check'), urlKeys: z.array(z.string().max(500)).max(MAX_ITEMS * 2) }),
+  z.strictObject({ action: z.literal('publish'), items: z.array(item).min(1).max(MAX_ITEMS) }),
+]);
+export type SyncRequest = z.infer<typeof requestSchema>;
+
+export interface CheckResult { existing: string[] }
+export interface PublishResult { inserted: number; skipped: number }
+
+/** 운영이 받는 쪽. 운영 주소(PRODUCTION_URL)이고 비밀 키가 있을 때만 켜지고, 아니면 모두 404다. */
+export function syncReceiver(pool: Pool, appUrl: string, secret: string | undefined): Hono {
+  const app = new Hono();
+  app.post(SYNC_PATH, async (c) => {
+    const notFound = () => c.json({ error: { code: 'not_found', message: 'not found' } }, 404);
+    if (appUrl !== PRODUCTION_URL || !secret?.trim()) return notFound();
+    const raw = await c.req.text();
+    if (!verify(secret, c.req.header('x-sync-timestamp'), c.req.header('x-sync-signature'), raw)) {
+      return c.json({ error: { code: 'forbidden', message: 'invalid signature' } }, 403);
+    }
+    let json: unknown;
+    try { json = JSON.parse(raw); } catch { json = null; }
+    const parsed = requestSchema.safeParse(json);
+    if (!parsed.success) return c.json({ error: { code: 'bad_request', message: 'invalid body' } }, 400);
+
+    if (parsed.data.action === 'check') {
+      const { rows } = await pool.query<{ url_key: string }>('select url_key from news where url_key = any($1::text[])', [parsed.data.urlKeys]);
+      return c.json({ existing: rows.map((r) => r.url_key) } satisfies CheckResult);
+    }
+    let inserted = 0;
+    for (const entry of parsed.data.items) {
+      const key = urlKey(entry.url)!;
+      const result = await pool.query(
+        `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
+         values ('geeknews', 'dev', 'GeekNews', $1, $2, $2, $3::timestamptz, $4) on conflict do nothing`,
+        [entry.title, key, new Date(entry.publishedAt).toISOString(), entry.externalId],
+      );
+      inserted += result.rowCount ?? 0;
+    }
+    return c.json({ inserted, skipped: parsed.data.items.length - inserted } satisfies PublishResult);
+  });
+  return app;
+}
+
+/** 개발계가 운영을 부르는 쪽. 응답이 정상이 아니면 던진다(주소·값은 오류에 담지 않는다). */
+export async function callProduction<T>(secret: string, request: SyncRequest, fetchImpl: typeof fetch = fetch): Promise<T> {
+  const body = JSON.stringify(request);
+  const timestamp = String(Date.now());
+  const response = await fetchImpl(`${PRODUCTION_URL}${SYNC_PATH}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-sync-timestamp': timestamp, 'x-sync-signature': sign(secret, timestamp, body) },
+    body,
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw Object.assign(new Error('production_rejected'), { status: response.status });
+  return (await response.json()) as T;
+}

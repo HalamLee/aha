@@ -10,6 +10,7 @@ import { hasStudentFields } from '../store/actions'
 import { displayName, failedSources, authorName, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
+import { LiveGeekNewsActions } from './AdminGeeknews'
 
 // SCR-ADMIN-01~06 관리자 (ADMIN-01·02·04·06, SRC-05·06). 관리자가 아니면 App에서 404를 보여 줘요.
 // 채용·뉴스레터는 관리자가 직접 등록해요(붙여 넣기, 또는 Claude가 이 폼을 채워요). GeekNews만 공식 피드로 자동 수집해요.
@@ -109,7 +110,7 @@ function NewMembers() {
 }
 
 function Collect() {
-  const { db, demo } = useStore()
+  const { db, demo, mode } = useStore()
   const ui = useUi()
   const failed = failedSources(db)
   const waiting = pendingUsers(db).length
@@ -147,8 +148,12 @@ function Collect() {
       <section className="plat-block">
         <h2>GeekNews 자동 수집</h2>
         <div className="collect-bar">
-          <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
-          <button className="btn btn-strong" onClick={run}><Icon name="refresh" size="sm" />지금 읽기</button>
+          {mode === 'live'
+            ? <p>GeekNews는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 개발계 관리자에서 <b>운영계로 게시하기</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
+            : <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>}
+          {mode === 'live'
+            ? <LiveGeekNewsActions />
+            : <button className="btn btn-strong" onClick={run}><Icon name="refresh" size="sm" />지금 읽기</button>}
         </div>
         <div className="table-scroll"><table className="data-table">
           <thead><tr><th>피드</th><th>상태</th><th>마지막 성공</th><th>마지막 시도</th><th>읽은 건수</th><th>실패 이유</th></tr></thead>

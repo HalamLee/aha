@@ -1,0 +1,83 @@
+/**
+ * 개발계 관리자: GeekNews 지금 읽기 · 운영 게시. 경로는 /api/admin/geeknews 아래이고 needAdmin은 app.ts가 이미 붙였다.
+ * 개발계(DEVELOPMENT_URL)에서만 동작한다. 운영에서는 수집도 게시도 하지 않으므로 모두 404다.
+ * 게시할 글의 내용은 화면이 보내지 않고 개발계 DB에서 다시 읽는다(화면이 글을 지어내 운영에 올릴 수 없게).
+ */
+import { Hono } from 'hono';
+import { z } from 'zod';
+import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../../src/live/contract.js';
+import { collectGeekNews, DEVELOPMENT_URL } from '../collect/geeknews.js';
+import { callProduction, MAX_ITEMS, type CheckResult, type PublishResult, type SyncItem } from '../geeknewsSync.js';
+import { fail, readBody, badBody, type AppEnv } from '../http.js';
+import { hitLimit } from '../rateLimit.js';
+import type { RouteDeps } from './deps.js';
+
+const COOLDOWN_SECONDS = 10 * 60;
+const CANDIDATE_LIMIT = 100;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const publishSchema = z.strictObject({ ids: z.array(z.string().regex(UUID)).min(1).max(MAX_ITEMS) });
+
+interface Row { id: string; title: string; url_key: string; published_at: Date; external_id: string | null }
+const candidate = (r: Row): GeekNewsCandidate => ({ id: r.id, title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString() });
+
+export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: RouteDeps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+  const isDev = appUrl === DEVELOPMENT_URL;
+  app.use('/geeknews/*', async (c, next) => (isDev ? next() : fail(c, 404, 'not_found', 'not found')));
+
+  // 지금 읽기: 10분에 한 번만(서버가 센다. 화면 쿨다운은 보조일 뿐이다)
+  app.post('/geeknews/collect', async (c) => {
+    if (!(await hitLimit(pool, 'admin:geeknews-collect', 1, COOLDOWN_SECONDS))) {
+      return fail(c, 429, 'too_many', 'collect is limited to once per 10 minutes');
+    }
+    try {
+      const result = await collectGeekNews(pool);
+      console.info(JSON.stringify({ event: 'geeknews_collected', trigger: 'admin', ...result }));
+      return c.json({ received: result.received, inserted: result.inserted, skipped: result.skipped } satisfies GeekNewsCollectResponse);
+    } catch {
+      console.error('geeknews_collection_failed');
+      return fail(c, 502, 'server_error', 'feed unavailable');
+    }
+  });
+
+  // 운영에 아직 없는 글 목록
+  app.get('/geeknews/publishable', async (c) => {
+    if (!publishSecret?.trim()) return fail(c, 503, 'db_unavailable', 'publish secret is not configured');
+    const { rows } = await pool.query<Row>(
+      `select id, title, url_key, published_at, external_id from news
+       where platform = 'geeknews' and deleted_at is null and not hidden
+       order by published_at desc limit ${CANDIDATE_LIMIT}`,
+    );
+    try {
+      const existing = new Set((await callProduction<CheckResult>(publishSecret, { action: 'check', urlKeys: rows.map((r) => r.url_key) }, fetchImpl)).existing);
+      return c.json({ items: rows.filter((r) => !existing.has(r.url_key)).map(candidate) } satisfies GeekNewsPublishableResponse);
+    } catch {
+      return fail(c, 503, 'db_unavailable', 'production is unreachable');
+    }
+  });
+
+  app.post('/geeknews/publish', async (c) => {
+    if (!publishSecret?.trim()) return fail(c, 503, 'db_unavailable', 'publish secret is not configured');
+    const body = await readBody(c);
+    if (!body) return badBody(c);
+    const parsed = publishSchema.safeParse(body);
+    if (!parsed.success) return fail(c, 400, 'bad_request', 'ids must be 1-50 news ids', { field: 'ids' });
+    const { rows } = await pool.query<Row>(
+      `select id, title, url_key, published_at, external_id from news
+       where id = any($1::uuid[]) and platform = 'geeknews' and deleted_at is null and not hidden`,
+      [parsed.data.ids],
+    );
+    if (!rows.length) return fail(c, 404, 'not_found', 'news not found');
+    const items: SyncItem[] = rows.map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key }));
+    try {
+      const result = await callProduction<PublishResult>(publishSecret, { action: 'publish', items }, fetchImpl);
+      console.info(JSON.stringify({ event: 'geeknews_published', ...result }));
+      return c.json({ ...result } satisfies GeekNewsPublishResponse);
+    } catch {
+      console.error('geeknews_publish_failed');
+      return fail(c, 503, 'db_unavailable', 'production is unreachable');
+    }
+  });
+
+  return app;
+}

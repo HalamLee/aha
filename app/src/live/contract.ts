@@ -444,3 +444,11 @@ export interface ApprovalsResponse {
 export interface HealthResponse {
   ok: true
 }
+
+// ── GeekNews 지금 읽기 · 운영 게시(개발계 관리자 전용) ──
+
+/** 개발계에서 읽어 온 GeekNews 글 중 운영에 아직 없는 것 */
+export interface GeekNewsCandidate { id: string; title: string; url: string; publishedAt: string }
+export interface GeekNewsCollectResponse { received: number; inserted: number; skipped: number }
+export interface GeekNewsPublishableResponse { items: GeekNewsCandidate[] }
+export interface GeekNewsPublishResponse { inserted: number; skipped: number }
