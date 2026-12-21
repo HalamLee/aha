@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
 import { Icon } from '../components/Icon'
+import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
 import { track } from '../lib/analytics'
@@ -199,11 +200,13 @@ function JobsAdmin() {
   const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
-  const rows = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
+  const all = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
+  const pg = usePaged(all)
+  const rows = pg.items
   return (
     <>
       <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
-      <div className="table-scroll"><table className="data-table nowrap">
+      <div className="table-scroll sticky-head"><table className="data-table nowrap">
         <thead><tr><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><th>등록 시각</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
@@ -223,6 +226,7 @@ function JobsAdmin() {
           )
         })}</tbody>
       </table></div>
+      <Pager {...pg} shown={rows.length} />
       <p className="help" style={{ marginTop: 12 }}>‘숨김’은 수강생 화면에서만 내려가요. 내용이 틀리면 ‘수정’에서 원문 본문을 다시 붙여 넣어 주세요.</p>
     </>
   )
@@ -232,11 +236,13 @@ function NewsAdmin() {
   const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
-  const rows = db.news.filter((n) => !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  const all = db.news.filter((n) => !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  const pg = usePaged(all)
+  const rows = pg.items
   return (
     <>
       <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
-      <div className="table-scroll"><table className="data-table nowrap">
+      <div className="table-scroll sticky-head"><table className="data-table nowrap">
         <thead><tr><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
           <tr key={n.id} className={n.hidden ? 'hidden-row' : ''}>
@@ -254,6 +260,7 @@ function NewsAdmin() {
           </tr>
         ))}</tbody>
       </table></div>
+      <Pager {...pg} shown={rows.length} />
       <p className="help" style={{ marginTop: 12 }}>GeekNews에서 자동으로 들어온 소식은 숨기기만 할 수 있어요. 나머지는 ‘수정’으로 고칠 수 있어요.</p>
     </>
   )
@@ -265,8 +272,10 @@ function PostsAdmin() {
   const ui = useUi()
   const [q, setQ] = useState('')
   const term = q.trim()
-  const rows = visiblePosts(db).filter((p) => p.title.includes(term))
-  const remove = (p: (typeof rows)[number]) => ui.confirm({
+  const all = visiblePosts(db).filter((p) => p.title.includes(term))
+  const pg = usePaged(all, term)
+  const rows = pg.items
+  const remove = (p: (typeof all)[number]) => ui.confirm({
     title: '글을 삭제할까요?', desc: '댓글도 함께 보이지 않게 돼요. 삭제한 글은 되돌릴 수 없어요.',
     onOk: () => {
       const by = p.authorId === me?.id ? 'author' : 'admin'
@@ -281,7 +290,7 @@ function PostsAdmin() {
     <>
       <Head title="게시글 관리" desc="게시판에 올라온 글을 제목으로 찾아 삭제해요." />
       <label className="search" style={{ display: 'block', marginBottom: 16 }}><span className="sr-only">제목 검색</span><Icon name="search" /><input className="input" placeholder="제목으로 찾기" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      <div className="table-scroll"><table className="data-table">
+      <div className="table-scroll sticky-head"><table className="data-table">
         <thead><tr><th>분류</th><th>제목</th><th>작성자</th><th>작성일</th><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={5} className="empty-inline-cell"><p className="empty-inline">{term ? '검색 결과가 없어요.' : '아직 올라온 글이 없어요.'}</p></td></tr>}{rows.map((p) => (
           <tr key={p.id}>
@@ -293,6 +302,7 @@ function PostsAdmin() {
           </tr>
         ))}</tbody>
       </table></div>
+      <Pager {...pg} shown={rows.length} />
     </>
   )
 }
