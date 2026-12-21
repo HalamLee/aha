@@ -30,7 +30,13 @@ describe('긱뉴스 Atom 수집', () => {
     await pool.query('update news set hidden = true');
     expect(await collectGeekNews(pool, mockFeed())).toMatchObject({ inserted: 0, skipped: 1 });
     const { rows } = await pool.query('select platform, category, content, summary, insight, hidden from news');
-    expect(rows).toEqual([{ platform: 'geeknews', category: 'dev', content: '', summary: null, insight: null, hidden: true }]);
+    expect(rows).toEqual([{ platform: 'geeknews', category: 'ai', content: '', summary: null, insight: null, hidden: true }]);
+  });
+  it('제목에 AI 말이 있으면 ai, 없으면 dev로 저장한다', async () => {
+    const other = entry('124').replace('AI & 제품', '웹훅과 폴링');
+    await collectGeekNews(pool, mockFeed(feed(entry('123') + other)));
+    const { rows } = await pool.query('select title, category from news order by external_id');
+    expect(rows).toEqual([{ title: 'AI & 제품', category: 'ai' }, { title: '웹훅과 폴링', category: 'dev' }]);
   });
   it('전체 파싱 후 저장하므로 뒤 항목이 잘못되어도 기존 글을 보존한다', async () => {
     await collectGeekNews(pool, mockFeed());

@@ -146,7 +146,7 @@ export interface Job {
   deletedAt?: string
 }
 
-export type NewsCategory = 'fintech' | 'pm' | 'dev'
+export type NewsCategory = 'fintech' | 'pm' | 'dev' | 'ai'
 
 export interface News {
   id: string

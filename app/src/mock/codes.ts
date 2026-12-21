@@ -62,9 +62,9 @@ export const jobRoleName = (c: string) => toMap(JOB_ROLES)[c] ?? c
 export const employmentTag = (e = '') => (e.includes('기간제') ? '계약직' : ['인턴', '계약직', '파견', '프리랜서'].find((k) => e.includes(k)))
 export const careerName = (c: string) => toMap(CAREERS)[c] ?? c
 
-export const NEWS_CATEGORY_NAME = { fintech: '핀테크', pm: 'PM', dev: '개발' } as const
+export const NEWS_CATEGORY_NAME = { fintech: '핀테크', pm: 'PM', ai: 'AI', dev: '개발' } as const
 // 인프런 스타일: 핀테크 초록 · PM 청록 · 개발 파랑
-export const NEWS_CATEGORY_TAG = { fintech: 'tag-job', pm: 'tag-meet', dev: 'tag-info' } as const
+export const NEWS_CATEGORY_TAG = { fintech: 'tag-job', pm: 'tag-meet', ai: 'tag-news', dev: 'tag-info' } as const
 
 // 어느 플랫폼에서 왔는지(저장은 코드, 화면은 이름). 'etc'는 이름을 직접 적어요.
 export const JOB_PLATFORMS: [string, string][] = [

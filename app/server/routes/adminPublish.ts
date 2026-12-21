@@ -116,7 +116,7 @@ export function adminPublishRoutes({ pool, appUrl, publishSecret, fetchImpl }: R
       );
       if (!rows.length) return fail(c, 404, 'not_found', 'news not found');
       // GeekNews 글은 수집기 방식(주소만 확인한 간단한 형태), 직접 올린 뉴스레터는 폼과 같은 검사를 거친다
-      const geek: SyncItem[] = rows.filter((r) => r.platform === 'geeknews').map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key }));
+      const geek: SyncItem[] = rows.filter((r) => r.platform === 'geeknews').map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key, category: r.category === 'ai' ? 'ai' : 'dev' }));
       const letters = rows.filter((r) => r.platform !== 'geeknews').map(newsItem);
       const a = await sendAll(geek, CHUNK_ITEMS, (items) => call<PublishResult>({ action: 'publish', items }));
       const b = await sendAll(letters, CHUNK_ITEMS, (items) => call<PublishResult>({ action: 'publishNews', items }));

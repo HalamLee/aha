@@ -20,7 +20,7 @@ const CANDIDATE_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const publishSchema = z.strictObject({ ids: z.array(z.string().regex(UUID)).min(1).max(MAX_ITEMS) });
 
-interface Row { id: string; title: string; url_key: string; published_at: Date; external_id: string | null }
+interface Row { id: string; title: string; url_key: string; published_at: Date; external_id: string | null; category?: string }
 const candidate = (r: Row): GeekNewsCandidate => ({ id: r.id, title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString() });
 
 export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: RouteDeps): Hono<AppEnv> {
@@ -87,12 +87,12 @@ export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: 
     const parsed = publishSchema.safeParse(body);
     if (!parsed.success) return fail(c, 400, 'bad_request', 'ids must be 1-50 news ids', { field: 'ids' });
     const { rows } = await pool.query<Row>(
-      `select id, title, url_key, published_at, external_id from news
+      `select id, title, url_key, published_at, external_id, category from news
        where id = any($1::uuid[]) and platform = 'geeknews' and deleted_at is null and not hidden`,
       [parsed.data.ids],
     );
     if (!rows.length) return fail(c, 404, 'not_found', 'news not found');
-    const items: SyncItem[] = rows.map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key }));
+    const items: SyncItem[] = rows.map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key, category: r.category === 'ai' ? 'ai' : 'dev' }));
     try {
       const result = await callProduction<PublishResult>(publishSecret, { action: 'publish', items }, fetchImpl);
       console.info(JSON.stringify({ event: 'geeknews_published', ...result }));

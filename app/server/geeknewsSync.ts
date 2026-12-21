@@ -46,6 +46,8 @@ const item = z.strictObject({
   url: topicUrl,
   publishedAt: z.string().refine((s) => !Number.isNaN(Date.parse(s))),
   externalId: z.string().min(1).max(1000),
+  /** 개발계가 분류한 값. 없으면 개발(이전 형식) */
+  category: z.enum(['dev', 'ai']).default('dev'),
 });
 export type SyncItem = z.infer<typeof item>;
 
@@ -89,8 +91,8 @@ export function syncReceiver(pool: Pool, appUrl: string, secret: string | undefi
       const key = urlKey(entry.url)!;
       const result = await pool.query(
         `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
-         values ('geeknews', 'dev', 'GeekNews', $1, $2, $2, $3::timestamptz, $4) on conflict do nothing`,
-        [entry.title, key, new Date(entry.publishedAt).toISOString(), entry.externalId],
+         values ('geeknews', $5, 'GeekNews', $1, $2, $2, $3::timestamptz, $4) on conflict do nothing`,
+        [entry.title, key, new Date(entry.publishedAt).toISOString(), entry.externalId, entry.category],
       );
       inserted += result.rowCount ?? 0;
     }

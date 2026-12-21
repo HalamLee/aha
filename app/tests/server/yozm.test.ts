@@ -48,8 +48,15 @@ describe('요즘IT 분류', () => {
     ['develop', '일렉트론을 선택한 이유', 'dev'],
     ['plan', '기획자가 쓰는 PRD', 'pm'],
     ['design', '디자이너 채용', 'pm'],
-    ['ai', 'AI 에이전트 총정리', 'pm'],
-    ['business', '유통 회사의 AX', 'pm'],
+    ['ai', '요즘 뜨는 도구 모음', 'ai'],
+    ['ai', 'AI 에이전트 총정리', 'ai'],
+    ['business', '유통 회사의 AX', 'ai'],
+    ['plan', 'ChatGPT로 PRD 쓰기', 'ai'],
+    ['develop', 'Claude Code로 개발하기', 'ai'],
+    ['develop', 'MCP 서버 만들기', 'ai'],
+    ['ai', '토스의 AI 결제 상담', 'fintech'],
+    ['plan', 'FAIR 원칙과 AIDS 연구', 'pm'],
+    ['plan', 'MAIN 화면 설계', 'pm'],
     ['career', '이직 후기', 'pm'],
     ['itservice', '토스의 새 결제 흐름', 'fintech'],
     ['plan', '금융 앱의 온보딩 개선', 'fintech'],
@@ -70,7 +77,7 @@ describe('요즘IT 수집', () => {
   it('글마다 카테고리를 읽어 우리 분류로 저장한다', async () => {
     await collect(bothFeeds('', ['1', '2', '3'], (id) => yozmPage('2026-12-18', { '1': 'develop', '2': 'design', '3': 'ai' }[id])));
     const { rows } = await pool.query('select external_id, category from news order by external_id');
-    expect(rows).toEqual([{ external_id: 'yozm:1', category: 'dev' }, { external_id: 'yozm:2', category: 'pm' }, { external_id: 'yozm:3', category: 'pm' }]);
+    expect(rows).toEqual([{ external_id: 'yozm:1', category: 'dev' }, { external_id: 'yozm:2', category: 'pm' }, { external_id: 'yozm:3', category: 'ai' }]);
   });
   it('이미 있는 글은 상세 페이지를 다시 열지 않고, 숨긴 글을 되살리지 않는다', async () => {
     await collect(bothFeeds('', ['4119']));

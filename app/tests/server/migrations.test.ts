@@ -1,4 +1,4 @@
-/** 마이그레이션 실행기(참고 구현 그대로)와 001~014의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
+/** 마이그레이션 실행기(참고 구현 그대로)와 001~015의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +59,7 @@ describe('runMigrations', () => {
   });
 });
 
-describe('migrations/ 001~014', () => {
+describe('migrations/ 001~015', () => {
   /** 실제 마이그레이션을 적용하고, 회원 한 명(u1, 프로필 등록 전)을 만든다. */
   const setUp = async () => {
     expect(await runMigrations(client, 'migrations')).toEqual([
@@ -77,6 +77,7 @@ describe('migrations/ 001~014', () => {
       '012_job_logo.sql',
       '013_job_employment.sql',
       '014_news_yozm.sql',
+      '015_news_ai_category.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -217,6 +218,23 @@ describe('migrations/ 001~014', () => {
       { company: '회사', url: 'https://a.example.com/1', url_key: 'k0', posted_on: null },
     ]);
     expect((await client.query('select count(*)::int as n from job_link')).rows).toEqual([{ n: 0 }]);
+  });
+
+  it('소식 분류(015): 핀테크·PM·개발·AI만 받고, 이미 있던 글은 그대로다', async () => {
+    const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '015');
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    const news = (category: string) =>
+      codeOf(`insert into news (platform, category, outlet, title, url, url_key, published_at) values ('web', $1, '매체', '소식 제목', 'https://n.example.com/' || $1, 'n.example.com/' || $1, now())`, [category]);
+    expect(await news('pm')).toBe('ok');
+    expect(await news('ai')).toBe(CHECK);
+    writeFileSync(join(folder, '015_news_ai_category.sql'), readFileSync(join('migrations', '015_news_ai_category.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['015_news_ai_category.sql']);
+    expect((await client.query('select category from news')).rows).toEqual([{ category: 'pm' }]);
+    expect(await news('ai')).toBe('ok');
+    expect(await news('fintech')).toBe('ok');
+    expect(await news('dev')).toBe('ok');
+    expect(await news('etc')).toBe(CHECK);
   });
 
   it('이미지 주소(011): 이미 있던 공고는 빈 목록이 되고, 한 공고에 10개까지만 받는다', async () => {

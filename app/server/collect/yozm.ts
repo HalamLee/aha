@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { urlKey } from '../urlKey.js';
 import { AUTO_SOURCES } from './autoSources.js';
+import { isAiTitle } from './aiTitle.js';
 
 export const YOZM_FEED = 'https://yozm.wishket.com/magazine/feed/';
 const ORIGIN = 'https://yozm.wishket.com';
@@ -47,12 +48,12 @@ export const parseYozmCategory = (html: string): string | null => /data-testid="
 const FINTECH_TITLE = /핀테크|금융|결제|송금|뱅킹|증권|보험|대출|카드사/;
 
 /**
- * 요즘IT 카테고리를 우리 분류(핀테크·PM·개발)로 바꾼다.
- * 개발(develop)은 개발, 제목에 핀테크 말이 있으면 핀테크, 나머지(기획·디자인·AI·비즈니스·커리어 등)는 PM이다.
- * 카테고리를 못 읽으면 PM이다.
+ * 요즘IT 카테고리를 우리 분류(핀테크·PM·AI·개발)로 바꾼다. 위에서부터 먼저 맞는 것을 따른다.
+ * ① 제목에 핀테크 말이 있으면 핀테크, ② 카테고리가 ai이거나 제목에 AI 말이 있으면 AI, ③ 개발(develop)은 개발,
+ * ④ 나머지(기획·디자인·비즈니스·커리어 등)는 PM이다. 카테고리를 못 읽으면 제목으로만 가르고, 그래도 없으면 PM이다.
  */
-export const yozmCategory = (flag: string | null, title: string): 'fintech' | 'pm' | 'dev' =>
-  flag === 'develop' ? 'dev' : FINTECH_TITLE.test(title) ? 'fintech' : 'pm';
+export const yozmCategory = (flag: string | null, title: string): 'fintech' | 'pm' | 'dev' | 'ai' =>
+  FINTECH_TITLE.test(title) ? 'fintech' : flag === 'ai' || isAiTitle(title) ? 'ai' : flag === 'develop' ? 'dev' : 'pm';
 
 /** 상세 페이지에서 발행일(YYYY-MM-DD)을 읽는다. 없거나 날짜가 아니면 null이다. */
 export function parseYozmDate(html: string): string | null {

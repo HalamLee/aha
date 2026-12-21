@@ -122,12 +122,13 @@ export function homeJobs(db: Db) {
 
 const liveNews = (db: Db) => db.news.filter((n) => !n.hidden && !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
 
-/** SRC-03: 전체 탭에는 개발 소식을 최대 3개만 섞어요 */
+/** SRC-03: 전체 탭에는 개발 소식과 AI 소식을 각각 최대 3개만 섞어요 */
 export function newsList(db: Db, category: string | null): News[] {
   const all = liveNews(db)
-  if (category === 'fintech' || category === 'pm' || category === 'dev') return all.filter((n) => n.category === category)
+  if (category === 'fintech' || category === 'pm' || category === 'dev' || category === 'ai') return all.filter((n) => n.category === category)
   let dev = 0
-  return all.filter((n) => n.category !== 'dev' || ++dev <= 3)
+  let ai = 0
+  return all.filter((n) => (n.category === 'dev' ? ++dev <= 3 : n.category === 'ai' ? ++ai <= 3 : true))
 }
 
 /** HOME-01: 핀테크 2 · PM 1 · 개발 1, 그 아래는 남은 글을 최신순으로(개수는 화면이 잘라요) */
