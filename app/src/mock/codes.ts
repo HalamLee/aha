@@ -72,11 +72,13 @@ export const JOB_PLATFORMS: [string, string][] = [
   ['rocketpunch', '로켓펀치'], ['jumpit', '점핏'], ['company', '회사 채용 페이지'], ['etc', '기타(직접 입력)'],
 ]
 export const NEWS_PLATFORMS: [string, string][] = [
-  ['email', '이메일 뉴스레터'], ['web', '웹 뉴스레터·블로그'], ['geeknews', 'GeekNews 자동 수집'], ['etc', '기타(직접 입력)'],
+  ['email', '이메일 뉴스레터'], ['web', '웹 뉴스레터·블로그'], ['geeknews', 'GeekNews 자동 수집'], ['yozm', '요즘IT 자동 수집'], ['etc', '기타(직접 입력)'],
 ]
 const platformName = (list: [string, string][]) => (code: string, etc?: string) => (code === 'etc' && etc ? etc : toMap(list)[code] ?? code)
 export const jobPlatformName = platformName(JOB_PLATFORMS)
 export const newsPlatformName = platformName(NEWS_PLATFORMS)
+/** 공식 피드로 자동 수집하는 소식 출처. 숨기기·인사이트만 되고 직접 고르거나 수정·삭제는 못 해요 */
+export const isAutoNews = (platform: string): boolean => platform === 'geeknews' || platform === 'yozm'
 
 // 거주 지역: 시/도 → 구·시·군 (프로토타입용 고정 목록, 일부 시/도는 대표 지역만)
 export const REGIONS: Record<string, string[]> = {

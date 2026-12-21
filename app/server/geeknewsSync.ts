@@ -8,7 +8,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { jobSchema, newsColumns, newsSchema, saveJobRow } from './routes/admin.js';
+import { jobSchema, newsColumns, saveJobRow, syncNewsSchema } from './routes/admin.js';
 import { UNIQUE_VIOLATION } from './errorCode.js';
 import { urlKey } from './urlKey.js';
 
@@ -53,7 +53,7 @@ const requestSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('check'), kind: z.enum(['news', 'job']).optional(), urlKeys: z.array(z.string().max(500)).max(MAX_ITEMS * 2) }),
   z.strictObject({ action: z.literal('publish'), items: z.array(item).min(1).max(MAX_ITEMS) }),
   // 관리자가 직접 올린 뉴스레터·채용공고: 관리자 폼과 같은 검사를 거친다
-  z.strictObject({ action: z.literal('publishNews'), items: z.array(newsSchema).min(1).max(CHUNK_ITEMS) }),
+  z.strictObject({ action: z.literal('publishNews'), items: z.array(syncNewsSchema).min(1).max(CHUNK_ITEMS) }),
   z.strictObject({ action: z.literal('publishJobs'), items: z.array(jobSchema).min(1).max(CHUNK_ITEMS) }),
 ]);
 export type SyncRequest = z.infer<typeof requestSchema>;

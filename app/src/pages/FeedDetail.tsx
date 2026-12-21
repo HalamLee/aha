@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
 import { isImageUrl } from '../lib/imageUrls'
-import { careerName, domainName, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
+import { careerName, domainName, isAutoNews, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
 import { clipRaw, CREDIT, parseJobText, parseRawText } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
 import { useStore } from '../store/AppStore'
@@ -322,7 +322,7 @@ function NewsInsight({ text, summary }: { text: string; summary?: string }) {
 }
 
 export function NewsArticle({ n, preview }: { n: News; preview?: boolean }) {
-  const feed = n.platform === 'geeknews' // 자동 수집 메타데이터와 관리자가 쓴 인사이트·편집 본문을 보여 준다.
+  const feed = isAutoNews(n.platform) // 자동 수집 메타데이터와 관리자가 쓴 인사이트·편집 본문을 보여 준다.
   return (
     <article className={`doc${preview ? ' doc-preview' : ''}`}>
       <header className="doc-head">

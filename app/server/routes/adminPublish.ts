@@ -27,7 +27,7 @@ interface JobRow {
   posted_on: string | null; image_urls: string[]; employment: string; links: { platform: JobItem['platform']; platformEtc: string | null; url: string }[];
 }
 interface NewsRow {
-  platform: 'email' | 'web' | 'geeknews' | 'etc'; platform_etc: string | null; category: NewsItem['category']; outlet: string; title: string;
+  platform: 'email' | 'web' | 'geeknews' | 'yozm' | 'etc'; platform_etc: string | null; category: NewsItem['category']; outlet: string; title: string;
   summary: string | null; url: string; url_key: string; content: string; published_at: Date; hidden: boolean; insight: string | null; external_id: string | null;
 }
 

@@ -47,7 +47,10 @@ export function LiveGeekNewsActions() {
       const r = await api<GeekNewsCollectResponse>('POST', '/api/admin/geeknews/collect')
       void loadStatus()
       setNow(Date.now())
-      ui.toast(r.inserted > 0 ? `새 글 ${r.inserted}건을 읽었어요. 운영에 올리려면 '운영계로 게시하기'를 눌러 주세요` : '새로 읽을 글이 없어요')
+      const names = { geeknews: 'GeekNews', yozm: '요즘IT' }
+      const fail = r.failed.length ? ` (${r.failed.map((k) => names[k]).join('·')}는 읽지 못했어요)` : ''
+      const more = r.deferred ? ` 요즘IT는 ${r.deferred}건이 남아 다음에 이어서 읽어요.` : ''
+      ui.toast((r.inserted > 0 ? `새 글 ${r.inserted}건을 읽었어요. 운영에 올리려면 게시 버튼을 눌러 주세요` : '새로 읽을 글이 없어요') + fail + more)
     } catch (e) {
       if (e instanceof ApiError && e.code === 'too_many') {
         void loadStatus()
