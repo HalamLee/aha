@@ -23,6 +23,7 @@ import type { SlackSend, Stage } from './alerts.js';
 import { createAuth, type AuthEnv } from './auth.js';
 import { loadViewer, needAdmin } from './guards.js';
 import { fail, logError, PHOTO_CACHE, type AppEnv, type Monitor } from './http.js';
+import type { JiraCreate } from './jira.js';
 import { clientIp, hitLimit } from './rateLimit.js';
 import { serverTiming, startTiming } from './timing.js';
 import { adminRoutes } from './routes/admin.js';
@@ -80,6 +81,8 @@ export interface AppDeps {
   monitor?: Monitor;
   /** Slack 알림(SLACK_WEBHOOK_URL이 있을 때만) */
   slack?: SlackSend;
+  /** 문의/건의 새 글을 Jira CS 이슈로 만든다(JIRA_* 설정이 있을 때만) */
+  jira?: JiraCreate;
   /** 알림에 적을 배포. 기본 local */
   stage?: Stage;
   /** Sentry 알림 웹훅 서명 확인용 비밀 값(SENTRY_WEBHOOK_SECRET) */
@@ -88,10 +91,10 @@ export interface AppDeps {
   slowMs?: number;
 }
 
-export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor, slack, stage = 'local', sentryHookSecret, slowMs = SLOW_REQUEST_MS }: AppDeps): Hono<AppEnv> {
+export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor, slack, jira, stage = 'local', sentryHookSecret, slowMs = SLOW_REQUEST_MS }: AppDeps): Hono<AppEnv> {
   const appUrl = env.APP_URL;
   const auth = createAuth(pool, env);
-  const deps: RouteDeps = { pool, auth, appUrl, slack, stage };
+  const deps: RouteDeps = { pool, auth, appUrl, slack, jira, stage };
   const app = new Hono<AppEnv>();
 
   // 0. 단계별 시간을 재고, 느린 요청은 알린다. 사용자 값은 남기지 않고 경로 패턴·상태·시간·연결 수만 남긴다.
