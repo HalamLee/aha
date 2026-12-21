@@ -135,3 +135,19 @@ it('실제 모드: 서버가 관리자에게 주는 숨긴 글도 게시 중 건
   expect(jobsLink()).toBe('게시 중 1 · 숨김 1')
   vi.unstubAllGlobals()
 })
+
+// 채용공고·소식 관리 목록: 제목과 행을 누르면 원문이 아니라 우리 서비스의 상세 화면으로 가요
+it.each([['/admin/jobs', '/jobs/'], ['/admin/news', '/news/']])('%s 목록: 제목은 우리 상세 링크이고, 행의 빈 곳을 눌러도 상세로 가요', async (path, prefix) => {
+  await open(path)
+  const row = box.querySelector<HTMLTableRowElement>('tbody tr.row-click')!
+  const link = row.querySelector<HTMLAnchorElement>('td.t a')!
+  expect(link.getAttribute('href')).toMatch(new RegExp(`^${prefix}[^/]+$`))
+  expect(link.getAttribute('href')).not.toMatch(/^https?:/)
+  // 행 안의 버튼(숨김 등)을 눌러도 이동하지 않아요
+  const before = window.location.pathname
+  await settle(async () => { row.querySelector<HTMLButtonElement>('button')?.click() })
+  expect(window.location.pathname).toBe(before)
+  // 빈 칸(플랫폼 칸)을 누르면 상세로 가요
+  await settle(async () => { row.cells[row.cells.length - 3]!.click() })
+  expect(window.location.pathname).toBe(link.getAttribute('href'))
+})

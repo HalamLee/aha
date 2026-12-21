@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
 import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
 import { track } from '../lib/analytics'
+import { navigate } from '../lib/router'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
@@ -48,6 +49,11 @@ function AdminShell({ path, children }: { path: string; children: ReactNode }) {
       </div>
     </div>
   )
+}
+
+/** 목록 행을 눌러도 우리 서비스의 상세 화면으로 간다. 행 안의 링크·버튼·체크박스는 제 동작대로 둔다 */
+const rowToDetail = (href: string) => (e: ReactMouseEvent) => {
+  if (!(e.target as HTMLElement).closest('a, button, input, label')) navigate(href)
 }
 
 type Row = { platform: string; platformEtc?: string; collectedAt: string; hidden: boolean; deletedAt?: string }
@@ -214,9 +220,9 @@ function JobsAdmin() {
         <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
           return (
-            <tr key={j.id} className={j.hidden ? 'hidden-row' : ''}>
+            <tr key={j.id} className={`row-click${j.hidden ? ' hidden-row' : ''}`} onClick={rowToDetail(`/jobs/${j.id}`)}>
               <PublishCheck pub={pub} id={j.id} />
-              <td>{j.company}</td><td className="t">{j.title}</td>
+              <td>{j.company}</td><td className="t"><a href={`/jobs/${j.id}`}>{j.title}</a></td>
               <td><Dday deadline={j.deadline} closed={j.recruitClosed} /></td>
               <td><span className="src-pill">{jobPlatformName(j.platform, j.platformEtc)}{j.links?.length ? ` +${j.links.length}` : ''}</span></td>
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>
@@ -253,9 +259,9 @@ function NewsAdmin() {
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
         <thead><tr><PublishHead pub={pub} /><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th /></tr></thead>
         <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
-          <tr key={n.id} className={n.hidden ? 'hidden-row' : ''}>
+          <tr key={n.id} className={`row-click${n.hidden ? ' hidden-row' : ''}`} onClick={rowToDetail(`/news/${n.id}`)}>
             <PublishCheck pub={pub} id={n.id} />
-            <td className="t">{n.title}</td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
+            <td className="t"><a href={`/news/${n.id}`}>{n.title}</a></td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
             <td>{stampTime(n.publishedAt)}</td>
             <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
