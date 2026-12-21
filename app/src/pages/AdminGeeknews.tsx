@@ -8,7 +8,7 @@ import { dateOnly } from '../lib/time'
 // 실제 모드(live)의 GeekNews 지금 읽기 · 운영계 게시. 운영(aha-sesac)은 직접 읽지 않고, 개발계에서 읽어 운영으로 게시해요.
 const DEV_ADMIN_URL = 'https://aha-sesac-dev.vercel.app/admin'
 /** 개발계 배포인지(VITE_APP_ENV=preview). 운영에는 이 값이 없어요. */
-const isDevEnv = () => import.meta.env.VITE_APP_ENV === 'preview'
+export const isDevEnv = () => import.meta.env.VITE_APP_ENV === 'preview'
 
 export const PROD_NOTICE = "운영계에서는 GeekNews를 직접 읽지 않아요. 개발계 관리자에서 '지금 읽기' 후 '운영계로 게시하기'를 눌러 주세요."
 

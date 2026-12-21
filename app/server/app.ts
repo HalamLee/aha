@@ -28,6 +28,7 @@ import { clientIp, hitLimit } from './rateLimit.js';
 import { serverTiming, startTiming } from './timing.js';
 import { syncReceiver } from './geeknewsSync.js';
 import { adminRoutes } from './routes/admin.js';
+import { adminPublishRoutes } from './routes/adminPublish.js';
 import { adminGeeknewsRoutes } from './routes/adminGeeknews.js';
 import { authRoutes } from './routes/auth.js';
 import { bootstrapRoutes } from './routes/bootstrap.js';
@@ -52,7 +53,7 @@ const BODY_LIMITS: Record<string, number> = {
   'PUT /api/admin/news/:id': 128 * KB,
   'PUT /api/admin/news/:id/insight': 128 * KB,
   'PUT /api/me/profile': 256 * KB,
-  'POST /api/internal/geeknews': 128 * KB,
+  'POST /api/internal/geeknews': 512 * KB,
 };
 
 /** 가입 동의 전에도 되는 주소(2.4절 끝). 로그아웃은 /api/auth라 이 검사 앞에서 끝난다. */
@@ -265,6 +266,7 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
   app.route('/api/notifications', notificationRoutes(deps)); // POST /api/notifications/read
   app.route('/api/admin', adminRoutes(deps)); // /api/admin/jobs, news, users/:id, approvals
   app.route('/api/admin', adminGeeknewsRoutes(deps)); // 개발계 전용: /api/admin/geeknews/collect, publishable, publish
+  app.route('/api/admin', adminPublishRoutes(deps)); // 개발계 전용: /api/admin/publish/status, job, news
 
   app.notFound((c) => fail(c, 404, 'not_found', 'not found'));
   app.onError((error, c) => {

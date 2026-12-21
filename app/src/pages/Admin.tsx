@@ -12,6 +12,7 @@ import { displayName, failedSources, authorName, memberName, memberStatusName, p
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
 import { LiveGeekNewsActions } from './AdminGeeknews'
+import { PublishBar, PublishButton, PublishCell, PublishCheck, PublishHead, PublishHeadStatus, usePublish } from './AdminPublish'
 
 // SCR-ADMIN-01~06 관리자 (ADMIN-01·02·04·06, SRC-05·06). 관리자가 아니면 App에서 404를 보여 줘요.
 // 채용·뉴스레터는 관리자가 직접 등록해요(붙여 넣기, 또는 Claude가 이 폼을 채워요). GeekNews만 공식 피드로 자동 수집해요.
@@ -203,21 +204,26 @@ function JobsAdmin() {
   const all = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
   const pg = usePaged(all)
   const rows = pg.items
+  const pub = usePublish('job', rows.map((j) => j.id))
   return (
     <>
       <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
+      <PublishBar pub={pub} />
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
-        <thead><tr><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><th>등록 시각</th><th /></tr></thead>
-        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
+        <thead><tr><PublishHead pub={pub} /><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th>등록 시각</th><th /></tr></thead>
+        <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
           return (
             <tr key={j.id} className={j.hidden ? 'hidden-row' : ''}>
+              <PublishCheck pub={pub} id={j.id} />
               <td>{j.company}</td><td className="t">{j.title}</td>
               <td><Dday deadline={j.deadline} closed={j.recruitClosed} /></td>
               <td><span className="src-pill">{jobPlatformName(j.platform, j.platformEtc)}{j.links?.length ? ` +${j.links.length}` : ''}</span></td>
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>
+              <PublishCell pub={pub} id={j.id} />
               <td className="muted">{short(j.collectedAt)}</td>
               <td style={{ whiteSpace: 'nowrap' }}>
+                <PublishButton pub={pub} id={j.id} />
                 <button className={`btn ${j.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(j.hidden, () => act.setJobHidden(j.id, !j.hidden))}>{j.hidden ? '다시 보이기' : '숨김'}</button>
                 <a className="btn btn-ghost btn-sm" href={`/admin/jobs/${j.id}/edit`}>수정</a>
                 <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteJob(j.id))}>삭제</button>
@@ -239,18 +245,23 @@ function NewsAdmin() {
   const all = db.news.filter((n) => !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
   const pg = usePaged(all)
   const rows = pg.items
+  const pub = usePublish('news', rows.map((n) => n.id))
   return (
     <>
       <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
+      <PublishBar pub={pub} />
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
-        <thead><tr><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><th /></tr></thead>
-        <tbody>{rows.length === 0 && <tr><td colSpan={7} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
+        <thead><tr><PublishHead pub={pub} /><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th /></tr></thead>
+        <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 소식이 없어요.</p></td></tr>}{rows.map((n) => (
           <tr key={n.id} className={n.hidden ? 'hidden-row' : ''}>
+            <PublishCheck pub={pub} id={n.id} />
             <td className="t">{n.title}</td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
             <td>{stampTime(n.publishedAt)}</td>
             <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
+            <PublishCell pub={pub} id={n.id} />
             <td style={{ whiteSpace: 'nowrap' }}>
+              <PublishButton pub={pub} id={n.id} />
               <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
               {n.platform !== 'geeknews' && <>
                 <a className="btn btn-ghost btn-sm" href={`/admin/news/${n.id}/edit`}>수정</a>

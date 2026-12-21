@@ -1,0 +1,113 @@
+import { Hono } from 'hono';
+import type pg from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEVELOPMENT_URL } from '../../server/collect/geeknews.js';
+import { PRODUCTION_URL, syncReceiver } from '../../server/geeknewsSync.js';
+import { adminPublishRoutes } from '../../server/routes/adminPublish.js';
+import type { RouteDeps } from '../../server/routes/deps.js';
+import { emptyTables, openTestDb } from './helpers.js';
+
+// 개발계에서 올린 채용공고·뉴스레터를 운영계로 게시하고, 운영에 올라갔는지 확인한다(개발계 DB·운영 DB 두 개로 시험).
+const SECRET = 'test-publish-secret-0123456789';
+let dev: pg.Pool;
+let prod: pg.Pool;
+let closeDev: () => Promise<void>;
+let closeProd: () => Promise<void>;
+beforeAll(async () => {
+  ({ pool: dev, close: closeDev } = await openTestDb());
+  ({ pool: prod, close: closeProd } = await openTestDb());
+});
+afterAll(async () => { await closeDev(); await closeProd(); });
+beforeEach(async () => { await emptyTables(dev); await emptyTables(prod); });
+afterEach(() => vi.restoreAllMocks());
+
+const toProduction = (): typeof fetch => async (input, init) => syncReceiver(prod, PRODUCTION_URL, SECRET).request(new URL(String(input)).pathname, init as RequestInit);
+const devApp = (extra: Partial<RouteDeps> = {}) => new Hono().route('/api/admin', adminPublishRoutes({ pool: dev, appUrl: DEVELOPMENT_URL, publishSecret: SECRET, fetchImpl: toProduction(), ...extra } as RouteDeps));
+const post = (app: Hono, path: string, body?: unknown) => app.request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const idOf = async (pool: pg.Pool, table: 'job' | 'news', url: string) => (await pool.query<{ id: string }>(`select id from ${table} where url = $1`, [url])).rows[0]!.id;
+
+const addJob = async (url: string, extra: { title?: string; role?: string } = {}) => {
+  const { rows } = await dev.query<{ id: string }>(
+    `insert into job (platform, company, title, url, url_key, role, deadline, content, image_urls, employment, posted_on)
+     values ('wanted', '아하컴퍼니', $2, $1, $1, $3, '2026-12-31', '본문', array['https://i.imgur.com/a.png'], '정규직', '2026-12-01') returning id`,
+    [url, extra.title ?? '핀테크 기획자', extra.role ?? 'pm'],
+  );
+  return rows[0]!.id;
+};
+const addNews = (url: string, platform = 'email') => dev.query(
+  `insert into news (platform, category, outlet, title, summary, url, url_key, content, published_at, insight)
+   values ($2, 'fintech', '뉴스레터', '이번 주 핀테크', '요약', $1, $1, '본문', '2026-12-20T05:00:00Z', '콜아웃')`,
+  [url, platform],
+);
+
+describe('채용공고 게시', () => {
+  it('운영에 없는 공고를 올리고 링크·그림·날짜까지 옮긴다. 다시 올려도 중복되지 않는다', async () => {
+    const id = await addJob('https://example.com/job/1');
+    await dev.query(`insert into job_link (job_id, position, platform, url, url_key) values ($1, 1, 'saramin', 'https://example.com/job/1b', 'https://example.com/job/1b')`, [id]);
+    const res = await post(devApp(), '/api/admin/publish/job', { ids: [id] });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ inserted: 1, skipped: 0, failed: 0 });
+    const job = (await prod.query('select company, title, role, to_char(deadline, \'YYYY-MM-DD\') as deadline, image_urls, employment, created_by from job')).rows[0];
+    expect(job).toEqual({ company: '아하컴퍼니', title: '핀테크 기획자', role: 'pm', deadline: '2026-12-31', image_urls: ['https://i.imgur.com/a.png'], employment: '정규직', created_by: null });
+    expect((await prod.query('select url from job_link')).rows).toEqual([{ url: 'https://example.com/job/1b' }]);
+    expect(await (await post(devApp(), '/api/admin/publish/job', { ids: [id] })).json()).toEqual({ inserted: 0, skipped: 1, failed: 0 });
+    expect((await prod.query('select count(*) from job')).rows[0]).toEqual({ count: '1' });
+  });
+  it('운영이 받아 주지 않는 공고는 failed로 세고 나머지는 올린다', async () => {
+    const good = await addJob('https://example.com/job/ok');
+    const bad = await addJob('https://example.com/job/bad', { role: '가'.repeat(41) });
+    const res = await post(devApp(), '/api/admin/publish/job', { ids: [good, bad] });
+    expect(await res.json()).toEqual({ inserted: 1, skipped: 0, failed: 1 });
+    expect((await prod.query('select url from job')).rows).toEqual([{ url: 'https://example.com/job/ok' }]);
+  });
+  it('지운 공고와 잘못된 요청은 올리지 않는다', async () => {
+    const id = await addJob('https://example.com/job/del');
+    await dev.query('update job set deleted_at = now()');
+    expect((await post(devApp(), '/api/admin/publish/job', { ids: [id] })).status).toBe(404);
+    expect((await post(devApp(), '/api/admin/publish/job', { ids: ['abc'] })).status).toBe(400);
+    expect((await post(devApp(), '/api/admin/publish/job', { ids: [] })).status).toBe(400);
+    expect((await prod.query('select count(*) from job')).rows[0]).toEqual({ count: '0' });
+  });
+});
+
+describe('뉴스레터 게시', () => {
+  it('직접 올린 뉴스레터와 GeekNews 글을 함께 올린다', async () => {
+    await addNews('https://example.com/letter/1');
+    await addNews('https://news.hada.io/topic?id=7', 'geeknews');
+    const ids = [await idOf(dev, 'news', 'https://example.com/letter/1'), await idOf(dev, 'news', 'https://news.hada.io/topic?id=7')];
+    const res = await post(devApp(), '/api/admin/publish/news', { ids });
+    expect(await res.json()).toEqual({ inserted: 2, skipped: 0, failed: 0 });
+    const rows = (await prod.query('select platform, outlet, summary, insight, created_by from news order by platform')).rows;
+    expect(rows).toEqual([
+      { platform: 'email', outlet: '뉴스레터', summary: '요약', insight: '콜아웃', created_by: null },
+      { platform: 'geeknews', outlet: 'GeekNews', summary: null, insight: null, created_by: null },
+    ]);
+    expect(await (await post(devApp(), '/api/admin/publish/news', { ids })).json()).toEqual({ inserted: 0, skipped: 2, failed: 0 });
+  });
+});
+
+describe('운영 게시 여부 확인', () => {
+  it('운영에 있는 글만 published에 담는다(채용은 추가 링크로 겹쳐도 있는 것으로 본다)', async () => {
+    const a = await addJob('https://example.com/job/a');
+    const b = await addJob('https://example.com/job/b');
+    await prod.query(`insert into job (platform, company, title, url, url_key) values ('wanted','회사','공고 A','https://example.com/job/a','https://example.com/job/a')`);
+    const res = await post(devApp(), '/api/admin/publish/status', { kind: 'job', ids: [a, b] });
+    expect(await res.json()).toEqual({ published: [a] });
+    await addNews('https://example.com/letter/2');
+    const n = await idOf(dev, 'news', 'https://example.com/letter/2');
+    expect(await (await post(devApp(), '/api/admin/publish/status', { kind: 'news', ids: [n] })).json()).toEqual({ published: [] });
+  });
+});
+
+describe('안전장치', () => {
+  it('운영 주소에서는 404, 비밀 키가 없거나 운영에 닿지 않으면 503이다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const id = await addJob('https://example.com/job/s');
+    expect((await post(devApp({ appUrl: PRODUCTION_URL }), '/api/admin/publish/job', { ids: [id] })).status).toBe(404);
+    expect((await post(devApp({ publishSecret: undefined }), '/api/admin/publish/job', { ids: [id] })).status).toBe(503);
+    expect((await post(devApp({ publishSecret: undefined }), '/api/admin/publish/status', { kind: 'job', ids: [id] })).status).toBe(503);
+    const down = devApp({ fetchImpl: async () => { throw new Error('network'); } });
+    expect((await post(down, '/api/admin/publish/job', { ids: [id] })).status).toBe(503);
+    expect((await post(down, '/api/admin/publish/status', { kind: 'job', ids: [id] })).status).toBe(503);
+  });
+});
