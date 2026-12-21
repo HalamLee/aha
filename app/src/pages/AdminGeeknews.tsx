@@ -122,7 +122,6 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
             </li>
           ))}</ul>
           <div className="dlg-actions">
-            <button className="btn btn-secondary" onClick={onClose}>닫기</button>
             <button className="btn btn-strong" onClick={publish} disabled={!picked.size || sending}>{sending ? '게시 중…' : `선택한 ${picked.size}건 게시`}</button>
           </div>
         </>
