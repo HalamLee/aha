@@ -1,7 +1,7 @@
 /**
  * 요즘IT(yozm.wishket.com) 수집. 공식 RSS에는 발행 시각이 없어서, 새 글마다 상세 페이지를 열어 발행일을 읽는다.
  * robots.txt의 Crawl-delay(5초)를 지켜 상세 페이지는 순서대로 5초 간격으로 열고, 한 번에 새 글 MAX_NEW_PER_RUN건까지만 받는다(나머지는 다음 수집에 받는다).
- * 본문은 저장하지 않는다. 제목·주소·발행일만 넣고 원문은 링크로 보낸다.
+ * 본문은 저장하지 않는다. 제목·주소·발행일·분류만 넣고 원문은 링크로 보낸다.
  */
 import type { Pool } from 'pg';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
@@ -39,6 +39,20 @@ export function parseYozm(xml: string): YozmEntry[] {
   if (!entries.length) throw new Error('invalid_feed');
   return entries;
 }
+
+/** 요즘IT 글의 카테고리(주소의 영문 이름, 예: develop·plan·ai). 상세 페이지의 카테고리 링크에서 읽는다. */
+export const parseYozmCategory = (html: string): string | null => /data-testid="category-link"[^>]*href="\/magazine\/list\/([a-z]+)\/?"/.exec(html)?.[1] ?? null;
+
+/** 핀테크 글로 볼 제목 말(요즘IT에는 핀테크 카테고리가 없다) */
+const FINTECH_TITLE = /핀테크|금융|결제|송금|뱅킹|증권|보험|대출|카드사/;
+
+/**
+ * 요즘IT 카테고리를 우리 분류(핀테크·PM·개발)로 바꾼다.
+ * 개발(develop)은 개발, 제목에 핀테크 말이 있으면 핀테크, 나머지(기획·디자인·AI·비즈니스·커리어 등)는 PM이다.
+ * 카테고리를 못 읽으면 PM이다.
+ */
+export const yozmCategory = (flag: string | null, title: string): 'fintech' | 'pm' | 'dev' =>
+  flag === 'develop' ? 'dev' : FINTECH_TITLE.test(title) ? 'fintech' : 'pm';
 
 /** 상세 페이지에서 발행일(YYYY-MM-DD)을 읽는다. 없거나 날짜가 아니면 null이다. */
 export function parseYozmDate(html: string): string | null {
@@ -82,18 +96,23 @@ export async function collectYozm(
   const known = new Set(rows.map((r) => r.url_key));
   const fresh = entries.filter((e) => !known.has(e.url));
   const batch = fresh.slice(0, MAX_NEW_PER_RUN);
-  const { platform, category, outlet } = AUTO_SOURCES.yozm;
+  const { platform, outlet } = AUTO_SOURCES.yozm;
   let inserted = 0;
   for (const [i, entry] of batch.entries()) {
     if (i > 0) await wait(CRAWL_DELAY_MS);
     let ymd: string | null = null;
-    try { ymd = parseYozmDate(await get(fetchImpl, entry.url, 'text/html')); } catch { /* 날짜를 못 읽으면 아래에서 수집한 시각으로 대신한다 */ }
+    let flag: string | null = null;
+    try {
+      const page = await get(fetchImpl, entry.url, 'text/html');
+      ymd = parseYozmDate(page);
+      flag = parseYozmCategory(page);
+    } catch { /* 날짜를 못 읽으면 아래에서 수집한 시각으로 대신하고, 카테고리를 못 읽으면 PM으로 둔다 */ }
     if (!ymd) console.warn(JSON.stringify({ event: 'yozm_date_missing', id: entry.id }));
     const publishedAt = ymd ? new Date(`${ymd}T09:00:00+09:00`).toISOString() : new Date().toISOString();
     const result = await pool.query(
       `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
        values ($1, $2, $3, $4, $5, $5, $6, $7) on conflict do nothing`,
-      [platform, category, outlet, entry.title, entry.url, publishedAt, entry.id],
+      [platform, yozmCategory(flag, entry.title), outlet, entry.title, entry.url, publishedAt, entry.id],
     );
     inserted += result.rowCount ?? 0;
   }

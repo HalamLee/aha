@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type pg from 'pg';
-import { collectYozm, CRAWL_DELAY_MS, MAX_NEW_PER_RUN, parseYozm, parseYozmDate } from '../../server/collect/yozm.js';
+import { collectYozm, CRAWL_DELAY_MS, MAX_NEW_PER_RUN, parseYozm, parseYozmCategory, parseYozmDate, yozmCategory } from '../../server/collect/yozm.js';
 import { emptyTables, openTestDb } from './helpers.js';
 import { bothFeeds, yozmFeed, yozmPage } from './yozmFixtures.js';
 
@@ -38,6 +38,27 @@ describe('요즘IT 발행일 읽기', () => {
   });
 });
 
+describe('요즘IT 분류', () => {
+  it('글 페이지의 카테고리 링크에서 읽는다', () => {
+    expect(parseYozmCategory(yozmPage('2026-12-18', 'develop'))).toBe('develop');
+    expect(parseYozmCategory('<a data-testid="category-link" href="/magazine/list/ai/"><span>AI</span></a>')).toBe('ai');
+    expect(parseYozmCategory('<html>카테고리 없음</html>')).toBeNull();
+  });
+  it.each([
+    ['develop', '일렉트론을 선택한 이유', 'dev'],
+    ['plan', '기획자가 쓰는 PRD', 'pm'],
+    ['design', '디자이너 채용', 'pm'],
+    ['ai', 'AI 에이전트 총정리', 'pm'],
+    ['business', '유통 회사의 AX', 'pm'],
+    ['career', '이직 후기', 'pm'],
+    ['itservice', '토스의 새 결제 흐름', 'fintech'],
+    ['plan', '금융 앱의 온보딩 개선', 'fintech'],
+    [null, '카테고리를 못 읽은 글', 'pm'],
+  ] as const)('카테고리 %s, 제목 "%s" → %s', (flag, title, expected) => {
+    expect(yozmCategory(flag, title)).toBe(expected);
+  });
+});
+
 describe('요즘IT 수집', () => {
   it('새 글을 저장한다: 발행일은 09:00(한국), 본문·요약은 저장하지 않는다', async () => {
     const result = await collect(bothFeeds('', ['4119'], () => yozmPage('2026-12-18')));
@@ -45,6 +66,11 @@ describe('요즘IT 수집', () => {
     const { rows } = await pool.query("select platform, category, outlet, title, url, url_key, content, summary, insight, external_id, published_at from news");
     expect(rows).toMatchObject([{ platform: 'yozm', category: 'pm', outlet: '요즘IT', title: '요즘 글 4119', url: 'https://yozm.wishket.com/magazine/detail/4119', url_key: 'https://yozm.wishket.com/magazine/detail/4119', content: '', summary: null, insight: null, external_id: 'yozm:4119' }]);
     expect(rows[0].published_at.toISOString()).toBe('2026-12-18T00:00:00.000Z'); // 2026-12-18 09:00(한국)
+  });
+  it('글마다 카테고리를 읽어 우리 분류로 저장한다', async () => {
+    await collect(bothFeeds('', ['1', '2', '3'], (id) => yozmPage('2026-12-18', { '1': 'develop', '2': 'design', '3': 'ai' }[id])));
+    const { rows } = await pool.query('select external_id, category from news order by external_id');
+    expect(rows).toEqual([{ external_id: 'yozm:1', category: 'dev' }, { external_id: 'yozm:2', category: 'pm' }, { external_id: 'yozm:3', category: 'pm' }]);
   });
   it('이미 있는 글은 상세 페이지를 다시 열지 않고, 숨긴 글을 되살리지 않는다', async () => {
     await collect(bothFeeds('', ['4119']));
