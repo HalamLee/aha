@@ -1,0 +1,40 @@
+name: 배포 Slack 알림
+
+# Vercel은 배포 결과를 GitHub 커밋 상태(status)로 남겨요. 운영(aha-sesac)과 개발계(aha-sesac-dev)의 최종 결과만 Slack으로 알려요.
+# 이번 배포에 담긴 Jira 이슈(번호·제목·링크)를 목록으로 함께 보내요(스크립트 app/scripts/deployNotify.ts, AI는 쓰지 않아요).
+# status 이벤트는 기본 브랜치(main)에 있는 이 파일로 실행돼요. 그래서 이 파일이 main에 병합돼야 개발계 알림도 시작돼요.
+on:
+  status
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    # 운영·개발계만, 진행 중(pending) 제외, 취소(Ignored Build Step) 제외. 데모는 걸러져요.
+    if: >-
+      (github.event.context == 'Vercel – aha-sesac' || github.event.context == 'Vercel – aha-sesac-dev') &&
+      github.event.state != 'pending' &&
+      !startsWith(github.event.description, 'Canceled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            app/scripts/jiraPrSync.ts
+            app/scripts/deployNotify.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Slack으로 보내기
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          JIRA_BASE_URL: https://fintech-study.atlassian.net
+          JIRA_PROJECT_KEYS: AHA
+          # 이메일·토큰은 저장소 비밀 값이에요. 없으면 이슈 제목 없이 번호와 링크만 보내요
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node app/scripts/deployNotify.ts
