@@ -53,7 +53,6 @@ const BODY_LIMITS: Record<string, number> = {
   'PUT /api/admin/news/:id': 128 * KB,
   'PUT /api/admin/news/:id/insight': 128 * KB,
   'PUT /api/me/profile': 256 * KB,
-  'POST /api/internal/geeknews': 512 * KB,
 };
 
 /** 가입 동의 전에도 되는 주소(2.4절 끝). 로그아웃은 /api/auth라 이 검사 앞에서 끝난다. */
@@ -138,6 +137,9 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
 
   // Sentry 알림 웹훅은 Origin이 없어서 2번 검사보다 앞에 붙인다. 서명으로 확인한다(routes/hooks.ts).
   app.route('/api/hooks', sentryHookRoutes({ pool, secret: sentryHookSecret, slack }));
+  // 개발계 서버가 보내는 게시(GeekNews·채용공고·뉴스레터)도 브라우저가 아니라서 Origin이 없다. 세션·Origin이 아니라 서명으로 확인한다(운영에서만 켜진다).
+  // 본문 크기 제한은 이 주소 안에서 건다(3번 검사보다 앞이라 BODY_LIMITS를 못 거친다).
+  app.route('/', syncReceiver(pool, appUrl, publishSecret));
 
   // 2. 우리 화면이 보낸 요청인지와 본문의 종류. 로그인 쿠키는 같은 도메인의 다른 사이트에서 보낸 요청에도 붙는다.
   app.use('/api/*', async (c, next) => {
@@ -170,8 +172,6 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
 
   // 4. 로그인하지 않아도 되는 주소. 누구나 부를 수 있어서 DB를 깨우지 않는다.
   app.get('/api/health', (c) => c.json({ ok: true }));
-  // 개발계가 보내는 GeekNews 게시는 세션이 아니라 서명으로 확인한다(운영에서만 켜진다).
-  app.route('/', syncReceiver(pool, appUrl, publishSecret));
   app.route('/api/auth', authRoutes(auth, appUrl));
   app.all('/api/auth/*', (c) => c.notFound());
 

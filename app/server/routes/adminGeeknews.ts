@@ -5,14 +5,15 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../../src/live/contract.js';
+import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../../src/live/contract.js';
 import { collectGeekNews, DEVELOPMENT_URL } from '../collect/geeknews.js';
 import { callProduction, MAX_ITEMS, type CheckResult, type PublishResult, type SyncItem } from '../geeknewsSync.js';
 import { fail, readBody, badBody, type AppEnv } from '../http.js';
-import { hitLimit } from '../rateLimit.js';
+import { hitLimit, windowStart } from '../rateLimit.js';
 import type { RouteDeps } from './deps.js';
 
 const COOLDOWN_SECONDS = 10 * 60;
+const COLLECT_KEY = 'admin:geeknews-collect';
 const CANDIDATE_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const publishSchema = z.strictObject({ ids: z.array(z.string().regex(UUID)).min(1).max(MAX_ITEMS) });
@@ -25,9 +26,18 @@ export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: 
   const isDev = appUrl === DEVELOPMENT_URL;
   app.use('/geeknews/*', async (c, next) => (isDev ? next() : fail(c, 404, 'not_found', 'not found')));
 
+  // 마지막으로 지금 읽기를 한 시각과 다음에 쓸 수 있는 시각. 구간이 끝났으면 둘 다 null이다
+  app.get('/geeknews/collect-status', async (c) => {
+    const start = await windowStart(pool, COLLECT_KEY, COOLDOWN_SECONDS);
+    return c.json({
+      lastRunAt: start ? start.toISOString() : null,
+      availableAt: start ? new Date(start.getTime() + COOLDOWN_SECONDS * 1000).toISOString() : null,
+    } satisfies GeekNewsCollectStatus);
+  });
+
   // 지금 읽기: 10분에 한 번만(서버가 센다. 화면 쿨다운은 보조일 뿐이다)
   app.post('/geeknews/collect', async (c) => {
-    if (!(await hitLimit(pool, 'admin:geeknews-collect', 1, COOLDOWN_SECONDS))) {
+    if (!(await hitLimit(pool, COLLECT_KEY, 1, COOLDOWN_SECONDS))) {
       return fail(c, 429, 'too_many', 'collect is limited to once per 10 minutes');
     }
     try {

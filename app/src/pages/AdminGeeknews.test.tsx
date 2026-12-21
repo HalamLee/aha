@@ -33,24 +33,48 @@ it('운영에서는 서버를 부르지 않고 개발계에서 하라는 안내�
 
 it('개발계 지금 읽기는 수집 주소를 부르고 새 글 수를 알려 줘요', async () => {
   vi.stubEnv('VITE_APP_ENV', 'preview')
-  const fetchMock = vi.fn().mockResolvedValue(json(200, { received: 30, inserted: 3, skipped: 27 }))
+  const fetchMock = vi.fn().mockImplementation(async (url: string) =>
+    url.endsWith('/collect-status') ? json(200, { lastRunAt: null, availableAt: null }) : json(200, { received: 30, inserted: 3, skipped: 27 }))
   vi.stubGlobal('fetch', fetchMock)
   await render()
   await click(button('지금 읽기'))
   await flush()
-  expect(fetchMock).toHaveBeenCalledTimes(1)
-  expect(fetchMock.mock.calls[0]![0]).toBe('/api/admin/geeknews/collect')
-  expect(fetchMock.mock.calls[0]![1].method).toBe('POST')
+  const posts = fetchMock.mock.calls.filter((c) => c[1]?.method === 'POST')
+  expect(posts).toHaveLength(1)
+  expect(posts[0]![0]).toBe('/api/admin/geeknews/collect')
   expect(text()).toContain('새 글 3건을 읽었어요')
 })
 
 it('10분 안에 다시 누르면 제한 안내가 떠요', async () => {
   vi.stubEnv('VITE_APP_ENV', 'preview')
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(429, { error: { code: 'too_many', message: 'x' } })))
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) =>
+    url.endsWith('/collect-status') ? json(200, { lastRunAt: null, availableAt: null }) : json(429, { error: { code: 'too_many', message: 'x' } })))
   await render()
   await click(button('지금 읽기'))
   await flush()
   expect(text()).toContain('10분에 한 번')
+})
+
+it('마지막 읽은 시각과 다시 쓸 수 있는 시각을 보여 주고, 그 전에는 버튼이 막혀요', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'preview')
+  const last = new Date(Date.now() - 3 * 60_000).toISOString()
+  const next = new Date(Date.now() + 7 * 60_000).toISOString()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { lastRunAt: last, availableAt: next })))
+  await render()
+  await flush()
+  expect(text()).toContain('마지막 지금 읽기')
+  expect(text()).toContain('부터 다시 쓸 수 있어요')
+  expect(text()).toContain('7분 남음')
+  expect((button('지금 읽기') as HTMLButtonElement).disabled).toBe(true)
+})
+
+it('기록이 없으면 바로 읽을 수 있다고 알려 줘요', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'preview')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { lastRunAt: null, availableAt: null })))
+  await render()
+  await flush()
+  expect(text()).toContain('지금 읽을 수 있어요')
+  expect((button('지금 읽기') as HTMLButtonElement).disabled).toBe(false)
 })
 
 it('운영계로 게시하기는 운영에 없는 글을 보여 주고, 고른 글만 올려요', async () => {
@@ -79,7 +103,8 @@ it('운영계로 게시하기는 운영에 없는 글을 보여 주고, 고른 �
 
 it('올릴 새 글이 없으면 그렇게 알려 줘요', async () => {
   vi.stubEnv('VITE_APP_ENV', 'preview')
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { items: [] })))
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) =>
+    url.endsWith('/collect-status') ? json(200, { lastRunAt: null, availableAt: null }) : json(200, { items: [] })))
   await render()
   await click(button('운영계로 게시하기'))
   await flush()
