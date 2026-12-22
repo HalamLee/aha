@@ -177,7 +177,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
               onChange={(html, n, text) => { setBody(html); setBLen(n); setHasText(text) }} />
           </Suspense></EditorBoundary>
           {tried && errs.body && <p className="field-error"><Icon name="alert" size="sm" />{REQUIRED}</p>}
-          <p className={`count${bLen >= BODY_LIMIT ? ' over' : ''}`} aria-live="polite">{bLen.toLocaleString()} / 5,000</p>
+          <p className={`count${bLen >= BODY_LIMIT ? ' over' : ''}`} aria-live="polite">{bLen.toLocaleString()} / 10,000</p>
         </div>
       </form>
       <div className="write-actions">

@@ -4,7 +4,7 @@ export const PALETTE_COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'gray
 export const CALLOUT_KINDS = ['info', 'success', 'warning', 'danger'] as const
 export const CALLOUT_ICONS = ['info', 'check', 'warning', 'danger', 'star', 'bulb', 'pin', 'heart', 'question', 'flag'] as const
 /** 서버에 저장하는 HTML(태그 포함)의 최대 길이예요. */
-export const BODY_HTML_LIMIT = 30000
+export const BODY_HTML_LIMIT = 60000
 export const TABLE_WIDTH = { min: 48, max: 600, default: 96 } as const
 export const TABLE_HEIGHT = { min: 32, max: 400 } as const
 export type PaletteColor = typeof PALETTE_COLORS[number]

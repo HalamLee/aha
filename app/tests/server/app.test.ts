@@ -122,11 +122,11 @@ describe('본문 크기', () => {
     expect(await errorOf(over)).toBe('too_long');
   });
 
-  it('게시글 저장(POST /api/posts)은 128KB까지', async () => {
+  it('게시글 저장(POST /api/posts)은 256KB까지', async () => {
     const { app } = probed();
     // 실제 게시글 주소(W2)가 붙은 뒤로는 로그인 검사가 먼저 답하므로(401), 크기 검사를 지났는지만 본다.
-    expect((await app.request('/api/posts', jsonPost(sized(128 * 1024)))).status).toBe(401);
-    expect((await app.request('/api/posts', jsonPost(sized(128 * 1024 + 1)))).status).toBe(413);
+    expect((await app.request('/api/posts', jsonPost(sized(256 * 1024)))).status).toBe(401);
+    expect((await app.request('/api/posts', jsonPost(sized(256 * 1024 + 1)))).status).toBe(413);
   });
 });
 

@@ -6,8 +6,8 @@ import { ALLOWED_TAGS, parseCalloutClass, calloutClass, spanClass, parseTableCel
 
 export { ALLOWED_TAGS, PALETTE_COLORS, CALLOUT_KINDS } from './richtextRules'
 const ALLOWED_ATTR = ['href', 'target', 'rel', 'class']
-/** 본문 글자 수 상한(SPEC 5,000자, 태그 제외) */
-export const BODY_LIMIT = 5000
+/** 본문 글자 수 상한(SPEC 10,000자, 태그 제외) */
+export const BODY_LIMIT = 10000
 /** 링크는 http · https · mailto 만 */
 export const SAFE_URL = /^(?:https?:|mailto:)/i
 

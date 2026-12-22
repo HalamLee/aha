@@ -97,9 +97,9 @@ it.each([false, true])('색 구간이 많아 저장 HTML이 길면 안내하고,
   const createPost = vi.fn(() => Promise.resolve('p-new'))
   Object.assign(h.store.act as object, { createPost })
   h.body = compressible
-    ? { html: '<p>' + '<span class="rte-c-red"><span class="rte-h-yellow">가</span></span>나'.repeat(450) + '</p>', length: 900 }
-    : { html: '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(1000) + '</p>', length: 2000 }
-  expect(h.body.html.length).toBeGreaterThan(30000)
+    ? { html: '<p>' + '<span class="rte-c-red"><span class="rte-h-yellow">가</span></span>나'.repeat(900) + '</p>', length: 1800 }
+    : { html: '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(1400) + '</p>', length: 2800 }
+  expect(h.body.html.length).toBeGreaterThan(60000)
   window.history.pushState(null, '', '/board/new?category=free'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   await settle(async () => root.render(<Write route={{ path: '/board/new', query: new URLSearchParams('category=free'), href: '/board/new' }} />))
@@ -112,7 +112,7 @@ it.each([false, true])('색 구간이 많아 저장 HTML이 길면 안내하고,
   const send = [...box.querySelectorAll('button')].find((b) => b.textContent === '등록')!
   await settle(async () => send.click())
   if (compressible) {
-    expect(createPost).toHaveBeenCalledWith(expect.objectContaining({ body: '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(450) + '</p>' }))
+    expect(createPost).toHaveBeenCalledWith(expect.objectContaining({ body: '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(900) + '</p>' }))
   } else {
     expect(createPost).not.toHaveBeenCalled()
     expect(h.ui.toast).toHaveBeenCalledWith(expect.stringContaining('서식'))
@@ -124,8 +124,8 @@ it('크기를 지정한 표 10개가 HTML 상한을 넘으면 표 크기를 줄�
   const createPost = vi.fn(() => Promise.resolve('p-new'))
   Object.assign(h.store.act as object, { createPost })
   const sizedTable = '<table><tbody>' + ('<tr>' + '<td style="width: 120px; height: 60px"><p>가</p></td>'.repeat(6) + '</tr>').repeat(10) + '</tbody></table>'
-  h.body = { html: sizedTable.repeat(10), length: 600 }
-  expect(h.body.html.length).toBeGreaterThan(30000)
+  h.body = { html: sizedTable.repeat(20), length: 1200 }
+  expect(h.body.html.length).toBeGreaterThan(60000)
   window.history.pushState(null, '', '/board/new?category=free'); window.dispatchEvent(new PopStateEvent('popstate'))
   await hop()
   await settle(async () => root.render(<Write route={{ path: '/board/new', query: new URLSearchParams('category=free'), href: '/board/new' }} />))
