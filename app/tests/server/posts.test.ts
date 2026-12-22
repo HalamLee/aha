@@ -408,3 +408,87 @@ describe('지운 글은 목록에서 제목·본문 없이 deletedAt만 남는�
     expect(board.comments).toHaveLength(0);
   });
 });
+
+describe('표 입력의 오류 응답', () => {
+  it('11행 표 POST·PUT을 400으로 거부하고 본문과 제목을 유지한다', async () => {
+    const member = await world.join('tables@example.com');
+    const tooLarge = '<table>' + '<tr><td>가</td></tr>'.repeat(11) + '</table>';
+    const made = await postOf(await post(member.cookie, draft()));
+    const tooLargePost = await post(member.cookie, draft({ body: tooLarge }));
+    expect(tooLargePost.status).toBe(400);
+    expect(await tooLargePost.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'table must be at most 10 rows and 6 columns' } });
+    const tooLargePut = await world.call('/api/posts/' + made.id, { method: 'PUT', cookie: member.cookie, body: draft({ title: '제목 수정', body: tooLarge }) });
+    expect(tooLargePut.status).toBe(400);
+    expect(await tooLargePut.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'table must be at most 10 rows and 6 columns' } });
+    expect((await row(made.id))?.body).toBe(made.body);
+    expect((await row(made.id))?.title).toBe(made.title);
+    expect(Number((await pool.query('select count(*) from post')).rows[0].count)).toBe(1);
+  });
+
+  it.each([
+    ['<table><tr><td><table><tr><td>가</td></tr></table></td></tr></table>', 'nested tables are not allowed'],
+    ['<table><tr><td>가<tbody><td>나</td></tbody></td></tr></table>', 'invalid table structure'],
+  ])('중첩·구조 오류는 각 사유를 알려요', async (body, message) => {
+    const member = await world.join('tables@example.com');
+    const response = await post(member.cookie, draft({ body }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message } });
+  });
+
+  it.each([5000, 5001])('표 본문 글자 수 %i자에 기존 상한을 적용한다', async (length) => {
+    const member = await world.join('tables@example.com');
+    const body = '<table><tr><td>' + '가'.repeat(length) + '</td></tr></table>';
+    expect((await post(member.cookie, draft({ body }))).status).toBe(length === 5000 ? 200 : 400);
+  });
+});
+
+it.each([
+  ['<div class="callout callout-info"><div class="callout callout-danger"><p>가</p></div></div>', 'nested callouts are not allowed'],
+  ['<table><tr><td><div class="callout callout-info"><p>가</p></div></td></tr></table>', 'callouts inside tables are not allowed'],
+])('금지된 위치의 콜아웃 POST와 PUT에 400 사유를 보낸다', async (body, message) => {
+  const member = await world.join('callout@example.com');
+  const made = await postOf(await post(member.cookie, draft()));
+  const invalid = [await post(member.cookie, draft({ body })), await world.call('/api/posts/' + made.id, { method: 'PUT', cookie: member.cookie, body: draft({ body }) })];
+  for (const response of invalid) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message } });
+  }
+  expect((await row(made.id))?.body).toBe(made.body);
+});
+
+it('본문 HTML이 30,000자를 넘으면 POST·PUT에서 구분되는 400 사유를 알려요', async () => {
+  const member = await world.join('long-html@example.com');
+  const original = await postOf(await post(member.cookie, draft()));
+  const body = '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(1000) + '</p>';
+  expect(body.length).toBeGreaterThan(30000);
+  for (const response of [
+    await post(member.cookie, draft({ body })),
+    await world.call('/api/posts/' + original.id, { method: 'PUT', cookie: member.cookie, body: draft({ body }) }),
+  ]) {
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 30000 characters' } });
+  }
+  expect((await row(original.id))?.body).toBe(original.body);
+});
+
+it('정리 과정에서 본문 HTML이 30,000자를 넘을 때도 같은 오류 사유를 알려요', async () => {
+  const member = await world.join('long-html@example.com');
+  const body = '<p>' + '<a href="https://example.com">가</a>'.repeat(500) + '</p>';
+  expect(body.length).toBeLessThan(30000);
+  expect(cleanBody(body).html.length).toBeGreaterThan(30000);
+  const response = await post(member.cookie, draft({ body }));
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 30000 characters' } });
+});
+
+it('본문 HTML 30,000자는 저장하고 30,001자는 길이 사유로 거부해요', async () => {
+  const member = await world.join('long-html@example.com');
+  const prefix = '<p>' + '<span class="rte-c-red">가</span>나'.repeat(900);
+  const body = prefix + '가'.repeat(30000 - prefix.length - '</p>'.length) + '</p>';
+  expect(body.length).toBe(30000);
+  expect(cleanBody(body).length).toBeLessThan(5000);
+  expect((await post(member.cookie, draft({ body }))).status).toBe(200);
+  const response = await post(member.cookie, draft({ body: body.replace('</p>', '가</p>') }));
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 30000 characters' } });
+});

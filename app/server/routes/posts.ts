@@ -6,6 +6,7 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { cleanText, hasHiddenChar } from '../../src/lib/textRules.js';
+import { BODY_HTML_LIMIT } from '../../src/lib/richtextRules.js';
 import { askMessage, notifyLater, type AskPost } from '../alerts.js';
 import { createCsLater, csIssue } from '../jira.js';
 import { needConsent, needProfile, viewerOf } from '../guards.js';
@@ -16,7 +17,6 @@ import { inTransaction } from '../transaction.js';
 import type { RouteDeps } from './deps.js';
 
 export const BODY_MAX_CHARS = 5000;
-const HTML_MAX_CHARS = 30000;
 const WRITE_LIMIT_PER_HOUR = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -51,7 +51,7 @@ const title = z
 const postInput = z.object({
   category: z.enum(['free', 'meetup', 'info', 'ask', 'notice']),
   title,
-  body: z.string().max(HTML_MAX_CHARS),
+  body: z.string(),
   asAdmin: z.boolean().optional(),
   pinned: z.boolean().optional(),
 });
@@ -63,8 +63,13 @@ type BodyCheck = { ok: true; html: string; length: number } | { ok: false; respo
 
 /** 본문을 정리하고 태그를 뺀 글자 수가 1~5,000자인지 본다. */
 function checkBody(c: Context<AppEnv>, raw: string): BodyCheck {
-  const { html, length } = cleanBody(raw);
-  if (length < 1 || length > BODY_MAX_CHARS || html.length > HTML_MAX_CHARS) {
+  const htmlTooLong = () => fail(c, 400, 'bad_request', `body HTML must be at most ${BODY_HTML_LIMIT} characters`, { field: 'body' });
+  if (raw.length > BODY_HTML_LIMIT) return { ok: false, response: htmlTooLong() };
+  const { html, length, tableError, calloutError } = cleanBody(raw);
+  const structureError = tableError ?? calloutError;
+  if (structureError) return { ok: false, response: fail(c, 400, 'bad_request', structureError, { field: 'body' }) };
+  if (html.length > BODY_HTML_LIMIT) return { ok: false, response: htmlTooLong() };
+  if (length < 1 || length > BODY_MAX_CHARS) {
     return { ok: false, response: fail(c, 400, 'bad_request', `body must be 1-${BODY_MAX_CHARS} characters`, { field: 'body' }) };
   }
   return { ok: true, html, length };

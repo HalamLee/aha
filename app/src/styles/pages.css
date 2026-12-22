@@ -124,6 +124,87 @@
 .post-body code { padding: 2px 6px; border-radius: var(--radius-sm); background: var(--gray-100); font: 0.9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .post-body pre code { padding: 0; background: none; color: inherit; font-size: inherit; }
 .post-body hr { border: 0; border-top: 1px solid var(--gray-200); margin: 24px 0; }
+/* 게시글 표 (BOARD-04, 최대 10행×6열). 상세 화면과 편집기가 같은 .post-body를 써요 */
+.post-body table { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 16px 0; border-collapse: collapse; }
+.post-body th, .post-body td { position: relative; box-sizing: border-box; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+/* 빈 칸도 글 한 줄 높이를 유지해요. 지정한 height는 칸의 최소 높이로 동작해요 */
+.post-body :is(th, td):empty::before, .post-body :is(th, td) > p:only-child:empty::before { content: "\200B"; }
+/* 크기를 지정하지 않은 표는 칸 폭을 96~280px로 잡아요 */
+.post-body table:not(:has(th[style*="width"], td[style*="width"])) :is(th, td) { min-width: 96px; max-width: 280px; }
+/* 크기를 지정한 표: 지정 너비(48px까지)를 지키고, 넘치면 표만 가로로 스크롤해요. 너비가 없는 열은 글 폭 280px까지예요 */
+.post-body table:has(th[style*="width"], td[style*="width"]) :is(th, td):not([style*="width"]) > * { max-width: 280px; }
+.post-body:not(.rte-content) table:has(th[style*="width"], td[style*="width"]):not(:has(> thead)) > tbody { display: table; width: max-content; border-collapse: collapse; }
+/* 편집기: 열 너비(colgroup)가 먹도록 표는 table로 두고 감싸는 상자가 스크롤해요. 여백은 + 버튼이 잘리지 않는 자리예요 */
+.rte-content .tableWrapper { position: relative; overflow-x: auto; margin: 4px 0 2px; padding: 12px 14px 14px 0; }
+.rte-content .tableWrapper > table { display: table; width: auto; max-width: none; margin: 0; overflow: visible; }
+.rte-content .tableWrapper > table:has(th[style*="width"], td[style*="width"]) { width: max-content; }
+.post-body th { background: var(--color-surface-sunken); font-weight: var(--weight-bold); }
+.post-body :is(th, td) > * { margin: 0; }
+.post-body :is(th, td) > * + * { margin-top: var(--space-2); }
+/* 콜아웃 4종 (BOARD-04). 아이콘은 HTML에 없어서 ::before 마스크로 그려요 */
+.post-body .callout { position: relative; margin: 16px 0; padding: var(--space-3) var(--space-4) var(--space-3) 46px; border: 1px solid var(--callout-accent); border-radius: var(--radius-md); background: var(--callout-bg); }
+.post-body .callout::before { content: ""; position: absolute; left: 14px; top: 17px; width: 20px; height: 20px; background: var(--callout-accent); -webkit-mask: var(--callout-icon) center / contain no-repeat; mask: var(--callout-icon) center / contain no-repeat; }
+.post-body .callout > :first-child { margin-top: 0; }
+.post-body .callout > :last-child { margin-bottom: 0; }
+.post-body .callout td { background: var(--color-surface); }
+/* 콜아웃 종류(info 등) 규칙은 예전 저장본용이에요. 새 저장본은 아래 색(c)·아이콘(i) 클래스만 써요. */
+.post-body .callout-info { --callout-bg: var(--sky-50); --callout-accent: var(--sky-700); --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); }
+.post-body .callout-success { --callout-bg: var(--lime-50); --callout-accent: var(--lime-700); --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); }
+.post-body .callout-warning { --callout-bg: var(--warn-50); --callout-accent: var(--warn-700); --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
+.post-body .callout-danger { --callout-bg: var(--red-50); --callout-accent: var(--red-700); --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E"); }
+/* 낭독기가 읽는 콜아웃 종류. 빈 문자열이면 Chromium이 대체 글자를 버려서 폭 없는 공백을 써요. 대체 글자를 모르는 브라우저는 위의 content: ""를 써요 */
+.post-body .callout-info::before { content: "\200B" / "정보"; }
+.post-body .callout-success::before { content: "\200B" / "성공"; }
+.post-body .callout-warning::before { content: "\200B" / "주의"; }
+.post-body .callout-danger::before { content: "\200B" / "경고"; }
+.post-body .callout-c-red { --callout-bg: var(--red-50); --callout-accent: var(--red-700); }
+.post-body .callout-c-orange { --callout-bg: var(--coral-50); --callout-accent: var(--coral-700); }
+.post-body .callout-c-yellow { --callout-bg: var(--warn-50); --callout-accent: var(--warn-700); }
+.post-body .callout-c-green { --callout-bg: var(--lime-50); --callout-accent: var(--lime-700); }
+.post-body .callout-c-blue { --callout-bg: var(--sky-50); --callout-accent: var(--sky-700); }
+.post-body .callout-c-gray { --callout-bg: var(--gray-100); --callout-accent: var(--gray-600); }
+.post-body .callout-i-info, .rte-callout-bar .callout-i-info { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); }
+.post-body .callout-i-info::before { content: "\200B" / "정보"; }
+.post-body .callout-i-check, .rte-callout-bar .callout-i-check { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E"); }
+.post-body .callout-i-check::before { content: "\200B" / "성공"; }
+.post-body .callout-i-warning, .rte-callout-bar .callout-i-warning { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
+.post-body .callout-i-warning::before { content: "\200B" / "주의"; }
+.post-body .callout-i-danger, .rte-callout-bar .callout-i-danger { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.9 2h8.2L22 7.9v8.2L16.1 22H7.9L2 16.1V7.9Z'/%3E%3Cpath d='M12 8v4'/%3E%3Cpath d='M12 16h.01'/%3E%3C/svg%3E"); }
+.post-body .callout-i-danger::before { content: "\200B" / "경고"; }
+.post-body .callout-i-star, .rte-callout-bar .callout-i-star { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m12 3 2.8 5.7 6.3.9-4.5 4.4 1.1 6.2-5.7-3-5.7 3 1.1-6.2-4.5-4.4 6.3-.9Z'/%3E%3C/svg%3E"); }
+.post-body .callout-i-star::before { content: "\200B" / "별"; }
+.post-body .callout-i-bulb, .rte-callout-bar .callout-i-bulb { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 22h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z'/%3E%3C/svg%3E"); }
+.post-body .callout-i-bulb::before { content: "\200B" / "전구"; }
+.post-body .callout-i-pin, .rte-callout-bar .callout-i-pin { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 3 5 5-3 1-3 5v3l-3 1-6-6 1-3h3l5-3 1-3ZM9 15l-6 6'/%3E%3C/svg%3E"); }
+.post-body .callout-i-pin::before { content: "\200B" / "핀"; }
+.post-body .callout-i-heart, .rte-callout-bar .callout-i-heart { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.8 5.5a5.2 5.2 0 0 0-7.3 0L12 7l-1.5-1.5a5.2 5.2 0 0 0-7.3 7.3L12 21l8.8-8.2a5.2 5.2 0 0 0 0-7.3Z'/%3E%3C/svg%3E"); }
+.post-body .callout-i-heart::before { content: "\200B" / "하트"; }
+.post-body .callout-i-question, .rte-callout-bar .callout-i-question { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M9 8a3 3 0 1 1 5 2.2c-1 .8-2 1.3-2 3.8M12 17h.01'/%3E%3C/svg%3E"); }
+.post-body .callout-i-question::before { content: "\200B" / "질문"; }
+.post-body .callout-i-flag, .rte-callout-bar .callout-i-flag { --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 22V3m0 1c5-4 9 4 15 0v12c-6 4-10-4-15 0'/%3E%3C/svg%3E"); }
+.post-body .callout-i-flag::before { content: "\200B" / "깃발"; }
+/* 글자색·하이라이트 6색 */
+.post-body .rte-c-red { color: var(--red-700); }
+.post-body .rte-c-orange { color: var(--coral-700); }
+.post-body .rte-c-yellow { color: var(--warn-700); }
+.post-body .rte-c-green { color: var(--lime-700); }
+.post-body .rte-c-blue { color: var(--sky-700); }
+.post-body .rte-c-gray { color: var(--gray-600); }
+.post-body [class*="rte-h-"] { border-radius: var(--radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.post-body .rte-h-red { background: var(--red-50); }
+.post-body .rte-h-orange { background: var(--coral-50); }
+.post-body .rte-h-yellow { background: var(--warn-50); }
+.post-body .rte-h-green { background: var(--lime-50); }
+.post-body .rte-h-blue { background: var(--sky-50); }
+.post-body .rte-h-gray { background: var(--gray-100); }
+/* 콜아웃 배경이 하이라이트와 같은 색이라, 콜아웃 안에서는 흰 면 + 같은 계열의 진한 밑줄 띠로 구분해요 */
+.post-body .callout [class*="rte-h-"] { padding-bottom: 2px; background: var(--color-surface); box-shadow: inset 0 -3px 0 var(--hl-bar); }
+.post-body .callout .rte-h-red { --hl-bar: var(--red-700); }
+.post-body .callout .rte-h-orange { --hl-bar: var(--coral-700); }
+.post-body .callout .rte-h-yellow { --hl-bar: var(--warn-700); }
+.post-body .callout .rte-h-green { --hl-bar: var(--lime-700); }
+.post-body .callout .rte-h-blue { --hl-bar: var(--sky-700); }
+.post-body .callout .rte-h-gray { --hl-bar: var(--gray-600); }
 .reactions { display: flex; gap: 8px; padding: 20px 0 0; }
 .comments-sec { margin-top: 20px; background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: 24px 32px 12px; }
 .comments-sec h2 { font-size: var(--text-h3); }
@@ -285,10 +366,52 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .rte-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
 .rte-link .input { flex: 1; min-width: 180px; }
 .rte-link .field-error { flex-basis: 100%; margin: 0; }
+.rte-table-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
+.rte-callout-bar { position: fixed; z-index: 6; box-sizing: border-box; width: max-content; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-sm); overflow: auto; }
+.rte-callout-group { display: flex; flex-wrap: wrap; align-items: center; max-width: 100%; gap: 2px; }
+.rte-callout-icon { display: block; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--callout-icon) center / contain no-repeat; mask: var(--callout-icon) center / contain no-repeat; }
+.tooltip-anchor { display: contents; }
+.tooltip { position: fixed; z-index: 1000; max-width: calc(100vw - 16px); padding: 4px 8px; border-radius: var(--radius-sm); background: var(--gray-900); color: #fff; font-size: var(--text-xs); line-height: 1.5; box-shadow: var(--shadow-md); pointer-events: none; }
+.rte-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
+.rte-swatch { position: relative; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; font-size: 0; cursor: pointer; }
+.rte-swatch::before { content: ""; position: absolute; inset: 6px; border-radius: var(--radius-full); border: 1px solid var(--gray-500); background: #fff; }
+.rte-swatch[data-kind="highlight"]::before { border-radius: var(--radius-sm); }
+.rte-swatch:hover:not(:disabled) { background: var(--gray-200); }
+.rte-swatch[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--gray-900); }
+.rte-swatch:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.rte-swatch:disabled { cursor: default; opacity: .4; }
+.rte-swatch[data-kind="text"][data-color="red"]::before { background: var(--red-700); border-color: var(--red-700); }
+.rte-swatch[data-kind="text"][data-color="orange"]::before { background: var(--coral-700); border-color: var(--coral-700); }
+.rte-swatch[data-kind="text"][data-color="yellow"]::before { background: var(--warn-700); border-color: var(--warn-700); }
+.rte-swatch[data-kind="text"][data-color="green"]::before { background: var(--lime-700); border-color: var(--lime-700); }
+.rte-swatch[data-kind="text"][data-color="blue"]::before { background: var(--sky-700); border-color: var(--sky-700); }
+.rte-swatch[data-kind="text"][data-color="gray"]::before { background: var(--gray-600); border-color: var(--gray-600); }
+.rte-swatch[data-kind="highlight"][data-color="red"]::before { background: var(--red-50); }
+.rte-swatch[data-kind="highlight"][data-color="orange"]::before { background: var(--coral-50); }
+.rte-swatch[data-kind="highlight"][data-color="yellow"]::before { background: var(--warn-50); }
+.rte-swatch[data-kind="highlight"][data-color="green"]::before { background: var(--lime-50); }
+.rte-swatch[data-kind="highlight"][data-color="blue"]::before { background: var(--sky-50); }
+.rte-swatch[data-kind="highlight"][data-color="gray"]::before { background: var(--gray-100); }
+.rte-swatch[data-color="none"]::before { background: linear-gradient(135deg, #fff 44%, var(--red-600) 44% 56%, #fff 56%); }
 .rte-content { min-height: 320px; padding: 16px 18px 20px; outline: none; cursor: text; }
-.rte-content.post-body { padding-top: 16px; }
+/* 편집기 기본 CSS의 break-word를 덮어 긴 주소가 든 열도 상세 화면과 같은 너비로 줄어요 */
+.rte-content.post-body { padding-top: 16px; overflow-wrap: anywhere; }
 .rte-content p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--color-text-muted); pointer-events: none; }
 .rte-content .ProseMirror-gapcursor { display: none; }
+.rte-content .selectedCell::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--color-focus); pointer-events: none; }
+.rte-content.resize-cursor, .rte-content .resize-cursor { cursor: col-resize; }
+.rte-content .column-resize-handle { position: absolute; top: 0; bottom: -1px; right: -2px; width: 4px; background: var(--color-focus); pointer-events: none; z-index: 2; }
+.rte-row-resize { position: absolute; left: 0; right: 0; bottom: -3px; height: 6px; cursor: row-resize; z-index: 2; }
+.rte-row-resize::after { content: ""; position: absolute; left: 0; right: 0; top: 1px; height: 4px; background: var(--color-focus); opacity: 0; }
+.rte-row-resize:hover::after, .rte-row-resize:active::after, .rte-row-resize.dragging::after { opacity: 1; }
+.rte-table-add { position: absolute; z-index: 3; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--color-border-strong); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-accent-text); font: inherit; font-size: var(--text-body-lg); font-weight: var(--weight-bold); line-height: 1; cursor: pointer; }
+.rte-table-add[data-kind="col"] { right: 0; top: calc(50% - 12px); }
+.rte-table-add[data-kind="row"] { bottom: 0; left: calc(50% - 12px); }
+.rte-table-add:hover:not([aria-disabled="true"]) { border-color: var(--color-focus); background: var(--lime-50); }
+.rte-table-add:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.rte-table-add[aria-disabled="true"] { border-color: var(--gray-300); color: var(--color-text-disabled); cursor: not-allowed; }
+.rte-table-add[hidden], .rte-row-resize[hidden] { display: none; }
+@media (hover: none), (max-width: 767px) { .rte-table-add, .rte-row-resize { display: none; } }
 .write-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 @media (max-width: 767px) {
   .write-card { padding: 20px 16px; border-radius: var(--radius-lg); }
@@ -298,6 +421,8 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
   .rte-content { min-height: 240px; padding: 14px 14px 18px; }
   .rte-bar { top: 56px; }
   .rte-btn { min-width: 40px; height: 40px; }
+  .rte-swatch { width: 40px; height: 40px; }
+  .rte-swatch::before { inset: 9px; }
 }
 .pf { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
 .pf-main { background: #fff; border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: 32px 28px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }

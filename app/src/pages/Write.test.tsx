@@ -7,6 +7,7 @@ import Write from './Write'
 // SPEC 3절 "작성 중 나가기": 글쓰기에서 쓰던 중 메뉴·뒤로 가기로 주소가 바뀌면 먼저 물어요(useLeaveGuard)
 const h = vi.hoisted(() => ({
   store: {} as Record<string, unknown>,
+  body: { html: '<p>본문</p>', length: 2 },
   ui: { toast: vi.fn(), gate: vi.fn(), confirm: vi.fn(), member: vi.fn() },
 }))
 vi.mock('../store/AppStore', () => ({ useStore: () => h.store, SIGNUP_KEY: 'aha:signup' }))
@@ -14,7 +15,7 @@ vi.mock('../components/Ui', () => ({ useUi: () => h.ui }))
 // 편집기 대신 누르면 본문이 채워지는 버튼
 vi.mock('../components/RichEditor', () => ({
   default: ({ onChange }: { onChange: (html: string, n: number, text: boolean) => void }) =>
-    <button type="button" id="bd" onClick={() => onChange('<p>본문</p>', 2, true)}>본문 채우기</button>,
+    <button type="button" id="bd" onClick={() => onChange(h.body.html, h.body.length, true)}>본문 채우기</button>,
 }))
 
 let root: Root
@@ -23,6 +24,7 @@ const hop = () => settle(async () => { await new Promise((r) => setTimeout(r, 20
 
 beforeAll(() => { Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }) })
 beforeEach(() => {
+  h.body = { html: '<p>본문</p>', length: 2 }
   const db = createSeed()
   h.store = { db, state: 'member', me: db.users.find((u) => u.id === ME_ID), act: { createPost: vi.fn(), updatePost: vi.fn() } }
   box = document.body.appendChild(document.createElement('div'))
@@ -89,4 +91,53 @@ it('등록 요청 중에는 [등록]이 잠겨서 한 번만 보내요', async (
   await settle(async () => send.click())
   expect(createPost).toHaveBeenCalledTimes(1)
   await settle(async () => done('p-new'))
+})
+
+it.each([false, true])('색 구간이 많아 저장 HTML이 길면 안내하고, 합칠 수 있으면 저장해요(압축 가능: %s)', async (compressible) => {
+  const createPost = vi.fn(() => Promise.resolve('p-new'))
+  Object.assign(h.store.act as object, { createPost })
+  h.body = compressible
+    ? { html: '<p>' + '<span class="rte-c-red"><span class="rte-h-yellow">가</span></span>나'.repeat(450) + '</p>', length: 900 }
+    : { html: '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(1000) + '</p>', length: 2000 }
+  expect(h.body.html.length).toBeGreaterThan(30000)
+  window.history.pushState(null, '', '/board/new?category=free'); window.dispatchEvent(new PopStateEvent('popstate'))
+  await hop()
+  await settle(async () => root.render(<Write route={{ path: '/board/new', query: new URLSearchParams('category=free'), href: '/board/new' }} />))
+  const title = box.querySelector<HTMLInputElement>('#tt')!
+  await settle(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, '색깔 글')
+    title.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await settle(async () => box.querySelector<HTMLButtonElement>('#bd')!.click())
+  const send = [...box.querySelectorAll('button')].find((b) => b.textContent === '등록')!
+  await settle(async () => send.click())
+  if (compressible) {
+    expect(createPost).toHaveBeenCalledWith(expect.objectContaining({ body: '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(450) + '</p>' }))
+  } else {
+    expect(createPost).not.toHaveBeenCalled()
+    expect(h.ui.toast).toHaveBeenCalledWith(expect.stringContaining('서식'))
+    expect(window.location.pathname).toBe('/board/new')
+  }
+})
+
+it('크기를 지정한 표 10개가 HTML 상한을 넘으면 표 크기를 줄이라고 알려요', async () => {
+  const createPost = vi.fn(() => Promise.resolve('p-new'))
+  Object.assign(h.store.act as object, { createPost })
+  const sizedTable = '<table><tbody>' + ('<tr>' + '<td style="width: 120px; height: 60px"><p>가</p></td>'.repeat(6) + '</tr>').repeat(10) + '</tbody></table>'
+  h.body = { html: sizedTable.repeat(10), length: 600 }
+  expect(h.body.html.length).toBeGreaterThan(30000)
+  window.history.pushState(null, '', '/board/new?category=free'); window.dispatchEvent(new PopStateEvent('popstate'))
+  await hop()
+  await settle(async () => root.render(<Write route={{ path: '/board/new', query: new URLSearchParams('category=free'), href: '/board/new' }} />))
+  const title = box.querySelector<HTMLInputElement>('#tt')!
+  await settle(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(title, '표가 많은 글')
+    title.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await settle(async () => box.querySelector<HTMLButtonElement>('#bd')!.click())
+  const send = [...box.querySelectorAll('button')].find((b) => b.textContent === '등록')!
+  await settle(async () => send.click())
+  expect(createPost).not.toHaveBeenCalled()
+  expect(h.ui.toast).toHaveBeenCalledWith(expect.stringContaining('표 크기'))
+  expect(window.location.pathname).toBe('/board/new')
 })
