@@ -570,9 +570,11 @@ export default function RichEditor({ id, initialHtml, invalid, notify, onChange,
         const files = [...dt.files]
         const html = dt.getData('text/html')
         const text = dt.getData('text/plain')
-        const imgOnly = files.some((f) => f.type.startsWith('image/'))
-        if (imgOnly || hasImgTag(html)) cb.current.notify(NO_IMAGE)
-        if (files.length && !text.trim()) { event.preventDefault(); return true } // 파일만 붙여 넣은 경우
+        // Excel처럼 글과 그림 파일을 함께 주는 경우는 글만 넣고, 사진을 실제로 버릴 때만 알려요.
+        const hasContent = !!text.trim() || !!slice.content.textBetween(0, slice.content.size).trim()
+        const imageOnly = !hasContent && files.some((f) => f.type.startsWith('image/'))
+        if (imageOnly || hasImgTag(html)) cb.current.notify(NO_IMAGE)
+        if (files.length && !hasContent) { event.preventDefault(); return true } // 파일만 붙여 넣은 경우
         // 글자 수 상한: 단순 글은 넘는 부분을 자르고, 여러 블록이 섞인 글은 전체를 거부해요.
         const { from, to } = view.state.selection
         let structured = /<table[\s/>]/i.test(html)
