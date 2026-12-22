@@ -103,8 +103,51 @@ function expandedCells(rows: HTMLTableRowElement[]): HTMLTableCellElement[][] | 
   })
 }
 
+/**
+ * 일부 편집기(Slate/Plate 계열)는 목록 항목마다 <div class="slate-indent-N"> 안에 <ul>·<ol>을 하나씩 따로 담아 내보내요.
+ * 단계는 N으로만 알 수 있어서, 그대로 정리하면 항목마다 별개의 목록이 되어 번호가 1.로 돌아가고 하위 항목이 바깥으로 나와요.
+ * 정리하기 전에 N을 보고 연속한 항목을 하나의 중첩 목록으로 다시 묶어요.
+ */
+const INDENT_CLASS = /\bslate-indent-(\d+)\b/
+function indentedListItem(el: Element): { depth: number; tag: 'UL' | 'OL'; li: Element } | undefined {
+  const depth = Number(INDENT_CLASS.exec(el.getAttribute('class') ?? '')?.[1])
+  if (el.tagName !== 'DIV' || !depth || el.children.length !== 1) return undefined
+  const list = el.firstElementChild!
+  if ((list.tagName !== 'UL' && list.tagName !== 'OL') || list.children.length !== 1 || list.firstElementChild!.tagName !== 'LI') return undefined
+  return { depth: Math.min(depth, 6), tag: list.tagName, li: list.firstElementChild! }
+}
+
+export function rebuildIndentedLists(html: string): string {
+  if (!INDENT_CLASS.test(html)) return html
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const parents = new Set<Element>()
+  doc.body.querySelectorAll('div').forEach((el) => { if (indentedListItem(el) && el.parentElement) parents.add(el.parentElement) })
+  for (const parent of parents) {
+    let stack: Element[] = [] // stack[i]는 i+1단계 목록
+    for (const child of [...parent.children]) {
+      const item = indentedListItem(child)
+      if (!item) { stack = []; continue }
+      while (stack.length > item.depth) stack.pop()
+      if (stack.length === item.depth && stack[item.depth - 1].tagName !== item.tag) stack.pop()
+      while (stack.length < item.depth) {
+        const list = doc.createElement(stack.length + 1 === item.depth ? item.tag : 'UL')
+        if (!stack.length) child.before(list)
+        else {
+          const owner = stack[stack.length - 1]
+          ;(owner.lastElementChild ?? owner.appendChild(doc.createElement('li'))).append(list)
+        }
+        stack.push(list)
+      }
+      stack[item.depth - 1].append(item.li)
+      child.remove()
+    }
+  }
+  return doc.body.innerHTML
+}
+
 /** 붙여 넣는 표는 병합·중첩·제목·크기를 정리한 뒤 일반 HTML 정리 규칙을 적용해요. */
-export function sanitizePastedHtml(html: string, insideTable: boolean, notify: (message: string) => void, insideCallout = false): string {
+export function sanitizePastedHtml(rawHtml: string, insideTable: boolean, notify: (message: string) => void, insideCallout = false): string {
+  const html = rebuildIndentedLists(rawHtml)
   const tablePaste = /<table[\s/>]/i.test(html)
   const fragment = sanitizeFragment(html, tablePaste, false)
   if (normalizeCallouts(fragment, insideTable, insideCallout)) notify('콜아웃 안이나 표 안의 콜아웃은 일반 글로 바꿨어요')

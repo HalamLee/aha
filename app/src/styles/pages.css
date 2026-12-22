@@ -116,6 +116,8 @@
 .post-body ol { list-style: decimal; padding-left: 22px; margin: 12px 0; }
 .post-body li + li { margin-top: 6px; }
 .post-body li > p { margin: 0; }
+/* 목록 안의 목록은 위쪽만 항목 간격만큼 띄워요. 붙여 넣은 중첩 목록이 느슨해 보이지 않게 해요. */
+.post-body li > ul, .post-body li > ol { margin: 6px 0 0; }
 .post-body strong { font-weight: var(--weight-bold); }
 .post-body a { color: var(--color-accent-text); text-decoration: underline; text-underline-offset: 2px; }
 .post-body blockquote { margin: 16px 0; padding: 12px 16px; border-left: 3px solid var(--gray-300); border-radius: 0 var(--radius-md) var(--radius-md) 0; background: var(--gray-50); color: var(--color-text-sub); }
