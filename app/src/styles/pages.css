@@ -378,7 +378,7 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .rte-callout-group { display: flex; flex-wrap: wrap; align-items: center; max-width: 100%; gap: 2px; }
 .rte-callout-icon { display: block; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--callout-icon) center / contain no-repeat; mask: var(--callout-icon) center / contain no-repeat; }
 .tooltip-anchor { display: contents; }
-.tooltip { position: fixed; z-index: 1000; max-width: calc(100vw - 16px); padding: 4px 8px; border-radius: var(--radius-sm); background: var(--gray-900); color: #fff; font-size: var(--text-xs); line-height: 1.5; box-shadow: var(--shadow-md); pointer-events: none; }
+.tooltip { position: fixed; z-index: 1000; max-width: min(320px, calc(100vw - 16px)); padding: 4px 8px; border-radius: var(--radius-sm); background: var(--gray-900); color: #fff; font-size: var(--text-xs); line-height: 1.5; box-shadow: var(--shadow-md); pointer-events: none; }
 .rte-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 10px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
 .rte-swatch { position: relative; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; font-size: 0; cursor: pointer; }
 .rte-swatch::before { content: ""; position: absolute; inset: 6px; border-radius: var(--radius-full); border: 1px solid var(--gray-500); background: #fff; }
@@ -717,7 +717,12 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .cat-pick.invalid label { border-color: var(--color-danger); }
 .input[aria-invalid="true"], .rte.invalid, .cat-pick.invalid label { box-shadow: 0 0 0 3px rgba(224, 49, 49, .12); }
 
-/* 채용 도메인 필터(드롭다운 + 고른 칩) */
+/* 제목 옆 안내 아이콘(누르거나 올리면 툴팁) */
+.title-tip { display: flex; align-items: center; gap: var(--space-1); }
+.tip-btn { width: 44px; height: 44px; margin: -4px 0; border: 0; background: none; border-radius: var(--radius-md); display: grid; place-items: center; color: var(--color-text-muted); cursor: pointer; }
+.tip-btn:hover { background: var(--gray-50); color: var(--color-text); }
+
+/* 채용 도메인·경력·지역 필터(드롭다운 + 고른 칩) */
 .dfilter { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 20px; }
 .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .dfilter-btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px 0 16px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: #fff; color: var(--color-text); font: inherit; font-weight: 600; cursor: pointer; }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
-// 채용공고 목록 필터(도메인·경력): 버튼을 누르면 목록이 펼쳐져요. 여러 개 고를 수 있고, 고른 것은 버튼 옆 칩으로 보여요.
+// 채용공고 목록 필터(도메인·경력·지역): 버튼을 누르면 목록이 펼쳐져요. 여러 개 고를 수 있고, 고른 것은 버튼 옆 칩으로 보여요.
 // 핸드폰에서는 화면 아래에서 올라오는 시트로 열려요.
 export interface FilterGroup {
   key: string

@@ -1,5 +1,7 @@
 // SPEC 4.4(직무·도메인)과 8.3(채용 값) 코드표예요. 저장은 코드, 화면은 이름.
 
+import type { JobRegion } from './types.js'
+
 export const JOBS: [string, string][] = [
   ['pm', '서비스 기획·PM'], ['po', 'PO'], ['biz_strategy', '사업 기획·전략'], ['bizdev', '사업개발·제휴'],
   ['marketing', '마케팅·그로스'], ['data', '데이터 분석'], ['design', 'UX·UI 디자인'], ['dev', '개발'],
@@ -58,6 +60,11 @@ export const JOB_ROLES: [string, string][] = [
 export const CAREERS: [string, string][] = [
   ['new', '신입'], ['intern', '인턴'], ['any', '경력무관'], ['y1_3', '1~3년'], ['y3_plus', '3년↑'], ['check', '상세확인'],
 ]
+// 채용 지역(SPEC JOB-04). 수집하는 지역만 있어요
+export const JOB_REGIONS: [JobRegion, string][] = [['seoul', '서울'], ['gyeonggi', '경기(판교)']]
+/** 지역 값이 없는 예전 데모 공고는 서울이에요 */
+export const jobRegion = (job: { region?: JobRegion }): JobRegion => job.region ?? 'seoul'
+export const jobRegionName = (job: { region?: JobRegion }) => toMap(JOB_REGIONS)[jobRegion(job)]
 export const jobRoleName = (c: string) => toMap(JOB_ROLES)[c] ?? c
 /** 카드에 붙일 고용형태 태그. 정규직이거나 모르면 없어요(SPEC JOB-01) */
 export const employmentTag = (e = '') => (e.includes('기간제') ? '계약직' : ['인턴', '계약직', '파견', '프리랜서'].find((k) => e.includes(k)))
