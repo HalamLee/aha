@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, useState, type FormEvent, type Mo
 import { CatTag, charLen, Empty } from '../components/bits'
 import { track } from '../lib/analytics'
 import { BODY_LIMIT, bodyToEditorHtml, bodyToSave } from '../lib/richtext'
+import { BODY_HTML_LIMIT } from '../lib/richtextRules'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { CATEGORY_HELP, type Category } from '../mock'
@@ -107,6 +108,10 @@ export default function Write({ route, editId }: { route: Route; editId?: string
       return
     }
     const input = { category: cat, title: cleanTitle, body: bodyToSave(body), ...(adminMode ? { pinned } : {}) }
+    if (input.body.length > BODY_HTML_LIMIT) {
+      ui.toast(`본문 서식을 포함한 길이가 ${BODY_HTML_LIMIT.toLocaleString('ko-KR')}자를 넘었어요. 표 크기 지정이나 글자색·하이라이트 등 서식을 줄여 주세요`)
+      return
+    }
     if (editing) {
       // 서버가 저장을 마친 뒤에만 이동·토스트해요. 실패하면 입력을 그대로 둬요(QA-ERR-02)
       setBusy(true)
