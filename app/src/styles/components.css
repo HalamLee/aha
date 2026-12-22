@@ -199,6 +199,7 @@ img, svg { display: block; }
 .tag-meet { background: var(--amber-50); color: var(--amber-700); }
 .tag-info { background: var(--sky-50); color: var(--sky-700); }
 .tag-job { background: var(--lime-100); color: var(--lime-900); }
+.tag-promo { background: var(--violet-50); color: var(--violet-700); }
 .tag-news { background: var(--coral-50); color: var(--coral-700); }
 .tag-outline { background: transparent; border: 1px solid var(--color-border); color: var(--color-text-sub); font-weight: var(--weight-medium); }
 
