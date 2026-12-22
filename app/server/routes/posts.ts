@@ -16,7 +16,7 @@ import { cleanBody } from '../sanitize.js';
 import { inTransaction } from '../transaction.js';
 import type { RouteDeps } from './deps.js';
 
-export const BODY_MAX_CHARS = 5000;
+export const BODY_MAX_CHARS = 10000;
 const WRITE_LIMIT_PER_HOUR = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -61,7 +61,7 @@ const postEdit = postInput.omit({ asAdmin: true });
 
 type BodyCheck = { ok: true; html: string; length: number } | { ok: false; response: Response };
 
-/** 본문을 정리하고 태그를 뺀 글자 수가 1~5,000자인지 본다. */
+/** 본문을 정리하고 태그를 뺀 글자 수가 1~10,000자인지 본다. */
 function checkBody(c: Context<AppEnv>, raw: string): BodyCheck {
   const htmlTooLong = () => fail(c, 400, 'bad_request', `body HTML must be at most ${BODY_HTML_LIMIT} characters`, { field: 'body' });
   if (raw.length > BODY_HTML_LIMIT) return { ok: false, response: htmlTooLong() };

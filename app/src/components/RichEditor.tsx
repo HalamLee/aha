@@ -590,10 +590,10 @@ export default function RichEditor({ id, initialHtml, invalid, notify, onChange,
         if ([...cur].length - sel + incoming > BODY_LIMIT) {
           // 표·콜아웃·여러 문단은 CharacterCount가 일부만 자르기 어려워요.
           if (structured) {
-            cb.current.notify('본문은 5,000자까지만 쓸 수 있어요. 붙여 넣지 못했어요')
+            cb.current.notify('본문은 10,000자까지만 쓸 수 있어요. 붙여 넣지 못했어요')
             return true
           }
-          cb.current.notify('본문은 5,000자까지만 쓸 수 있어요. 넘는 부분은 잘랐어요')
+          cb.current.notify('본문은 10,000자까지만 쓸 수 있어요. 넘는 부분은 잘랐어요')
         }
         return false
       },
@@ -617,7 +617,7 @@ export default function RichEditor({ id, initialHtml, invalid, notify, onChange,
       handleTextInput: (view, from, to, text) => {
         const doc = view.state.doc
         const n = [...doc.textBetween(0, doc.content.size, undefined, ' ')].length - [...doc.textBetween(from, to, undefined, ' ')].length
-        if (n + [...text].length > BODY_LIMIT) cb.current.notify('본문은 5,000자까지만 쓸 수 있어요')
+        if (n + [...text].length > BODY_LIMIT) cb.current.notify('본문은 10,000자까지만 쓸 수 있어요')
         return false
       },
     },

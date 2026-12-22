@@ -47,8 +47,9 @@ const KB = 1024;
 /** 본문 크기(2.4절 3번). 적지 않은 주소는 기본값 */
 const DEFAULT_BODY_BYTES = 64 * KB;
 const BODY_LIMITS: Record<string, number> = {
-  'POST /api/posts': 128 * KB,
-  'PUT /api/posts/:id': 128 * KB,
+  // 본문 HTML 60,000자(한글이면 3바이트씩 최대 약 180KB)까지 들어가야 해요.
+  'POST /api/posts': 256 * KB,
+  'PUT /api/posts/:id': 256 * KB,
   // 원문 20,000자와 콜아웃 1,500자를 함께 보내면 64KB를 넘을 수 있어요.
   'POST /api/admin/news': 128 * KB,
   'PUT /api/admin/news/:id': 128 * KB,

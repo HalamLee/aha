@@ -401,7 +401,7 @@ app/
 | `PUT /api/hearts` | 등록 | `{ targetType: 'post'\|'comment', targetId: uuid, on: boolean }` | `{ on, count }` |
 | `PUT /api/scraps` | 등록 | `{ targetType: 'post'\|'job'\|'news', targetId: uuid, on: boolean }` | `{ on }` |
 
-- 게시글 본문: 서버가 `sanitize.ts`로 정리한 뒤, 태그를 뺀 글자가 1~5,000자인지 세요(정리 뒤 0자면 400 `field: body`). 
+- 게시글 본문: 서버가 `sanitize.ts`로 정리한 뒤, 태그를 뺀 글자가 1~10,000자인지 세요(정리 뒤 0자면 400 `field: body`). 
 - 좋아요·스크랩은 "뒤집기"가 아니라 **원하는 상태(`on`)를 보내요.** 두 번 눌러도 결과가 같아요(멱등).
 - 답글: `parentId`가 답글이면 서버가 그 부모(최상위 댓글)로 바꿔 붙여요(BOARD-07 한 단계). 부모가 지워졌으면 409 `parent_deleted`. 지워진 댓글에는 좋아요 409.
 - 중복 제출(SPEC 3절): 같은 사람이 같은 제목·본문(또는 같은 댓글)을 10초 안에 다시 보내면 새로 만들지 않고 앞의 것을 돌려줘요.
