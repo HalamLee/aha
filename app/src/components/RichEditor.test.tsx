@@ -684,3 +684,32 @@ it('위아래 모두 좁으면 콜아웃 도구를 화면 아래쪽에 붙여 �
   expect(box.querySelector<HTMLElement>('[aria-label="콜아웃 편집"]')!.style.top).toBe(`${end - 50}px`)
   spies.forEach((spy) => spy.mockRestore())
 })
+
+// Excel 범위를 복사하면 글·HTML과 함께 그림(image/png) 파일도 클립보드에 담겨요.
+const pasteWithImage = (html: string, text: string) => act(async () => {
+  const event = new Event('paste', { bubbles: true, cancelable: true })
+  const png = new File(['x'], 'image.png', { type: 'image/png' })
+  Object.defineProperty(event, 'clipboardData', { value: { ...transfer(html, text), files: [png] } })
+  content().dispatchEvent(event)
+})
+
+it('글·HTML과 그림 파일이 함께 있는 붙여넣기는 사진 알림 없이 글을 넣어요', async () => {
+  await render()
+  await pasteWithImage(table(2, 2), '가\t가\n가\t가')
+  expect(content().querySelectorAll('tr')).toHaveLength(2)
+  expect(notify).not.toHaveBeenCalledWith('사진은 올릴 수 없어요')
+})
+
+it('그림 파일만 붙여 넣으면 사진 알림을 띄워요', async () => {
+  await render()
+  await pasteWithImage('', '')
+  expect(notify).toHaveBeenCalledWith('사진은 올릴 수 없어요')
+  expect(content().textContent).toBe('')
+})
+
+it('그림 파일이 함께 있어도 표 한도 안내가 마지막 알림으로 남아요', async () => {
+  await render()
+  await pasteWithImage(table(11, 2), '가\t가')
+  expect(content().querySelector('table')).toBeNull()
+  expect(notify).toHaveBeenLastCalledWith('표는 최대 10행 6열까지 만들 수 있어요. 넘는 표는 일반 글로 바꿨어요')
+})
