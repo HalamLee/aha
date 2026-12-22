@@ -112,13 +112,13 @@ describe('색과 콜아웃 클래스 변형', () => {
   })
 })
 
-it('색 450구간의 중첩 span을 합쳐 30,000자 미만으로 저장해요', () => {
-  const raw = '<p>' + '<span class="rte-c-red"><span class="rte-h-yellow">가</span></span>나'.repeat(450) + '</p>'
-  expect(raw.length).toBeGreaterThan(30000)
+it('색 900구간의 중첩 span을 합쳐 60,000자 미만으로 저장해요', () => {
+  const raw = '<p>' + '<span class="rte-c-red"><span class="rte-h-yellow">가</span></span>나'.repeat(900) + '</p>'
+  expect(raw.length).toBeGreaterThan(60000)
   const saved = bodyToSave(raw)
-  expect(saved).toBe('<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(450) + '</p>')
-  expect(saved.length).toBeLessThan(30000)
-  expect(cleanBody(saved)).toEqual({ html: saved, length: 900 })
+  expect(saved).toBe('<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(900) + '</p>')
+  expect(saved.length).toBeLessThan(60000)
+  expect(cleanBody(saved)).toEqual({ html: saved, length: 1800 })
 })
 
 it('서로 다른 범위의 두 색 및 같은 종류의 중첩 span은 합치지 않아요', () => {

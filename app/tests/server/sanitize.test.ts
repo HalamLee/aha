@@ -48,7 +48,7 @@ describe('표 경계 조건', () => {
     expect(html).not.toMatch(/svg|math|noscript|script|onerror|<img/i);
   });
 
-  it.each([5000, 5001])('표 안 글자 수 %i자를 정확히 센다', (length) => {
+  it.each([10000, 10001])('표 안 글자 수 %i자를 정확히 센다', (length) => {
     expect(cleanBody('<table><tr><td>' + '가'.repeat(length) + '</td></tr></table>').length).toBe(length);
   });
 });
@@ -83,9 +83,9 @@ describe('콜아웃과 팔레트 정리', () => {
     expect(cleanBody(raw)).toEqual({ html: '', length: 0, calloutError });
   });
 
-  it('콜아웃과 색 태그는 5,000자 상한의 글자 수에 영향을 주지 않는다', () => {
-    const html = '<div class="callout callout-c-blue callout-i-info"><p><span class="rte-c-red rte-h-yellow">' + '가'.repeat(5000) + '</span></p></div>';
-    expect(cleanBody(html)).toEqual({ html, length: 5000 });
+  it('콜아웃과 색 태그는 10,000자 상한의 글자 수에 영향을 주지 않는다', () => {
+    const html = '<div class="callout callout-c-blue callout-i-info"><p><span class="rte-c-red rte-h-yellow">' + '가'.repeat(10000) + '</span></p></div>';
+    expect(cleanBody(html)).toEqual({ html, length: 10000 });
   });
 });
 

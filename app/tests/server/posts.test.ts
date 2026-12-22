@@ -79,11 +79,11 @@ describe('입력 검사', () => {
     expect(error).toMatchObject({ code: 'bad_request', field });
   });
 
-  it('태그를 뺀 글자가 5,000자면 통과하고 5,001자면 400이다(태그는 세지 않는다)', async () => {
+  it('태그를 뺀 글자가 10,000자면 통과하고 10,001자면 400이다(태그는 세지 않는다)', async () => {
     const member = await world.join('member@example.com');
-    const ok = await post(member.cookie, draft({ body: `<p><strong>${'가'.repeat(5000)}</strong></p>` }));
+    const ok = await post(member.cookie, draft({ body: `<p><strong>${'가'.repeat(10000)}</strong></p>` }));
     expect(ok.status).toBe(200);
-    const tooLong = await post(member.cookie, draft({ title: '다른 글이에요', body: `<p>${'가'.repeat(5001)}</p>` }));
+    const tooLong = await post(member.cookie, draft({ title: '다른 글이에요', body: `<p>${'가'.repeat(10001)}</p>` }));
     expect(tooLong.status).toBe(400);
     expect(((await tooLong.json()) as { error: { field: string } }).error.field).toBe('body');
   });
@@ -442,10 +442,10 @@ describe('표 입력의 오류 응답', () => {
     expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message } });
   });
 
-  it.each([5000, 5001])('표 본문 글자 수 %i자에 기존 상한을 적용한다', async (length) => {
+  it.each([10000, 10001])('표 본문 글자 수 %i자에 기존 상한을 적용한다', async (length) => {
     const member = await world.join('tables@example.com');
     const body = '<table><tr><td>' + '가'.repeat(length) + '</td></tr></table>';
-    expect((await post(member.cookie, draft({ body }))).status).toBe(length === 5000 ? 200 : 400);
+    expect((await post(member.cookie, draft({ body }))).status).toBe(length === 10000 ? 200 : 400);
   });
 });
 
@@ -463,39 +463,39 @@ it.each([
   expect((await row(made.id))?.body).toBe(made.body);
 });
 
-it('본문 HTML이 30,000자를 넘으면 POST·PUT에서 구분되는 400 사유를 알려요', async () => {
+it('본문 HTML이 60,000자를 넘으면 POST·PUT에서 구분되는 400 사유를 알려요', async () => {
   const member = await world.join('long-html@example.com');
   const original = await postOf(await post(member.cookie, draft()));
-  const body = '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(1000) + '</p>';
-  expect(body.length).toBeGreaterThan(30000);
+  const body = '<p>' + '<span class="rte-c-red rte-h-yellow">가</span>나'.repeat(1400) + '</p>';
+  expect(body.length).toBeGreaterThan(60000);
   for (const response of [
     await post(member.cookie, draft({ body })),
     await world.call('/api/posts/' + original.id, { method: 'PUT', cookie: member.cookie, body: draft({ body }) }),
   ]) {
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 30000 characters' } });
+    expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 60000 characters' } });
   }
   expect((await row(original.id))?.body).toBe(original.body);
 });
 
-it('정리 과정에서 본문 HTML이 30,000자를 넘을 때도 같은 오류 사유를 알려요', async () => {
+it('정리 과정에서 본문 HTML이 60,000자를 넘을 때도 같은 오류 사유를 알려요', async () => {
   const member = await world.join('long-html@example.com');
-  const body = '<p>' + '<a href="https://example.com">가</a>'.repeat(500) + '</p>';
-  expect(body.length).toBeLessThan(30000);
-  expect(cleanBody(body).html.length).toBeGreaterThan(30000);
+  const body = '<p>' + '<a href="https://example.com">가</a>'.repeat(900) + '</p>';
+  expect(body.length).toBeLessThan(60000);
+  expect(cleanBody(body).html.length).toBeGreaterThan(60000);
   const response = await post(member.cookie, draft({ body }));
   expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 30000 characters' } });
+  expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 60000 characters' } });
 });
 
-it('본문 HTML 30,000자는 저장하고 30,001자는 길이 사유로 거부해요', async () => {
+it('본문 HTML 60,000자는 저장하고 60,001자는 길이 사유로 거부해요', async () => {
   const member = await world.join('long-html@example.com');
-  const prefix = '<p>' + '<span class="rte-c-red">가</span>나'.repeat(900);
-  const body = prefix + '가'.repeat(30000 - prefix.length - '</p>'.length) + '</p>';
-  expect(body.length).toBe(30000);
-  expect(cleanBody(body).length).toBeLessThan(5000);
+  const prefix = '<p>' + '<span class="rte-c-red">가</span>나'.repeat(1800);
+  const body = prefix + '가'.repeat(60000 - prefix.length - '</p>'.length) + '</p>';
+  expect(body.length).toBe(60000);
+  expect(cleanBody(body).length).toBeLessThan(10000);
   expect((await post(member.cookie, draft({ body }))).status).toBe(200);
   const response = await post(member.cookie, draft({ body: body.replace('</p>', '가</p>') }));
   expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 30000 characters' } });
+  expect(await response.json()).toEqual({ error: { code: 'bad_request', field: 'body', message: 'body HTML must be at most 60000 characters' } });
 });

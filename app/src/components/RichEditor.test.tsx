@@ -80,10 +80,10 @@ it.each([[11, 2], [2, 7]])('%i행 %i열 표를 붙여 넣으면 글은 남고 �
   expect(notify).toHaveBeenCalledWith(expect.stringContaining('10행 6열'))
 })
 
-it.each([[2, 100], [4990, 1], [2, 6000]])('기존 %i자에 칸당 %i자인 표를 붙여 넣을 수 없으면 실제 결과를 알려요', async (existing, cellSize) => {
+it.each([[2, 200], [9990, 1], [2, 12000]])('기존 %i자에 칸당 %i자인 표를 붙여 넣을 수 없으면 실제 결과를 알려요', async (existing, cellSize) => {
   await render('<p>' + '기'.repeat(existing) + '</p>')
-  const rows = cellSize === 6000 ? 1 : 10
-  const cols = cellSize === 6000 ? 1 : 6
+  const rows = cellSize === 12000 ? 1 : 10
+  const cols = cellSize === 12000 ? 1 : 6
   await paste(table(rows, cols, '가'.repeat(cellSize)), '가'.repeat(rows * cols * cellSize))
   expect(content().textContent).toBe('기'.repeat(existing))
   expect(content().querySelector('table')).toBeNull()
@@ -247,9 +247,9 @@ it('기존 콜아웃을 다시 열 때 중첩된 콜아웃은 풀고, 직접 중
   expect(notify).toHaveBeenCalledWith(expect.stringContaining('콜아웃 안'))
 })
 
-it('5,000자를 넘는 콜아웃 붙여넣기는 기존 글을 유지하고 정확히 알려요', async () => {
+it('10,000자를 넘는 콜아웃 붙여넣기는 기존 글을 유지하고 정확히 알려요', async () => {
   await render('<p>기존</p>')
-  await paste('<div class="callout callout-info"><p>' + '가'.repeat(5000) + '</p></div>')
+  await paste('<div class="callout callout-info"><p>' + '가'.repeat(10000) + '</p></div>')
   expect(content().querySelector('.callout')).toBeNull()
   expect(content().textContent).toBe('기존')
   expect(notify).toHaveBeenCalledWith(expect.stringContaining('붙여 넣지 못했어요'))
@@ -286,9 +286,9 @@ it.each(['글자색', '하이라이트'])('%s 버튼의 적용 상태와 팔레�
 })
 
 it.each([
-  ['', 12, 500],
-  ['<div class="callout callout-info"><p>기존</p></div>', 4, 1500],
-])('여러 문단의 6,000자 붙여넣기는 실제 거부 결과대로 알려요', async (initial, rows, size) => {
+  ['', 24, 500],
+  ['<div class="callout callout-info"><p>기존</p></div>', 8, 1500],
+])('여러 문단의 12,000자 붙여넣기는 실제 거부 결과대로 알려요', async (initial, rows, size) => {
   await render(initial)
   const original = content().textContent
   const text = '가'.repeat(size)
@@ -298,17 +298,17 @@ it.each([
   expect(notify).not.toHaveBeenCalledWith(expect.stringContaining('넘는 부분은 잘랐어요'))
 })
 
-it('한 문단의 6,000자 붙여넣기는 기존처럼 5,000자까지 잘라요', async () => {
+it('한 문단의 12,000자 붙여넣기는 기존처럼 10,000자까지 잘라요', async () => {
   await render()
-  const text = '가'.repeat(6000)
+  const text = '가'.repeat(12000)
   await paste('<p>' + text + '</p>', text)
-  expect(content().textContent).toBe('가'.repeat(5000))
+  expect(content().textContent).toBe('가'.repeat(10000))
   expect(notify).toHaveBeenCalledWith(expect.stringContaining('넘는 부분은 잘랐어요'))
 })
 
-it('HTML 없이 여러 문단의 6,000자를 붙여 넣을 때도 거부를 알려요', async () => {
+it('HTML 없이 여러 문단의 12,000자를 붙여 넣을 때도 거부를 알려요', async () => {
   await render()
-  await paste('', Array(12).fill('가'.repeat(500)).join('\n'))
+  await paste('', Array(24).fill('가'.repeat(500)).join('\n'))
   expect(content().textContent).toBe('')
   expect(notify).toHaveBeenCalledWith(expect.stringContaining('붙여 넣지 못했어요'))
 })
