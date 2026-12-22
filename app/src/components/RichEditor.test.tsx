@@ -713,3 +713,37 @@ it('그림 파일이 함께 있어도 표 한도 안내가 마지막 알림으�
   expect(content().querySelector('table')).toBeNull()
   expect(notify).toHaveBeenLastCalledWith('표는 최대 10행 6열까지 만들 수 있어요. 넘는 표는 일반 글로 바꿨어요')
 })
+
+// 목록 편집기(Slate/Plate 계열)는 항목마다 <div class="slate-indent-N"> 안에 목록 태그를 하나씩 따로 담아 내보내요.
+const slateItem = (indent: number, tag: 'ul' | 'ol', text: string, start?: number) =>
+  `<div data-slate-node="element" class="slate-p slate-indent-${indent} m-0 px-0 py-1" style="position: relative; margin-left: ${indent * 24}px;">`
+  + `<${tag} class="relative m-0 p-0"${start ? ` start="${start}"` : ''} style="list-style-type: ${tag === 'ol' ? 'decimal' : 'disc'};">`
+  + `<li><span data-slate-node="text"><span data-slate-leaf="true"><span data-slate-string="true">${text}</span></span></span></li></${tag}></div>`
+const slateList = '<h2 class="slate-h2">핀테크 회사가 주니어에게 기대하는 것</h2>'
+  + slateItem(1, 'ol', '사용자의 불편을 보는 눈') + slateItem(2, 'ul', '누가 어디서 막히는지 찾는다.')
+  + slateItem(1, 'ol', '복잡한 흐름을 이해하는 힘', 2) + slateItem(2, 'ul', '얽힌 흐름을 끝까지 따라간다.')
+  + slateItem(1, 'ol', '규범의 취지를 이해하는 힘', 3) + slateItem(2, 'ul', '이 규칙은 누구를 보호하나?') + slateItem(2, 'ul', '두 번째 하위 항목', 2)
+  + slateItem(1, 'ol', '숫자 감각', 4) + slateItem(1, 'ol', '문서로 말하는 힘', 5)
+
+it('들여쓰기로 나눠 담은 목록을 붙여 넣으면 번호가 이어지고 하위 목록이 안쪽에 들어가요', async () => {
+  await render()
+  await paste(slateList, '핀테크 회사가 주니어에게 기대하는 것\n1. 사용자의 불편을 보는 눈')
+  expect(content().querySelectorAll('ol')).toHaveLength(1)
+  const items = [...content().querySelectorAll(':scope > ol > li')]
+  expect(items.map((li) => li.querySelector(':scope > p')?.textContent)).toEqual(
+    ['사용자의 불편을 보는 눈', '복잡한 흐름을 이해하는 힘', '규범의 취지를 이해하는 힘', '숫자 감각', '문서로 말하는 힘'])
+  expect([...items].map((li) => [...li.querySelectorAll(':scope > ul > li')].map((sub) => sub.textContent))).toEqual(
+    [['누가 어디서 막히는지 찾는다.'], ['얽힌 흐름을 끝까지 따라간다.'], ['이 규칙은 누구를 보호하나?', '두 번째 하위 항목'], [], []])
+  expect(content().querySelector('h2')?.textContent).toBe('핀테크 회사가 주니어에게 기대하는 것')
+})
+
+it('들여쓰기 목록이 세 단계이거나 종류가 바뀌어도 구조를 유지해요', async () => {
+  await render()
+  await paste(slateItem(1, 'ul', '가') + slateItem(2, 'ul', '나') + slateItem(3, 'ul', '다') + slateItem(1, 'ul', '라')
+    + slateItem(1, 'ol', '마') + '<p>끝</p>' + slateItem(1, 'ul', '바'))
+  const root = content()
+  expect(root.querySelectorAll(':scope > ul')).toHaveLength(2)
+  expect(root.querySelector(':scope > ul > li > ul > li > ul > li')?.textContent).toBe('다')
+  expect(root.querySelectorAll(':scope > ul')[0].querySelectorAll(':scope > li')).toHaveLength(2)
+  expect(root.querySelectorAll(':scope > ol > li')).toHaveLength(1)
+})
