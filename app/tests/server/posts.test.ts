@@ -39,6 +39,13 @@ describe('글 쓰기 권한', () => {
     expect(made).toMatchObject({ authorId: member.id, asAdmin: false, category: 'free', pinned: false, views: 0 });
   });
 
+  it('홍보(promo) 카테고리로 글을 쓸 수 있다', async () => {
+    const member = await world.join('promo@example.com');
+    const response = await post(member.cookie, draft({ category: 'promo' }));
+    expect(response.status).toBe(200);
+    expect(await postOf(response)).toMatchObject({ authorId: member.id, category: 'promo' });
+  });
+
   it('일반 회원의 asAdmin: true는 403이고 글이 남지 않는다', async () => {
     const member = await world.join('member@example.com');
     const response = await post(member.cookie, draft({ asAdmin: true }));

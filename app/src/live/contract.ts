@@ -19,7 +19,7 @@ export type Tone = 1 | 2 | 3 | 4 | 5
 export type Goal = 'edu' | 'job' | 'both'
 export type Gender = 'f' | 'm'
 /** notice(공지)는 ADMIN이 관리자 모드(asAdmin: true)로 쓸 때만 돼요. 일반 글쓰기에서는 고를 수 없어요 */
-export type Category = 'free' | 'meetup' | 'info' | 'ask' | 'notice'
+export type Category = 'free' | 'meetup' | 'info' | 'promo' | 'ask' | 'notice'
 export type WritableCategory = Exclude<Category, 'notice'>
 export type DeletedBy = 'author' | 'admin'
 export type HeartTarget = 'post' | 'comment'

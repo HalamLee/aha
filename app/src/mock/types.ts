@@ -59,7 +59,7 @@ export interface User {
   profile?: Profile
 }
 
-export type Category = 'free' | 'meetup' | 'info' | 'ask' | 'notice' // notice(공지)는 관리자 모드로만 써요
+export type Category = 'free' | 'meetup' | 'info' | 'promo' | 'ask' | 'notice' // notice(공지)는 관리자 모드로만 써요
 
 export interface Post {
   id: string

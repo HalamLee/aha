@@ -77,6 +77,7 @@ describe('migrations/ 001~015', () => {
       '012_job_logo.sql',
       '013_job_employment.sql',
       '014_news_yozm.sql',
+      '014_post_promo.sql',
       '015_news_ai_category.sql',
     ]);
     await client.query(
