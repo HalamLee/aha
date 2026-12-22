@@ -31,7 +31,7 @@ class EditorBoundary extends Component<{ children: ReactNode }, { failed: boolea
 // SCR-BOARD-03 글쓰기 · SCR-BOARD-04 글 수정 (BOARD-04·05)
 // 관리자 모드(?as=admin, 관리자 화면의 [공지 등록]): 카테고리는 공지로 정해지고 "관리자"로 올라가요. 일반 글쓰기에서는 공지를 고를 수 없어요.
 
-const CATS: Category[] = ['free', 'meetup', 'info', 'ask']
+const CATS: Category[] = ['free', 'meetup', 'info', 'promo', 'ask']
 /** 필수 칸 오류 문구(SPEC 3절 "필수 칸 검증", QA-BOARD-07) */
 const REQUIRED = '필수 항목이에요'
 

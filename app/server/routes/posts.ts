@@ -49,7 +49,7 @@ const title = z
   .refine((text) => !hasHiddenChar(text));
 
 const postInput = z.object({
-  category: z.enum(['free', 'meetup', 'info', 'ask', 'notice']),
+  category: z.enum(['free', 'meetup', 'info', 'promo', 'ask', 'notice']),
   title,
   body: z.string().max(HTML_MAX_CHARS),
   asAdmin: z.boolean().optional(),

@@ -76,6 +76,7 @@ describe('migrations/ 001~013', () => {
       '011_job_image.sql',
       '012_job_logo.sql',
       '013_job_employment.sql',
+      '014_post_promo.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
