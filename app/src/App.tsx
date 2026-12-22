@@ -17,7 +17,7 @@ import MyPage from './pages/MyPage'
 import Withdrawal from './pages/Withdrawal'
 import PostPage from './pages/Post'
 import ProfileForm from './pages/ProfileForm'
-import { NotFound, Privacy, Terms } from './pages/Static'
+import { NotFound, Privacy, PrivacyArchive20261221, Terms } from './pages/Static'
 import Write from './pages/Write'
 
 // IA 7절 주소 규칙 표예요. 위에서부터 맞는 것 하나를 골라요.
@@ -47,6 +47,7 @@ function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   if (path === '/me/withdraw') return { title: '회원 탈퇴', el: <Withdrawal /> }
   if (['/me', '/me/profile', '/me/scraps', '/me/scraps/jobs', '/me/scraps/news', '/me/activity'].includes(path)) return { title: '마이페이지', el: <MyPage path={path} /> }
   if (path === '/privacy') return { title: '개인정보 처리방침', el: <Privacy /> }
+  if (path === '/privacy/2026-12-21') return { title: '개인정보 처리방침 (이전 버전)', el: <PrivacyArchive20261221 /> }
   if (path === '/terms') return { title: '이용약관', el: <Terms /> }
   if (path === '/admin' || path.startsWith('/admin/')) {
     // 관리자가 아니면 관리자 화면이 있다는 것도 드러내지 않아요 → 404
@@ -57,7 +58,7 @@ function resolve(route: Route, isAdmin: boolean, userId?: string): Screen {
   return { title: '페이지를 찾을 수 없어요', el: <NotFound /> }
 }
 
-const BEFORE_CONSENT = ['/signup', '/terms', '/privacy']
+const BEFORE_CONSENT = ['/signup', '/terms', '/privacy', '/privacy/2026-12-21']
 /** 가입 동의·승인 결과에 따라 보내는 곳(2.6절 변경 상자 9·10번)
  *  - 동의 전(구글 계정만 고름): 처리방침·약관 말고 어느 주소를 열어도 가입 동의 화면으로
  *  - 거절: 회원 구분을 다시 고르는 화면(가입 동의 화면)으로. 약관·처리방침은 볼 수 있어요
