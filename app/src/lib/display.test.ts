@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ALLOWED_TAGS as SERVER_TAGS, PALETTE_COLORS as SERVER_COLORS, CALLOUT_KINDS as SERVER_KINDS, cleanBody } from '../../server/sanitize'
-import { clipRaw } from './rawtext'
+import { clipRaw, LONG_MARK, LONG_SHOW, splitLong } from './rawtext'
 import { ALLOWED_TAGS as WEB_TAGS, PALETTE_COLORS as WEB_COLORS, CALLOUT_KINDS as WEB_KINDS, bodyToEditorHtml, bodyToPlainText, bodyToSafeHtml, bodyToSave, sanitizeHtml } from './richtext'
 import { fullTime, listDate, newsDate } from './time'
 
@@ -244,4 +244,21 @@ it('커스텀 콜아웃의 중첩·표 안 배치가 화면에서 풀려요', ()
 it('새 형식 콜아웃으로 시작하는 본문도 HTML로 읽고 저장 결과가 그대로예요', () => {
   const html = '<div class="callout callout-c-gray callout-i-heart"><p>안내</p></div>'
   for (const result of [bodyToSafeHtml(html), bodyToEditorHtml(html), bodyToSave(html), cleanBody(html).html]) expect(result).toBe(html)
+})
+
+describe('splitLong(원문이 길어 일부만 실은 글)', () => {
+  it('표시가 없으면 본문을 그대로 돌려줘요', () => {
+    expect(splitLong('가'.repeat(9000))).toEqual({ text: '가'.repeat(9000), long: false })
+  })
+  it('표시가 마지막 줄에 있으면 앞 5,000자만 남기고 말줄임표를 붙이며 표시 줄은 지워요', () => {
+    const r = splitLong(`${'가'.repeat(LONG_SHOW + 100)}\n${LONG_MARK}\n`)
+    expect(r.long).toBe(true)
+    expect(r.text).toBe(`${'가'.repeat(LONG_SHOW)}…`)
+  })
+  it('이미 5,000자 이하여도 일부만 실은 글이라 말줄임표를 붙여요', () => {
+    expect(splitLong(`앞부분\n${LONG_MARK}`)).toEqual({ text: '앞부분…', long: true })
+  })
+  it('본문 중간에 표시와 같은 줄이 있어도 마지막 줄이 아니면 무시해요', () => {
+    expect(splitLong(`${LONG_MARK}\n뒷글`).long).toBe(false)
+  })
 })

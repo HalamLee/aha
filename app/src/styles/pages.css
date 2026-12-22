@@ -651,6 +651,8 @@ tr.hidden-row td.t { text-decoration: line-through; text-decoration-color: var(-
 .doc-actions.head { margin-top: 20px; }
 .doc-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 16px; font-size: var(--text-sm); color: var(--color-text-sub); line-height: 1.6; }
 .doc-note .icon { margin-top: 3px; flex: none; }
+.news-long { margin-top: 24px; }
+.news-long .btn { margin-top: 12px; }
 .doc-closed { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; font-size: var(--text-sm); font-weight: 600; color: var(--warn-700); background: var(--warn-50); border-radius: var(--radius-md); padding: 10px 14px; }
 .doc .btn[aria-pressed="true"] { background: var(--lime-50); border-color: var(--lime-400); color: var(--lime-900); }
 .doc .btn[aria-pressed="true"] .icon { fill: var(--lime-400); }
