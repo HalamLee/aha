@@ -15,7 +15,7 @@ const J_ROWS: J[] = [
     { links: [{ platform: 'wanted', url: 'https://example.com/jobs/j02-wanted' }, { platform: 'jumpit', url: 'https://example.com/jobs/j02-jumpit' }] }],
   ['j03', '루프머니', '그로스 서비스 기획 인턴', 'service_planning', 'intern', '서울 성동구', null, 'fintech', '2026-12-13'],
   ['j04', '한올카드', '카드 혜택 서비스 기획 (계약직)', 'service_planning', 'any', '서울 중구', '2026-12-31', 'finance', '2026-12-12'],
-  ['j05', '새벽페이', '오프라인 결제 단말 서비스 기획', 'service_planning', 'y1_3', '경기 성남시', '2026-12-19', 'fintech', '2026-12-16'],
+  ['j05', '새벽페이', '오프라인 결제 단말 서비스 기획', 'service_planning', 'y1_3', '경기 성남시', '2026-12-19', 'fintech', '2026-12-16', { region: 'gyeonggi' }],
   ['j06', '별빛증권', 'MTS 주문 화면 서비스 기획', 'service_planning', 'y3_plus', '서울 영등포구', '2027-01-15', 'finance', '2026-12-17'],
   ['j07', '누리보험', '보험 청구 앱 UX 기획 (신입)', 'service_planning', 'new', '서울 종로구', '2027-01-08', 'finance', '2026-12-18', { collectedAt: iso('2026-12-18T07:04') }],
   ['j08', '커머스온', '라이브커머스 PM', 'pm_po', 'y1_3', '서울 마포구', '2026-12-26', 'commerce', '2026-12-11'],
@@ -35,7 +35,7 @@ const JOB_PLATFORM: Record<string, { platform?: JobPlatform; platformEtc?: strin
 
 export const seedJobs = (): Job[] =>
   J_ROWS.map(([id, company, title, role, career, location, deadline, domain, posted, extra]) => ({
-    id, platform: jobRawPlatform(id) as JobPlatform, ...JOB_PLATFORM[id], company, title, role, career, location,
+    id, platform: jobRawPlatform(id) as JobPlatform, ...JOB_PLATFORM[id], company, title, role, career, location, region: 'seoul',
     ...(deadline ? { deadline } : {}), domain,
     url: `https://example.com/jobs/${id}`, links: [], postedOn: posted, content: jobContent(id), postedAt: iso(`${posted}T09:00`), collectedAt: iso(`${posted}T11:02`),
     hidden: false, ...extra,

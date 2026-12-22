@@ -122,6 +122,9 @@ export interface JobLink {
   url: string
 }
 
+/** 공고 지역(목록 필터용): 서울 / 경기(판교) */
+export type JobRegion = 'seoul' | 'gyeonggi'
+
 export interface Job {
   id: string
   platform: JobPlatform // 어느 채용 플랫폼에서 왔는지
@@ -131,6 +134,7 @@ export interface Job {
   role: string // SPEC 8.3 채용 직무 코드
   career: string // SPEC 8.3 경력 코드
   location: string
+  region?: JobRegion // 예전 데모 데이터에는 없어요. 없으면 서울(jobRegion)
   deadline?: string // YYYY-MM-DD, 없으면 상시
   recruitClosed?: boolean // 원문에서 모집이 마감된 공고
   domain: string // 정렬용, 화면에는 안 보여요

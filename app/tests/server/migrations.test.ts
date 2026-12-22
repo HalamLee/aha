@@ -80,6 +80,7 @@ describe('migrations/ 001~015', () => {
       '014_post_promo.sql',
       '015_news_ai_category.sql',
       '016_post_body_limit.sql',
+      '017_job_region.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -277,5 +278,18 @@ describe('migrations/ 001~015', () => {
     };
     expect(await set('a'.repeat(500))).toBe('ok');
     expect(await set('a'.repeat(501))).toBe('23514');
+  });
+
+  it('지역(017): 이미 있던 공고는 모두 서울이고 근무지는 그대로다. 서울·경기만 받는다', async () => {
+    const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '017');
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    await client.query(`insert into job (platform, company, title, url, url_key, location) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'k0', '경기 성남시')`);
+    writeFileSync(join(folder, '017_job_region.sql'), readFileSync(join('migrations', '017_job_region.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['017_job_region.sql']);
+    expect((await client.query('select region, location from job')).rows).toEqual([{ region: 'seoul', location: '경기 성남시' }]);
+    expect(await codeOf(`update job set region = 'gyeonggi'`)).toBe('ok');
+    expect(await codeOf(`update job set region = 'busan'`)).toBe(CHECK);
+    expect(await codeOf(`update job set region = null`)).toBe('23502');
   });
 });

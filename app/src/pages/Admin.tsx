@@ -3,7 +3,7 @@ import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../compone
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
-import { isAutoNews, jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
+import { isAutoNews, jobPlatformName, jobRegionName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
 import { track } from '../lib/analytics'
 import { navigate } from '../lib/router'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
@@ -237,13 +237,14 @@ function JobsAdmin() {
       } />
       <PublishBar pub={pub} />
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
-        <thead><tr><PublishHead pub={pub} /><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th>등록 시각</th><th /></tr></thead>
-        <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
+        <thead><tr><PublishHead pub={pub} /><th>회사</th><th>공고 제목</th><th>지역</th><th>마감</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th>등록 시각</th><th /></tr></thead>
+        <tbody>{rows.length === 0 && <tr><td colSpan={8 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
           return (
             <tr key={j.id} className={`row-click${j.hidden ? ' hidden-row' : ''}`} onClick={rowToDetail(`/jobs/${j.id}`)}>
               <PublishCheck pub={pub} id={j.id} />
               <td>{j.company}</td><td className="t"><a href={`/jobs/${j.id}`}>{j.title}</a></td>
+              <td>{jobRegionName(j)}</td>
               <td><Dday deadline={j.deadline} closed={j.recruitClosed} /></td>
               <td><span className="src-pill">{jobPlatformName(j.platform, j.platformEtc)}{j.links?.length ? ` +${j.links.length}` : ''}</span></td>
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>

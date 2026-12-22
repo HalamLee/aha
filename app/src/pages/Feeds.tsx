@@ -7,10 +7,11 @@ import { GoogleG, Icon } from '../components/Icon'
 import { pageWindow } from '../lib/paging'
 import { useListView, ViewControls } from '../components/ListView'
 import JobFilters from '../components/JobFilters'
+import { Tooltip } from '../components/Tooltip'
 import SearchBox from '../components/SearchBox'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
-import { careerName, employmentTag, DOMAINS, jobDomainName, jobRoleName, type Job, type News as NewsItem } from '../mock'
+import { careerName, employmentTag, DOMAINS, JOB_REGIONS, jobDomainName, jobRegion, jobRoleName, type Job, type News as NewsItem } from '../mock'
 import { newsDate, stampTime, withinHours } from '../lib/time'
 import { navigate, replace, replaceQuery, useRoute, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
@@ -18,7 +19,7 @@ import { isScrapped, jobList, newsList, type JobSortMode } from '../store/select
 
 // SCR-JOB-01 채용 (JOB-01, P1: JOB-02 필터 · MY-03 스크랩) · SCR-NEWS-01 소식 (NEWS-01, P1: 분류 탭)
 
-// 채용은 서비스 기획·PM·PO 공고만 모아서 직무 필터는 두지 않고 도메인·경력 필터를 둬요 (2026-12-20 사용자 결정)
+// 채용은 서비스 기획·PM·PO 공고만 모아서 직무 필터는 두지 않고 도메인·경력·지역 필터를 둬요 (2026-12-20·23 사용자 결정)
 // 필터 칩에서는 '기타(직접 입력)'를 '기타'로 짧게 보여요
 const DOMAIN_CHIPS = DOMAINS.map(([c]) => [c, jobDomainName(c)] as [string, string])
 const CAREER_CHIPS: [string, string][] = [['intern', '인턴'], ['new', '신입'], ['exp', '경력'], ['any', '경력무관']]
@@ -121,6 +122,8 @@ export function JobsLocked({ next = '/jobs', trigger = 'job_list' }: { next?: st
 
 const PAGE = 10
 
+const REGION_NOTICE = '현재 서울 전 지역과 경기 일부 지역(판교)의 채용공고를 수집하고 있어요. 더 필요한 지역이 있다면 건의 게시글로 남겨 주세요.'
+
 // 채용공고 목록 탭(주소의 tab). 앞의 두 탭은 진행 중인 공고만, 마감된 공고는 마감 탭에만 있어요
 type JobTab = 'deadline' | 'always' | 'closed'
 const JOB_TABS: [JobTab, string, string][] = [
@@ -135,11 +138,12 @@ const JOB_SORTS: [JobSortMode, string][] = [['deadline', '마감 임박순'], ['
 export function Jobs() {
   const { db } = useStore()
   const view = useListView('jobs')
-  // 탭·필터·검색어·쪽 번호는 주소에 남겨요(/jobs?tab=always&domain=fintech&career=new,exp&q=토스&page=2). 뒤로 가기로 보던 목록에 돌아와요
+  // 탭·필터·검색어·쪽 번호는 주소에 남겨요(/jobs?tab=always&domain=fintech&career=new,exp&region=seoul&q=토스&page=2). 뒤로 가기로 보던 목록에 돌아와요
   const { query } = useRoute()
   const picked = (key: string, chips: [string, string][]) => (query.get(key) ?? '').split(',').filter((v) => chips.some(([c]) => c === v))
   const domains = picked('domain', DOMAIN_CHIPS)
   const careers = picked('career', CAREER_CHIPS)
+  const regions = picked('region', JOB_REGIONS)
   const q = query.get('q') ?? ''
   // 입력 칸은 자기 값을 따로 가져야 한글 조합이 끊기지 않아요. 주소가 바뀌면(뒤로 가기 등) 맞춰요
   const [text, setText] = useState(q)
@@ -149,16 +153,21 @@ export function Jobs() {
   const sort: JobSortMode = query.get('sort') === 'latest' ? 'latest' : 'deadline'
 
   const { open, closed } = jobList(db, sort)
-  const pick = ({ job }: { job: Job }) =>
-    (!domains.length || domains.includes(job.domain)) && (!careers.length || careers.includes(careerGroup(job.career))) &&
+  const filters = { domain: domains, career: careers, region: regions }
+  const pickWith = (f: typeof filters) => ({ job }: { job: Job }) =>
+    (!f.domain.length || f.domain.includes(job.domain)) && (!f.career.length || f.career.includes(careerGroup(job.career))) &&
+    (!f.region.length || f.region.includes(jobRegion(job))) &&
     (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))
+  const pick = pickWith(filters)
   const byTab = { deadline: open.filter((x) => x.job.deadline), always: open.filter((x) => !x.job.deadline), closed }
   const tab: JobTab = JOB_TABS.find(([t]) => t === query.get('tab'))?.[0] ?? 'deadline'
   const domainCounts: Record<string, number> = {}
   const careerCounts: Record<string, number> = {}
+  const regionCounts: Record<string, number> = {}
   for (const { job } of byTab[tab]) {
     domainCounts[job.domain] = (domainCounts[job.domain] ?? 0) + 1
     careerCounts[careerGroup(job.career)] = (careerCounts[careerGroup(job.career)] ?? 0) + 1
+    regionCounts[jobRegion(job)] = (regionCounts[jobRegion(job)] ?? 0) + 1
   }
   const all = byTab[tab].filter(pick).map(({ job }) => job)
   // 카드는 10개씩·표는 고른 개수만큼 쪽으로 나눠요
@@ -166,38 +175,43 @@ export function Jobs() {
   const pages = Math.max(1, Math.ceil(all.length / size))
   const cur = Math.min(Math.max(1, Number(query.get('page')) || 1), pages)
   const shown = all.slice((cur - 1) * size, cur * size)
-  const to = (p: number, next: { tab?: JobTab; domain?: string[]; career?: string[]; q?: string; sort?: JobSortMode } = {}) => {
-    const v = { tab, domain: domains, career: careers, q: text, sort, ...next }
+  const to = (p: number, next: { tab?: JobTab; domain?: string[]; career?: string[]; region?: string[]; q?: string; sort?: JobSortMode } = {}) => {
+    const v = { tab, domain: domains, career: careers, region: regions, q: text, sort, ...next }
     const qs = [
       v.tab === 'deadline' ? '' : `tab=${v.tab}`,
       v.domain.length ? `domain=${v.domain.join(',')}` : '', v.career.length ? `career=${v.career.join(',')}` : '',
+      v.region.length ? `region=${v.region.join(',')}` : '',
       v.q.trim() ? `q=${encodeURIComponent(v.q)}` : '', v.sort === 'latest' ? 'sort=latest' : '', p > 1 ? `page=${p}` : '',
     ].filter(Boolean).join('&')
     return `/jobs${qs ? `?${qs}` : ''}`
   }
   // 필터·검색을 바꾸면 1쪽으로. 뒤로 가기 기록은 늘리지 않아요
   const search = (v: string) => { setText(v); replaceQuery(to(1, { q: v })) }
-  // 도메인 필터를 바꾼 뒤 보이게 될 공고 수(경력·검색은 그대로)
-  const countWith = (nextDomains: string[]) => byTab[tab].filter(({ job }) =>
-    (!nextDomains.length || nextDomains.includes(job.domain)) && (!careers.length || careers.includes(careerGroup(job.career))) &&
-    (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))).length
+  // 도메인·지역 필터를 바꿀 때만 보낸다(경력 필터는 ANALYTICS 4.4절 범위 밖). 공고 수는 바꾼 뒤 보이게 될 수
+  const trackFilter = (next: typeof filters, action: 'select' | 'remove' | 'clear_all') => track('job_filter_apply', {
+    job_domains: next.domain, domain_count: next.domain.length, job_regions: next.region, region_count: next.region.length,
+    result_count: byTab[tab].filter(pickWith(next)).length, action,
+  })
   const clearFilters = () => {
-    if (domains.length) track('job_filter_apply', { job_domains: [], domain_count: 0, result_count: countWith([]), action: 'clear_all' })
-    replace(to(1, { domain: [], career: [] }))
+    const none = { domain: [], career: [], region: [] }
+    if (domains.length || regions.length) trackFilter(none, 'clear_all')
+    replace(to(1, none))
   }
   const changeFilter = (key: string, value: string[]) => {
-    // 직무 필터는 없고 도메인만 센다(경력 필터는 ANALYTICS 4.4절 범위 밖)
-    if (key === 'domain') track('job_filter_apply', { job_domains: value, domain_count: value.length, result_count: countWith(value), action: value.length === 0 ? 'clear_all' : value.length > domains.length ? 'select' : 'remove' })
+    if (key === 'domain' || key === 'region') trackFilter({ ...filters, [key]: value }, value.length === 0 ? 'clear_all' : value.length > filters[key].length ? 'select' : 'remove')
     replace(to(1, { [key]: value }))
   }
   useSearchTrack('job', term, all.length)
-  const filtered = domains.length + careers.length > 0
+  const filtered = domains.length + careers.length + regions.length > 0
   const clearButton = <button className="btn btn-secondary btn-sm" onClick={clearFilters}>필터 지우기</button>
 
   return (
     <div className="container page">
       <div className="page-head">
-        <div><h1>채용공고</h1></div>
+        <div className="title-tip">
+          <h1>채용공고</h1>
+          <Tooltip text={REGION_NOTICE} tap><button type="button" className="tip-btn" aria-label="수집 지역 안내"><Icon name="info" /></button></Tooltip>
+        </div>
         {open.length + closed.length > 0 && (
           <div className="view-controls">
             <select className="select sel-sm" aria-label="정렬" value={sort}
@@ -221,6 +235,7 @@ export function Jobs() {
             groups={[
               { key: 'domain', label: '도메인', options: DOMAIN_CHIPS, counts: domainCounts, value: domains },
               { key: 'career', label: '경력', options: CAREER_CHIPS, counts: careerCounts, value: careers },
+              { key: 'region', label: '지역', options: JOB_REGIONS, counts: regionCounts, value: regions },
             ]}
             onChange={changeFilter}
             onClear={clearFilters}

@@ -103,6 +103,22 @@ describe('고용형태(013)', () => {
   });
 });
 
+describe('지역(017)', () => {
+  it('안 적으면 서울이고, 수정에서 빼면 그대로 두고, 정해진 값만 받는다', async () => {
+    const { asAdmin } = await setup();
+    expect((await jobOf(await asAdmin('/api/admin/jobs', 'POST', job()))).region).toBe('seoul');
+    const a = await jobOf(await asAdmin('/api/admin/jobs', 'POST', job({ url: 'https://example.com/region/1', links: [], region: 'gyeonggi' })));
+    expect(a.region).toBe('gyeonggi');
+    const put = (over: Record<string, unknown>) => asAdmin(`/api/admin/jobs/${a.id}`, 'PUT', job({ url: 'https://example.com/region/1', links: [], ...over }));
+    expect((await jobOf(await put({}))).region).toBe('gyeonggi');
+    expect((await jobOf(await put({ region: 'seoul' }))).region).toBe('seoul');
+    for (const region of ['busan', '', null]) {
+      const bad = await put({ region });
+      expect([bad.status, (await errorBody(bad)).field]).toEqual([400, 'region']);
+    }
+  });
+});
+
 describe('본문 크기', () => {
   it('칸마다 최대 길이(한글 원문 20,000자 + 긴 추가 링크 7개)여도 기본 본문 한도(64KB) 안이라 등록·수정된다', async () => {
     const { asAdmin } = await setup();
