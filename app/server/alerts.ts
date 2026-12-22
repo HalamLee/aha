@@ -63,7 +63,11 @@ const BLOCK_TAGS = /<\/(p|h2|h3|li|blockquote|pre)>|<br\s*\/?>|<hr\s*\/?>/gi;
 
 /** 저장된 글 본문(정리된 HTML) → 읽기 쉬운 글자. 문단은 줄바꿈, 목록은 •, 태그는 지운다. */
 export function htmlToText(html: string): string {
-  const marked = html.replace(/<li[^>]*>/gi, '• ').replace(BLOCK_TAGS, '\n');
+  const marked = html.replace(/<(td|th)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi, (_cell, tag: string, contents: string) =>
+    `<${tag}>${contents.replace(BLOCK_TAGS, ' ').trim()}</${tag}>`,
+  ).replace(/<\/(?:td|th)>\s*<(?:td|th)>/gi, ' | ')
+    .replace(/<\/tr>|<div class="callout[^"]*">|<\/div>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '• ').replace(BLOCK_TAGS, '\n');
   const text = sanitizeHtml(marked, { allowedTags: [], allowedAttributes: {} })
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
