@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../components/Icon'
 import { track } from '../lib/analytics'
 import { useTrackOnce } from '../lib/useTrackOnce'
 
 // SCR-ETC-01 개인정보 처리방침 · SCR-ETC-02 이용약관 · SCR-ETC-03 404 (ETC-01)
 // 문구는 사용자가 준 수정안(2026-12-20) 그대로예요. 비어 있던 값은 코드 동작을 확인해 채웠어요.
+// 개인정보 처리방침은 AHA-30(Jira)에서 2026-12-22 버전으로 갱신됐고, 2026-12-21 버전은 PrivacyArchive20261221로 보존해요.
 
 const MAIL = 'halam.lee.lami@gmail.com'
 const Mail = () => <a href={`mailto:${MAIL}`}>{MAIL}</a>
@@ -20,11 +21,46 @@ function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
   )
 }
 
-function Legal({ title, children }: { title: string; children: ReactNode }) {
+interface Version { label: string; href: string }
+
+function VersionMenu({ versions }: { versions: Version[] }) {
+  const [open, setOpen] = useState(false)
+  const wrap = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const out = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', out)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', out); document.removeEventListener('keydown', esc) }
+  }, [open])
+
+  return (
+    <span className="legal-versions" ref={wrap}>
+      <button type="button" className="legal-versions-btn" aria-expanded={open} aria-haspopup="listbox" onClick={() => setOpen((v) => !v)}>
+        이전 버전 보기<Icon name="chevron-down" size="sm" />
+      </button>
+      {open && (
+        <ul className="legal-versions-panel" role="listbox">
+          {versions.map((v) => (
+            <li key={v.href} role="option" aria-selected={false}><a href={v.href} onClick={() => setOpen(false)}>{v.label} 버전</a></li>
+          ))}
+        </ul>
+      )}
+    </span>
+  )
+}
+
+function Legal({ title, dates, prevVersions, children }: { title: string; dates: { notice: string; effective: string }; prevVersions?: Version[]; children: ReactNode }) {
   return (
     <div className="container container-narrow page">
       <div className="page-head"><div>
-        <h1>{title}</h1><p>공고일 2026년 12월 21일 · 시행일 2026년 12월 21일</p>
+        <h1>{title}</h1>
+        <p>
+          공고일 {dates.notice} · 시행일 {dates.effective}
+          {prevVersions && prevVersions.length > 0 && <> · <VersionMenu versions={prevVersions} /></>}
+        </p>
       </div></div>
       <article className="prose">{children}</article>
     </div>
@@ -32,8 +68,139 @@ function Legal({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export const Privacy = () => (
-  <Legal title="개인정보 처리방침">
-    <p>아하(이하 ‘서비스’)는 「개인정보 보호법」 제30조에 따라 이용자의 개인정보를 어떻게 처리하고 보호하는지 알리고, 관련 문의를 빠르게 처리하기 위해 이 처리방침을 공개해요.</p>
+  <Legal title="개인정보 처리방침" dates={{ notice: '2026년 12월 22일', effective: '2026년 12월 22일' }} prevVersions={[{ label: '2026년 12월 21일', href: '/privacy/2026-12-21' }]}>
+    <p>아하(이하 ‘서비스’)는 핀테크 교육생들이 서로의 경험과 관심사를 탐색하고, 학습 및 취업 관련 정보를 공유하며 함께 성장할 수 있도록 지원하는 교육생 교류 플랫폼이에요.</p>
+    <p>아하는 이용자의 개인정보를 소중하게 생각하며, 「개인정보 보호법」 제30조 등 관련 법령을 지키고 있어요. 이 개인정보처리방침은 서비스를 이용하는 과정에서 어떤 개인정보를 수집하고, 어떤 목적으로 이용하며, 어떻게 보호하고 관리하는지 안내해요.</p>
+
+    <h2>1. 개인정보의 처리 목적 및 수집 항목</h2>
+    <Table head={['처리 목적', '수집 및 처리 항목', '수집 구분']} rows={[
+      ['회원가입 및 본인 확인', '구글 계정 이름, 이메일, 구글 고유 식별자', '필수'],
+      ['수강생 확인 및 강사·매니저 가입 승인', '실명, 회원 구분(수강생·강사·매니저)', '필수'],
+      ['프로필 등록 및 교류 (수강생)', '프로필 사진, 이름, 성별, 거주 지역(시/도·시/군/구), 참여 목적, 이전 직무, 희망 직무', '필수'],
+      ['프로필 등록 및 교류 (수강생)', '상태 메시지, 이전·희망 도메인', '선택'],
+      ['프로필 등록 (강사·매니저)', '프로필 사진, 이름', '필수'],
+      ['프로필 등록 (강사·매니저)', '상태 메시지', '선택'],
+      ['게시판 운영', '게시글, 댓글, 작성자 정보, 작성·수정 일시', '필수'],
+      ['서비스 내 활동 관리', '좋아요, 스크랩, 알림 기록', '자동'],
+      ['서비스 운영 및 보안', '접속 IP, 브라우저·기기 정보, 접속 일시, 쿠키, 이용 기록(클릭·스크롤·마우스 움직임 포함), 가입 동의 일시', '자동'],
+      ['문의 및 민원 처리', '문의/건의 게시글 작성자 이름, 제목, 내용', '필수(해당 기능 이용 시)'],
+    ]} />
+    <ul>
+      <li>구글 로그인 과정에서 구글 토큰과 프로필 사진 원본은 저장하지 않아요.</li>
+      <li>프로필 사진은 256×256px로 축소한 사본만 저장하고 원본은 저장하지 않아요.</li>
+      <li>선택 항목을 입력하지 않아도 서비스 이용에 제한이 없어요.</li>
+      <li>만 14세 미만은 가입할 수 없어요.</li>
+      <li>이용자는 프로필과 게시글에 주민등록번호, 건강정보 등 민감정보나 타인의 개인정보를 게시하지 않도록 주의해야 해요.</li>
+    </ul>
+
+    <h2>2. 개인정보의 처리 및 보유 기간</h2>
+    <Table head={['구분', '보유 및 이용 기간']} rows={[
+      ['회원 계정, 프로필, 로그인 기록', '회원 탈퇴 시까지'],
+      ['게시글 및 댓글', '탈퇴 시 작성자를 ‘탈퇴한 회원’으로 비식별화하여 보존 (삭제를 원하면 탈퇴 전 직접 삭제)'],
+      ['이용 통계 (Google Analytics 4)', '14개월'],
+      ['이용 통계 (Amplitude)', '서비스 또는 위탁 계약 종료 시까지'],
+      ['화면 기록 (Microsoft Clarity)', '일반 녹화 30일 / 즐겨찾기·표본 녹화·히트맵 최대 9개월'],
+      ['오류 기록 (Sentry)', '30일 (2027년 1월 3일까지의 체험 기간 발생분은 최대 90일)'],
+      ['문의/가입 알림 (Slack 전달분)', '운영진이 삭제하거나 Slack 워크스페이스 보관 기간 경과 시까지'],
+    ]} />
+    <p>다만 관계 법령에 따라 별도로 보존해야 하는 정보는 해당 법령에서 정한 기간 동안 다른 개인정보와 분리하여 보관할 수 있어요.</p>
+
+    <h2>3. 개인정보의 제3자 제공</h2>
+    <p>아하는 이용자의 개인정보를 원칙적으로 제3자에게 제공하지 않아요.</p>
+    <p>다만 다음의 경우에는 예외로 해요.</p>
+    <ul>
+      <li>이용자가 사전에 동의한 경우</li>
+      <li>법령에 특별한 규정이 있거나 수사기관이 법령에 정한 절차에 따라 요청하는 경우 (필요 최소한만 제공)</li>
+    </ul>
+    <p><strong>Microsoft Clarity 관련 예외</strong>: Microsoft Clarity로 수집한 화면 녹화 및 이용 기록은 Microsoft에도 전달되며, Microsoft는 이를 자체 개인정보처리방침과 Clarity 약관이 정한 목적(서비스 제공·개선, 광고 등)으로 이용할 수 있어요. 자세한 내용은 5장의 Microsoft 항목을 확인해 주세요.</p>
+    <p>서비스 내 프로필 및 게시글 등 이용자가 공개를 전제로 작성한 정보는 서비스의 공개 범위 설정에 따라 다른 회원에게 노출될 수 있으며, 이는 외부 제3자 제공과 구분하여 서비스 내 공개로 관리해요. (프로필은 등록한 본인과 관리자만 볼 수 있고, 승인 대기 중인 강사·매니저 프로필은 관리자만 봐요. 이메일은 다른 회원에게 공개하지 않고, 검색 엔진에는 노출하지 않아요.)</p>
+
+    <h2>4. 개인정보 처리업무의 위탁</h2>
+    <Table head={['수탁업체', '위탁 업무']} rows={[
+      ['Vercel Inc.', '서비스 호스팅'],
+      ['Neon Inc.', '데이터베이스 운영'],
+      ['Google LLC', '이용 통계 분석 (Google Analytics 4)'],
+      ['Amplitude, Inc.', '이용 통계 분석'],
+      ['Microsoft Corporation', '이용 화면 분석 (Microsoft Clarity)'],
+      ['Functional Software, Inc. (Sentry)', '서비스 오류 수집·분석'],
+      ['Slack Technologies, LLC', '운영진 알림 전달(문의/건의 새 글, 가입·가입 신청, 서비스 오류)'],
+    ]} />
+    <p>※ 구글 로그인은 이용자가 직접 구글 계정으로 인증하는 절차라 위탁 관계가 아니에요. 서비스는 구글에서 이름·이메일·구글 고유 식별자만 받아요.</p>
+    <p>아하는 위탁계약을 맺을 때 개인정보 보호 관련 법령에 따라 수탁자의 개인정보 보호 의무, 목적 외 처리 금지, 안전성 확보 조치 등을 규정하고 관리·감독해요.</p>
+
+    <h2>5. 개인정보의 국외 이전</h2>
+    <Table head={['이전받는 자 (연락처)', '이전 국가', '이전 항목', '이전 목적', '보유 기간']} rows={[
+      [<>Vercel Inc. (<a href="mailto:privacy@vercel.com">privacy@vercel.com</a>)</>, '싱가포르, 미국', '서비스 이용 중 전송되는 모든 정보', '서비스 호스팅', '탈퇴 또는 위탁 계약 종료 시까지'],
+      [<>Neon Inc. (<a href="mailto:privacy@neon.tech">privacy@neon.tech</a>)</>, '싱가포르', '회원 정보, 게시글·댓글', '데이터베이스 운영', '탈퇴 또는 위탁 계약 종료 시까지'],
+      ['Google LLC', '미국', '내부 회원 번호, 이용 기록, 쿠키·기기 정보', '이용 통계 분석(GA4)', '14개월'],
+      [<>Amplitude, Inc. (<a href="mailto:privacy@amplitude.com">privacy@amplitude.com</a>)</>, '미국', '내부 회원 번호, 이용 기록, 기기 정보', '이용 통계 분석', '서비스 또는 위탁 계약 종료 시까지'],
+      ['Microsoft Corporation', '미국 등 Microsoft 서버', '내부 회원 번호, 클릭·스크롤·마우스 움직임, 화면 녹화, 쿠키·기기 정보', '이용 화면 분석(Clarity)', '녹화 30일, 즐겨찾기·표본·히트맵 최대 9개월'],
+      [<>Functional Software, Inc. (<a href="mailto:compliance@sentry.io">compliance@sentry.io</a>)</>, '미국', '오류 문구, 발생 위치, 화면 주소, 브라우저·기기 정보', '서비스 오류 수집·분석', '30일(체험 기간분 최대 90일)'],
+      [<>Slack Technologies, LLC (<a href="mailto:privacy@slack.com">privacy@slack.com</a>)</>, '미국', '문의/건의 글의 작성자 이름·제목·내용, 가입(신청)자 이름·이메일·회원 구분', '운영진 알림 전달', '운영진 삭제 또는 Slack 워크스페이스 보관 기간까지'],
+    ]} />
+    <p>국외 이전은 「개인정보 보호법」 제28조의8 등 관련 법령에서 정한 요건을 충족하는 경우에만 이루어져요.</p>
+    <p>국외 이전을 원하지 않으면 탈퇴해서 이용을 중단할 수 있어요(탈퇴 후에는 새로 수집되지 않아요). 문의/건의 글이 Slack으로 전달되는 것을 원하지 않으면 게시판 대신 이메일로 문의할 수 있어요. 다만 호스팅과 데이터베이스 이전은 서비스 제공에 꼭 필요해서, 거부하면 서비스를 이용할 수 없어요.</p>
+
+    <h2>6. 개인정보의 파기 절차 및 방법</h2>
+    <ul>
+      <li>탈퇴 시 프로필, 사진, 실명, 이메일, 구글 연결 정보, 로그인 기록, 스크랩, 좋아요, 알림 기록을 즉시 파기해요.</li>
+      <li>게시글·댓글은 작성자를 ‘탈퇴한 회원’으로 비식별화하여 보존해요. 보존을 원하지 않는 글은 탈퇴 전에 직접 삭제해야 해요.</li>
+      <li>탈퇴 후에도 이미 수집된 이용 통계·화면 녹화는 2장에 명시된 보유 기간이 지나야 파기돼요.</li>
+      <li>이용 정지된 계정의 정보는 정지 해제 또는 탈퇴 처리 시까지 보관해요.</li>
+      <li>Slack으로 전달된 문의/가입 알림은 글을 지우거나 탈퇴해도 자동으로 삭제되지 않으며, 삭제를 원하면 이메일로 별도 요청해야 해요.</li>
+      <li>전자적 파일은 복구할 수 없는 방법으로 삭제하며, 종이 형태의 개인정보 기록은 만들지 않아요.</li>
+    </ul>
+
+    <h2>7. 정보주체와 법정대리인의 권리 및 행사 방법</h2>
+    <ul>
+      <li>언제든지 개인정보 열람, 정정·삭제, 처리정지, 동의 철회를 요청할 수 있어요.</li>
+      <li>프로필은 마이페이지 [프로필 수정]에서 직접 수정할 수 있고, 탈퇴도 같은 화면에서 할 수 있어요.</li>
+      <li>그 외 요청은 아래 개인정보 보호책임자 이메일 또는 서비스 내 관리자 문의로 보내 주세요. 확인 후 지체 없이 처리해요.</li>
+      <li>대리인을 통한 요청 시 위임장을 내야 해요.</li>
+    </ul>
+
+    <h2>8. 개인정보의 안전성 확보 조치</h2>
+    <ul>
+      <li>모든 통신 구간을 HTTPS로 암호화해요.</li>
+      <li>비밀번호는 별도로 수집하지 않으며 구글 로그인만 사용해요.</li>
+      <li>개인정보에 접근할 수 있는 관리자를 최소한으로 지정하고 권한을 나눠 관리해요.</li>
+      <li>프로필 사진은 로그인해 프로필을 등록한 회원에게만 보여요.</li>
+    </ul>
+
+    <h2>9. 쿠키 및 자동 수집 장치의 운영</h2>
+    <ul>
+      <li>로그인 상태 유지를 위해 세션 쿠키(최대 30일)를 사용해요. 이 쿠키를 막으면 로그인할 수 없어요.</li>
+      <li>이용 통계 분석(Google Analytics 4, Amplitude, Microsoft Clarity)을 위해 쿠키 및 브라우저 저장소를 사용해요. 현재 서비스 안에서 이 쿠키를 따로 끌 수 있는 설정은 제공하지 않아요.</li>
+      <li>브라우저에서 쿠키·사이트 데이터를 삭제하면 저장된 값이 삭제되지만, 다시 접속하면 새로 만들어져요.</li>
+    </ul>
+
+    <h2>10. 개인정보 보호책임자 및 문의처</h2>
+    <ul>
+      <li>개인정보 보호책임자: 이하람, 이도아</li>
+      <li>이메일: <Mail /></li>
+      <li>로그인한 회원은 서비스 내 <Ask />로도 보낼 수 있어요.</li>
+    </ul>
+
+    <h2>11. 권익침해 구제 방법</h2>
+    <ul>
+      <li>개인정보침해신고센터: 국번 없이 118 (<Out href="https://privacy.kisa.or.kr">privacy.kisa.or.kr</Out>)</li>
+      <li>개인정보분쟁조정위원회: 1833-6972 (<Out href="https://www.kopico.go.kr">www.kopico.go.kr</Out>)</li>
+      <li>대검찰청: 국번 없이 1301 (<Out href="https://www.spo.go.kr">www.spo.go.kr</Out>)</li>
+      <li>경찰청: 국번 없이 182 (<Out href="https://ecrm.police.go.kr">ecrm.police.go.kr</Out>)</li>
+    </ul>
+
+    <h2>12. 개인정보처리방침의 변경</h2>
+    <p>이 개인정보처리방침은 관련 법령과 서비스 운영 정책에 따라 바뀔 수 있어요. 바뀌면 시행 7일 전에 게시판 공지로 알리고, 이용자 권리에 중요한 영향을 주는 변경은 30일 전에 알려요.</p>
+    <ul>
+      <li>개인정보처리방침 시행일: 2026년 12월 22일</li>
+      <li>이전 개인정보처리방침: 2026년 12월 21일 버전</li>
+    </ul>
+  </Legal>
+)
+
+export const PrivacyArchive20261221 = () => (
+  <Legal title="개인정보 처리방침 (2026년 12월 21일 버전)" dates={{ notice: '2026년 12월 21일', effective: '2026년 12월 21일' }}>
+    <p>아하(이하 '서비스')는 「개인정보 보호법」 제30조에 따라 이용자의 개인정보를 어떻게 처리하고 보호하는지 알리고, 관련 문의를 빠르게 처리하기 위해 이 처리방침을 공개해요.</p>
 
     <h2>1. 수집하는 개인정보와 이용 목적, 보관 기간</h2>
     <Table head={['언제', '구분', '항목', '이용 목적', '보관 기간']} rows={[
@@ -139,7 +306,7 @@ export const Privacy = () => (
 )
 
 export const Terms = () => (
-  <Legal title="이용약관">
+  <Legal title="이용약관" dates={{ notice: '2026년 12월 21일', effective: '2026년 12월 21일' }}>
     <h2>제1조 목적</h2>
     <p>이 약관은 아하(이하 ‘서비스’)를 이용하는 데 필요한 서비스와 회원 사이의 약속을 정해요. 서비스는 SeSAC 핀테크 기획자 과정의 수강생, 강사, 매니저가 서로 교류하고 채용·업계 소식을 나누는 무료 커뮤니티예요.</p>
 
