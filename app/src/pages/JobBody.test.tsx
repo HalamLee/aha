@@ -46,6 +46,23 @@ describe('원문 본문 표시', () => {
     expect(many!.querySelectorAll('li')).toHaveLength(7)
   })
 
+  it('원문이 길어 일부만 실은 소식은 앞 5,000자와 말줄임표, 원문 보기 안내를 보여 줘요', () => {
+    const long = `${'가'.repeat(6000)}\n[원문 일부만 실음]`
+    const html = renderToStaticMarkup(<NewsArticle n={{ ...db.news[0]!, platform: 'geeknews' as never, url: 'https://example.com/long', content: long }} preview />)
+    const el = body(html)
+    expect(el.textContent).toContain(`${'가'.repeat(5000)}…`)
+    expect(el.textContent).not.toContain('가'.repeat(5001))
+    expect(el.textContent).not.toContain('[원문 일부만 실음]')
+    expect(el.textContent).toContain('원문이 길어 앞부분만 보여 드려요')
+    expect(el.querySelector('.news-long a')?.getAttribute('href')).toBe('https://example.com/long')
+  })
+
+  it('일부만 실은 표시가 없는 긴 소식은 안내 없이 그대로 보여 줘요', () => {
+    const el = body(renderToStaticMarkup(<NewsArticle n={{ ...db.news[0]!, platform: 'geeknews' as never, content: '가'.repeat(6000) }} preview />))
+    expect(el.textContent).toContain('가'.repeat(6000))
+    expect(el.querySelector('.news-long')).toBeNull()
+  })
+
   it('링크 모음 소식은 카드를 접지 않고 한 묶음으로 다 보여 줘요', () => {
     const links = Array.from({ length: 9 }, (_, i) => `- 기사 ${i + 1}\nhttps://example.com/${i + 1}`).join('\n\n')
     const el = body(renderToStaticMarkup(<NewsArticle n={{ ...db.news[0]!, platform: 'newsletter' as never, content: `총 9개의 아티클\n\n${links}` }} preview />))

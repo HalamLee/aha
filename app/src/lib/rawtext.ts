@@ -16,6 +16,19 @@ export function clipRaw(text: string, limit: number): string | null {
   return /\s/.test(chars[limit]) ? head : head.replace(/https?:\/\/\S*$/, '')
 }
 
+/** 원문이 서버 한도(20,000자)를 넘어 앞부분만 저장한 글의 마지막 줄 표시 */
+export const LONG_MARK = '[원문 일부만 실음]'
+/** 이런 글에서 화면에 보여 줄 앞부분 글자 수 */
+export const LONG_SHOW = 5000
+
+/** 마지막 줄이 LONG_MARK이면 앞 LONG_SHOW자만 남기고 말줄임표를 붙여요. 표시가 없으면 그대로 돌려줘요 */
+export function splitLong(content: string): { text: string; long: boolean } {
+  const lines = content.trimEnd().split('\n')
+  if (lines.at(-1)?.trim() !== LONG_MARK) return { text: content, long: false }
+  const body = lines.slice(0, -1).join('\n')
+  return { text: `${(clipRaw(body, LONG_SHOW) ?? body).trimEnd()}…`, long: true }
+}
+
 /** 사진 설명·글쓴이·저작권 줄(본문보다 작게 보여요) */
 export const CREDIT = /^(?:by\.? |ⓒ|©|\[사진[:：]|\(사진[=:：]|게티이미지)|\[사진[:：][^\]]*\]$|\S 제공$/i
 /** 빈 줄 사이에 홀로 선 짧은 줄을 작은 소제목으로 올려요. 문장 부호로 끝나거나 문장이 섞인 줄, [ 로 여는 줄, 주소·메일·사진 설명은 빼요 */
