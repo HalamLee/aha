@@ -102,14 +102,18 @@ export function memberList(db: Db, meId?: string): User[] {
 const dayMs = 86_400_000
 const isLive = (j: Job) => !j.hidden && !j.deletedAt
 
+/** 채용공고 정렬 기준: 마감 임박순(기본) 또는 최신 업로드순. 사용자·관리자 화면에서 같이 써요(AHA-23) */
+export type JobSortMode = 'deadline' | 'latest'
+
 /** JOB-01 정렬: 마감 안 된 것(핀테크 먼저 → 최근 등록) → 마감(최신 마감일 순). 마감 30일 지난 건 빼요 */
-export function jobList(db: Db) {
+export function jobList(db: Db, sort: JobSortMode = 'deadline') {
   const live = db.jobs.filter(isLive).map((j) => ({ job: j, dl: deadlineOf(j.deadline, j.recruitClosed) }))
+  const byLatest = (a: typeof live[number], b: typeof live[number]) => b.job.postedAt.localeCompare(a.job.postedAt)
   const open = live.filter((x) => !x.dl.closed)
-    // 마감 임박순(상시 채용은 맨 뒤), 같은 날이면 최근 올라온 공고 먼저
-    .sort((a, b) => a.dl.days - b.dl.days || b.job.postedAt.localeCompare(a.job.postedAt))
+    // 마감 임박순(상시 채용은 맨 뒤), 같은 날이면 최근 올라온 공고 먼저. 최신 업로드순은 올라온 순서만 봐요
+    .sort(sort === 'latest' ? byLatest : (a, b) => a.dl.days - b.dl.days || byLatest(a, b))
   const closed = live.filter((x) => x.dl.closed && (!x.job.deadline || Date.now() - new Date(x.job.deadline).getTime() < 30 * dayMs))
-    .sort((a, b) => (b.job.deadline ?? '').localeCompare(a.job.deadline ?? ''))
+    .sort(sort === 'latest' ? byLatest : (a, b) => (b.job.deadline ?? '').localeCompare(a.job.deadline ?? ''))
   return { open, closed }
 }
 

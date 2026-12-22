@@ -14,7 +14,7 @@ import { careerName, employmentTag, DOMAINS, jobDomainName, jobRoleName, type Jo
 import { newsDate, stampTime, withinHours } from '../lib/time'
 import { navigate, replace, replaceQuery, useRoute, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { isScrapped, jobList, newsList } from '../store/selectors'
+import { isScrapped, jobList, newsList, type JobSortMode } from '../store/selectors'
 
 // SCR-JOB-01 채용 (JOB-01, P1: JOB-02 필터 · MY-03 스크랩) · SCR-NEWS-01 소식 (NEWS-01, P1: 분류 탭)
 
@@ -129,6 +129,9 @@ const JOB_TABS: [JobTab, string, string][] = [
   ['closed', '마감된 공고', '마감된 공고가 아직 없어요'],
 ]
 
+// AHA-23: 채용공고 정렬(마감 임박순이 기본, 주소의 sort에 남겨요)
+const JOB_SORTS: [JobSortMode, string][] = [['deadline', '마감 임박순'], ['latest', '최신 업로드순']]
+
 export function Jobs() {
   const { db } = useStore()
   const view = useListView('jobs')
@@ -143,8 +146,9 @@ export function Jobs() {
   const [seen, setSeen] = useState(q)
   if (q !== seen) { setSeen(q); setText(q) }
   const term = text.trim().length >= 2 ? text.trim().toLowerCase() : '' // 게시판 검색과 같이 두 글자부터
+  const sort: JobSortMode = query.get('sort') === 'latest' ? 'latest' : 'deadline'
 
-  const { open, closed } = jobList(db)
+  const { open, closed } = jobList(db, sort)
   const pick = ({ job }: { job: Job }) =>
     (!domains.length || domains.includes(job.domain)) && (!careers.length || careers.includes(careerGroup(job.career))) &&
     (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))
@@ -162,12 +166,12 @@ export function Jobs() {
   const pages = Math.max(1, Math.ceil(all.length / size))
   const cur = Math.min(Math.max(1, Number(query.get('page')) || 1), pages)
   const shown = all.slice((cur - 1) * size, cur * size)
-  const to = (p: number, next: { tab?: JobTab; domain?: string[]; career?: string[]; q?: string } = {}) => {
-    const v = { tab, domain: domains, career: careers, q: text, ...next }
+  const to = (p: number, next: { tab?: JobTab; domain?: string[]; career?: string[]; q?: string; sort?: JobSortMode } = {}) => {
+    const v = { tab, domain: domains, career: careers, q: text, sort, ...next }
     const qs = [
       v.tab === 'deadline' ? '' : `tab=${v.tab}`,
       v.domain.length ? `domain=${v.domain.join(',')}` : '', v.career.length ? `career=${v.career.join(',')}` : '',
-      v.q.trim() ? `q=${encodeURIComponent(v.q)}` : '', p > 1 ? `page=${p}` : '',
+      v.q.trim() ? `q=${encodeURIComponent(v.q)}` : '', v.sort === 'latest' ? 'sort=latest' : '', p > 1 ? `page=${p}` : '',
     ].filter(Boolean).join('&')
     return `/jobs${qs ? `?${qs}` : ''}`
   }
@@ -194,7 +198,15 @@ export function Jobs() {
     <div className="container page">
       <div className="page-head">
         <div><h1>채용공고</h1></div>
-        {open.length + closed.length > 0 && <ViewControls view={view} onChange={() => replace(to(1))} />}
+        {open.length + closed.length > 0 && (
+          <div className="view-controls">
+            <select className="select sel-sm" aria-label="정렬" value={sort}
+              onChange={(e) => replace(to(1, { sort: e.target.value === 'latest' ? 'latest' : 'deadline' }))}>
+              {JOB_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+            </select>
+            <ViewControls view={view} onChange={() => replace(to(1))} />
+          </div>
+        )}
       </div>
       {open.length + closed.length === 0 ? (
         <Empty icon="briefcase" title="곧 공고를 모아 올게요" desc="매일 아침 7시와 11시에 새 공고를 확인해요. 좋은 공고를 보셨다면 게시판 ‘정보’에 나눠 주세요."

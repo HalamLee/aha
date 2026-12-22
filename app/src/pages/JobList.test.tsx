@@ -241,6 +241,33 @@ describe('마감일 있는 공고 / 상시 채용 / 마감된 공고 탭', () =>
   })
 })
 
+describe('정렬', () => {
+  // AHA-23: 사용자 화면에 최신 업로드순 정렬을 추가해요. 기본은 마감 임박순(JOB-01)이에요
+  const jobs = [
+    job('a', { deadline: '2099-06-01', postedAt: '2026-12-01T09:00:00+09:00' }),
+    job('b', { deadline: '2099-12-01', postedAt: '2026-12-20T09:00:00+09:00' }),
+    job('c', { deadline: '2026-12-25', postedAt: '2026-12-10T09:00:00+09:00' }),
+  ]
+  const ordered = () => [...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href')!.split('/').pop())
+  const select = () => box.querySelector<HTMLSelectElement>('select[aria-label="정렬"]')!
+
+  it('기본은 마감 임박순이고, 고르면 최신 업로드순으로 바뀌고 주소에 남아요', async () => {
+    useJobs(jobs)
+    await show(createElement(Jobs))
+    expect(select().value).toBe('deadline')
+    expect(ordered()).toEqual(['c', 'a', 'b'])
+    await settle(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select(), 'latest')
+      select().dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(query().get('sort')).toBe('latest')
+    expect(ordered()).toEqual(['b', 'c', 'a'])
+    await go('/jobs')
+    expect(select().value).toBe('deadline')
+    expect(ordered()).toEqual(['c', 'a', 'b'])
+  })
+})
+
 describe('회사 칸', () => {
   it('목록·상세에 로고나 첫 글자 칸이 없고 회사명만 보여요', async () => {
     useJobs([job('a', { company: '(주)가나' })])

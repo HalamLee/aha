@@ -3,13 +3,13 @@ import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../compone
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
-import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
+import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
 import { track } from '../lib/analytics'
 import { navigate } from '../lib/router'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
-import { displayName, failedSources, authorName, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
+import { displayName, failedSources, authorName, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts, type JobSortMode } from '../store/selectors'
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
 import { LiveGeekNewsActions } from './AdminGeeknews'
@@ -203,17 +203,38 @@ function useRemove() {
   return (apply: () => Promise<void>) => ui.confirm({ title: '삭제할까요?', desc: '목록에서 사라지고 되돌릴 수 없어요. 잠시 내리려면 ‘숨김’을 써 주세요.', ok: '삭제', onOk: () => after(apply(), '삭제했어요') })
 }
 
+// AHA-23: 관리자 화면도 사용자 화면과 같은 두 정렬(마감 임박순·최신 업로드순)을 써요
+const JOB_SORTS: [JobSortMode, string][] = [['latest', '최신 업로드순'], ['deadline', '마감 임박순']]
+
+/** 마감 임박순: 마감 안 된 것(마감일 빠른 순, 상시는 맨 뒤) → 마감된 것(최근 마감 순). 최신 업로드순: 등록 시각 최신 순 */
+function sortJobsAdmin(list: Job[], sort: JobSortMode): Job[] {
+  const byLatest = (a: Job, b: Job) => b.collectedAt.localeCompare(a.collectedAt)
+  if (sort === 'latest') return [...list].sort(byLatest)
+  const withDl = list.map((j) => ({ job: j, dl: deadlineOf(j.deadline, j.recruitClosed) }))
+  const open = withDl.filter((x) => !x.dl.closed).sort((a, b) => a.dl.days - b.dl.days || byLatest(a.job, b.job))
+  const closed = withDl.filter((x) => x.dl.closed).sort((a, b) => (b.job.deadline ?? '').localeCompare(a.job.deadline ?? ''))
+  return [...open, ...closed].map((x) => x.job)
+}
+
 function JobsAdmin() {
   const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
-  const all = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
-  const pg = usePaged(all)
+  const [sort, setSort] = useState<JobSortMode>('latest')
+  const all = sortJobsAdmin(db.jobs.filter((j) => !j.deletedAt), sort)
+  const pg = usePaged(all, sort)
   const rows = pg.items
   const pub = usePublish('job', rows.map((j) => j.id))
   return (
     <>
-      <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
+      <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={
+        <div className="view-controls">
+          <select className="select sel-sm" aria-label="정렬" value={sort} onChange={(e) => setSort(e.target.value === 'deadline' ? 'deadline' : 'latest')}>
+            {JOB_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+          <a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>
+        </div>
+      } />
       <PublishBar pub={pub} />
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
         <thead><tr><PublishHead pub={pub} /><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th>등록 시각</th><th /></tr></thead>
