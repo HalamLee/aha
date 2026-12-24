@@ -126,13 +126,22 @@ export function homeJobs(db: Db) {
 
 const liveNews = (db: Db) => db.news.filter((n) => !n.hidden && !n.deletedAt).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
 
-/** SRC-03: 전체 탭에는 개발 소식과 AI 소식을 각각 최대 3개만 섞어요 */
-export function newsList(db: Db, category: string | null): News[] {
+export type NewsFilter = { q?: string; outlet?: string }
+
+/** 전체 탭은 모든 소식을 발행일 최신순으로, 분류 탭은 그 분류만 보여요. 검색어(두 글자부터, 제목·매체·요약)와 매체(뉴스레터) 이름으로 더 걸러요 */
+export function newsList(db: Db, category: string | null, filter: NewsFilter = {}): News[] {
   const all = liveNews(db)
-  if (category === 'fintech' || category === 'pm' || category === 'dev' || category === 'ai') return all.filter((n) => n.category === category)
-  let dev = 0
-  let ai = 0
-  return all.filter((n) => (n.category === 'dev' ? ++dev <= 3 : n.category === 'ai' ? ++ai <= 3 : true))
+  const byCategory = category === 'fintech' || category === 'pm' || category === 'dev' || category === 'ai' ? all.filter((n) => n.category === category) : all
+  const term = (filter.q ?? '').trim().toLowerCase()
+  const q = term.length >= 2 ? term : ''
+  return byCategory.filter((n) =>
+    (!filter.outlet || n.outlet === filter.outlet) &&
+    (!q || [n.title, n.outlet, n.summary ?? ''].some((t) => t.toLowerCase().includes(q))))
+}
+
+/** 매체(뉴스레터) 필터에 보여 줄 이름들: 지금 보이는 소식의 매체를 한글 먼저 가나다순으로 */
+export function newsOutlets(db: Db): string[] {
+  return [...new Set(liveNews(db).map((n) => n.outlet))].sort((a, b) => a.localeCompare(b, 'ko'))
 }
 
 /** HOME-01: 핀테크 2 · PM 1 · 개발 1, 그 아래는 남은 글을 최신순으로(개수는 화면이 잘라요) */
