@@ -58,7 +58,7 @@ export const JOB_ROLES: [string, string][] = [
   ['ops_planning', '운영 기획'], ['data', '데이터 분석'], ['etc', '기타'],
 ]
 export const CAREERS: [string, string][] = [
-  ['new', '신입'], ['intern', '인턴'], ['any', '경력무관'], ['y1_3', '1~3년'], ['y3_plus', '3년↑'], ['check', '상세확인'],
+  ['new', '신입'], ['intern', '인턴'], ['any', '경력무관'], ['check', '상세확인'],
 ]
 // 채용 지역(SPEC JOB-04). 수집하는 지역만 있어요
 export const JOB_REGIONS: [JobRegion, string][] = [['seoul', '서울'], ['gyeonggi', '경기(판교)']]
@@ -68,7 +68,8 @@ export const jobRegionName = (job: { region?: JobRegion }) => toMap(JOB_REGIONS)
 export const jobRoleName = (c: string) => toMap(JOB_ROLES)[c] ?? c
 /** 카드에 붙일 고용형태 태그. 정규직이거나 모르면 없어요(SPEC JOB-01) */
 export const employmentTag = (e = '') => (e.includes('기간제') ? '계약직' : ['인턴', '계약직', '파견', '프리랜서'].find((k) => e.includes(k)))
-export const careerName = (c: string) => toMap(CAREERS)[c] ?? c
+/** 코드가 아니면 원문 연차(6년↑)를 그대로 보여 줘요. 예전 구간 코드(y1_3·y3_plus)는 실제 연차를 몰라 상세확인이에요 */
+export const careerName = (c: string) => (c === 'y1_3' || c === 'y3_plus' ? '상세확인' : toMap(CAREERS)[c] ?? c)
 
 export const NEWS_CATEGORY_NAME = { fintech: '핀테크', pm: 'PM', ai: 'AI', dev: '개발' } as const
 // 인프런 스타일: 핀테크 초록 · PM 청록 · 개발 파랑

@@ -81,6 +81,7 @@ describe('migrations/ 001~015', () => {
       '015_news_ai_category.sql',
       '016_post_body_limit.sql',
       '017_job_region.sql',
+      '018_job_career.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,

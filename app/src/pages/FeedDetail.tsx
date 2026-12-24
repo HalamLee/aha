@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
 import { isImageUrl } from '../lib/imageUrls'
+import { isCareerYears } from '../lib/career'
 import { careerName, domainName, isAutoNews, jobPlatformName, jobRoleName, type Job, type JobLink, type News, type NewsBlock } from '../mock'
 import { clipRaw, CREDIT, parseJobText, parseRawText, splitLong } from '../lib/rawtext'
 import { dateOnly, deadlineOf } from '../lib/time'
@@ -48,7 +49,7 @@ const HiddenStrip = () => <p className="doc-closed" role="status"><Icon name="al
 
 /** 채용 이벤트 공통 속성(공고 제목·회사·주소는 보내지 않아요, ANALYTICS 4.4) */
 export const jobProps = (job: Job) => ({
-  job_id: job.id, job_role: job.role, career_level: job.career, job_domain: job.domain,
+  job_id: job.id, job_role: job.role, career_level: isCareerYears(job.career) ? 'exp' : job.career, job_domain: job.domain,
   is_closed: deadlineOf(job.deadline, job.recruitClosed).closed, job_platform: job.platform,
 })
 

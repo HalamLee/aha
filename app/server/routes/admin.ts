@@ -17,6 +17,7 @@ import type {
   Tone,
   UserResponse,
 } from '../../src/live/contract.js';
+import { normalizeCareer } from '../../src/lib/career.js';
 import { IMAGE_MAX, isImageUrl } from '../../src/lib/imageUrls.js';
 import { cleanInsight, hasHiddenChar, INSIGHT_MAX } from '../../src/lib/textRules.js';
 import { UNIQUE_VIOLATION } from '../errorCode.js';
@@ -172,7 +173,7 @@ const jobColumns = (v: JobInputParsed) => [
   v.title,
   v.url,
   v.role ?? '',
-  v.career ?? '',
+  normalizeCareer(v.career),
   v.domain ?? '',
   v.location ?? '',
   emptyToNull(v.deadline),
