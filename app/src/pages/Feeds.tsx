@@ -15,7 +15,7 @@ import { careerName, employmentTag, DOMAINS, JOB_REGIONS, jobDomainName, jobRegi
 import { newsDate, stampTime, withinHours } from '../lib/time'
 import { navigate, replace, replaceQuery, useRoute, type Route } from '../lib/router'
 import { useStore } from '../store/AppStore'
-import { isScrapped, jobList, newsList, type JobSortMode } from '../store/selectors'
+import { isScrapped, jobList, newsList, newsOutlets, type JobSortMode } from '../store/selectors'
 
 // SCR-JOB-01 채용 (JOB-01, P1: JOB-02 필터 · MY-03 스크랩) · SCR-NEWS-01 소식 (NEWS-01, P1: 분류 탭)
 
@@ -304,24 +304,58 @@ export function News({ route }: { route: Route }) {
   const view = useListView('news')
   const raw = route.query.get('category')
   const cat = NEWS_TABS.some(([c]) => c === raw) ? raw : null
-  const list = newsList(db, cat)
+  // 검색어·매체(뉴스레터)·분류·쪽 번호는 주소에 남겨요(/news?category=ai&q=neon&outlet=GeekNews&page=2)
+  const urlQ = route.query.get('q') ?? ''
+  const outlets = newsOutlets(db)
+  const rawOutlet = route.query.get('outlet') ?? ''
+  const outlet = outlets.includes(rawOutlet) ? rawOutlet : ''
+  // 입력 칸은 자기 값을 따로 가져야 한글 조합이 끊기지 않아요. 주소가 바뀌면(뒤로 가기 등) 맞춰요
+  const [text, setText] = useState(urlQ)
+  const [seen, setSeen] = useState(urlQ)
+  if (urlQ !== seen) { setSeen(urlQ); setText(urlQ) }
+  const base = newsList(db, cat)
+  const list = newsList(db, cat, { q: text, outlet })
   const size = view.table ? view.size : PAGE
   const pages = Math.max(1, Math.ceil(list.length / size))
   const page = Math.min(Math.max(1, Number(route.query.get('page')) || 1), pages)
-  const href = (p: number) => `/news?${new URLSearchParams({ ...(cat ? { category: cat } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`
+  const to = (p: number, o: { category?: string | null; q?: string; outlet?: string } = {}) => {
+    const c = 'category' in o ? o.category : cat
+    const q = (o.q ?? text).trim()
+    const ou = o.outlet ?? outlet
+    const qs = new URLSearchParams({ ...(c ? { category: c } : {}), ...(q ? { q } : {}), ...(ou ? { outlet: ou } : {}), ...(p > 1 ? { page: String(p) } : {}) }).toString()
+    return qs ? `/news?${qs}` : '/news'
+  }
+  const href = (p: number) => to(p)
   const shown = list.slice((page - 1) * size, page * size)
+  // 검색·필터를 바꾸면 1쪽으로. 뒤로 가기 기록은 늘리지 않아요
+  const search = (v: string) => { setText(v); replaceQuery(to(1, { q: v })) }
+  const pickOutlet = (v: string) => replace(to(1, { outlet: v }))
+  const clear = () => { setText(''); replace(to(1, { q: '', outlet: '' })) }
 
   return (
     <div className="container page">
       <div className="page-head">
         <div><h1>소식</h1></div>
-        {list.length > 0 && <ViewControls view={view} onChange={() => replace(href(1).slice(1).replace(/\?$/, ''))} />}
+        {base.length > 0 && <ViewControls view={view} onChange={() => replace(href(1).slice(1).replace(/\?$/, ''))} />}
       </div>
       <nav className="tabs" aria-label="분류" style={{ marginBottom: 20 }}>
-        {NEWS_TABS.map(([c, n]) => <a key={n} href={c ? `/news?category=${c}` : '/news'} aria-current={cat === c ? 'page' : undefined}
+        {NEWS_TABS.map(([c, n]) => <a key={n} href={to(1, { category: c })} aria-current={cat === c ? 'page' : undefined}
           onClick={() => { if (c !== cat) track('news_category_select', { news_category: c ?? 'all' }) }}>{n}</a>)}
       </nav>
-      {list.length === 0 ? <Empty icon="news" title="곧 소식을 모아 올게요" desc="좋은 글을 발견하면 게시판 ‘정보’에 먼저 나눠 주세요." /> : (
+      {base.length > 0 && (
+        <>
+          <SearchBox label="소식 제목·매체 검색" placeholder="제목·뉴스레터로 찾기" value={text} onChange={search} />
+          <div style={{ marginBottom: 16 }}>
+            <select className="select sel-sm" aria-label="뉴스레터·매체" value={outlet} onChange={(e) => pickOutlet(e.target.value)}>
+              <option value="">뉴스레터·매체 전체</option>
+              {outlets.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+          </div>
+        </>
+      )}
+      {base.length === 0 ? <Empty icon="news" title="곧 소식을 모아 올게요" desc="좋은 글을 발견하면 게시판 ‘정보’에 먼저 나눠 주세요." />
+        : list.length === 0 ? <Empty icon="search" title="검색 결과가 없어요" desc="검색어나 뉴스레터 선택을 바꿔 보세요."
+          action={<button className="btn btn-secondary btn-sm" onClick={clear}>검색 지우기</button>} /> : (
         <>
           {view.table ? <NewsTable list={shown} /> : <div className="info-list two">
             {shown.map((n) => (
