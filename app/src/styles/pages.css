@@ -300,6 +300,7 @@
 .quick-links .icon { color: var(--lime-700); }
 .quick-links span { margin-left: auto; font-size: var(--text-sm); color: var(--color-text-muted); font-weight: 400; }
 .src-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 600; background: var(--gray-100); color: var(--gray-800); white-space: nowrap; }
+.src-pill.no-insight { margin-left: 4px; background: var(--amber-50, #fff7e0); color: var(--amber-700, #8a5a00); }
 .src-pill.manual { background: var(--sky-50); color: var(--sky-700); }
 tr.row-click { cursor: pointer; }
 tr.row-click:hover td { background: var(--gray-50); }
