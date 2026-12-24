@@ -80,11 +80,11 @@ it('기록이 없으면 바로 읽을 수 있다고 알려 줘요', async () => 
 it('운영계로 게시하기는 운영에 없는 글을 보여 주고, 고른 글만 올려요', async () => {
   vi.stubEnv('VITE_APP_ENV', 'preview')
   const items = [
-    { id: 'a1', title: '첫 글', url: 'https://news.hada.io/topic?id=1', publishedAt: '2026-12-20T05:00:00Z' },
-    { id: 'b2', title: '둘째 글', url: 'https://news.hada.io/topic?id=2', publishedAt: '2026-12-20T04:00:00Z' },
+    { id: 'a1', title: '첫 글', url: 'https://news.hada.io/topic?id=1', publishedAt: '2026-12-20T05:00:00Z', platform: 'geeknews' },
+    { id: 'b2', title: '둘째 글', url: 'https://yozm.wishket.com/magazine/detail/2', publishedAt: '2026-12-20T04:00:00Z', platform: 'yozm' },
   ]
   const fetchMock = vi.fn().mockImplementation(async (url: string) =>
-    url.endsWith('/publishable') ? json(200, { items }) : json(200, { inserted: 1, skipped: 0 }))
+    url.endsWith('/publishable') ? json(200, { items }) : json(200, { inserted: 1, skipped: 0, failed: 0 }))
   vi.stubGlobal('fetch', fetchMock)
   await render()
   await click(button('운영계로 게시하기'))
@@ -92,14 +92,81 @@ it('운영계로 게시하기는 운영에 없는 글을 보여 주고, 고른 �
   expect(text()).toContain('첫 글')
   expect(text()).toContain('둘째 글')
   expect(text()).toMatch(/26\.12\.20 \d{2}:\d{2}/) // 날짜 옆에 시각도 보여요
+  expect(text()).toContain('요즘IT') // 출처를 구분해 보여요
+  expect(text()).toContain('GeekNews')
   const boxes = [...document.querySelectorAll<HTMLInputElement>('.publish-list input[type=checkbox]')]
   expect(boxes.every((b) => b.checked)).toBe(true)
   await click(boxes[1]!) // 둘째 글은 빼요
   await click(button('선택한 1건 게시'))
   await flush()
-  const publish = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/publish'))!
+  const publish = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/publish/news'))!
   expect(JSON.parse(publish[1].body)).toEqual({ ids: ['a1'] })
   expect(text()).toContain('운영계에 1건을 게시했어요')
+})
+
+it('인사이트가 없는 글에는 "인사이트 없음" 표시가 붙어요', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'preview')
+  const items = [
+    { id: 'a1', title: '인사이트 있는 글', url: 'https://yozm.wishket.com/magazine/detail/1', publishedAt: '2026-12-20T05:00:00Z', platform: 'yozm', hasInsight: true },
+    { id: 'b2', title: '인사이트 없는 글', url: 'https://yozm.wishket.com/magazine/detail/2', publishedAt: '2026-12-20T04:00:00Z', platform: 'yozm', hasInsight: false },
+  ]
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(200, { items })))
+  await render()
+  await click(button('운영계로 게시하기'))
+  await flush()
+  const rows = [...document.querySelectorAll('.publish-list li')]
+  expect(rows.map((r) => r.textContent?.includes('인사이트 없음'))).toEqual([false, true])
+})
+
+const manyItems = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `n${i}`, title: `글 ${i}`, url: `https://news.hada.io/topic?id=${i}`, publishedAt: '2026-12-20T05:00:00Z', platform: i % 2 ? 'yozm' : 'geeknews' }))
+const sentSizes = (fetchMock: ReturnType<typeof vi.fn>) =>
+  fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/publish/news')).map(([, init]) => JSON.parse(String(init.body)).ids.length)
+
+it('서버가 한 번에 받는 20건보다 많이 골라도 20건씩 나눠 올리고 합쳐서 알려 줘요', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'preview')
+  const items = manyItems(55)
+  const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) =>
+    String(url).endsWith('/publishable') ? json(200, { items }) : json(200, { inserted: JSON.parse(String(init?.body)).ids.length, skipped: 0, failed: 0 }))
+  vi.stubGlobal('fetch', fetchMock)
+  await render()
+  await click(button('운영계로 게시하기'))
+  await flush()
+  await click(button('선택한 55건 게시'))
+  await flush(); await flush(); await flush(); await flush()
+  expect(sentSizes(fetchMock)).toEqual([20, 20, 15])
+  expect(text()).toContain('운영계에 55건을 게시했어요')
+})
+
+it('둘째 묶음이 실패하면 어디까지 올렸는지 알려 줘요', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'preview')
+  const items = manyItems(55)
+  let sent = 0
+  const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+    if (!String(url).endsWith('/publish/news')) return String(url).endsWith('/publishable') ? json(200, { items }) : json(200, { lastRunAt: null, availableAt: null })
+    sent += 1
+    return sent === 1 ? json(200, { inserted: JSON.parse(String(init?.body)).ids.length, skipped: 0, failed: 0 }) : json(503, { error: { code: 'db_unavailable', message: 'x' } })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  await render()
+  await click(button('운영계로 게시하기'))
+  await flush()
+  await click(button('선택한 55건 게시'))
+  await flush(); await flush(); await flush()
+  expect(text()).toContain('20건을 게시한 뒤 멈췄어요')
+})
+
+it('운영이 받지 않은 글이 있으면 건수를 함께 알려 줘요', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'preview')
+  const items = manyItems(2)
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) =>
+    String(url).endsWith('/publishable') ? json(200, { items }) : json(200, { inserted: 1, skipped: 0, failed: 1 })))
+  await render()
+  await click(button('운영계로 게시하기'))
+  await flush()
+  await click(button('선택한 2건 게시'))
+  await flush(); await flush()
+  expect(text()).toContain('운영계에 1건을 게시했어요')
+  expect(text()).toContain('운영이 받지 않은 1건')
 })
 
 it('올릴 새 글이 없으면 그렇게 알려 줘요', async () => {

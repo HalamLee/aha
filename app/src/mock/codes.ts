@@ -88,6 +88,9 @@ export const jobPlatformName = platformName(JOB_PLATFORMS)
 export const newsPlatformName = platformName(NEWS_PLATFORMS)
 /** 공식 피드로 자동 수집하는 소식 출처. 숨기기·인사이트만 되고 직접 고르거나 수정·삭제는 못 해요 */
 export const isAutoNews = (platform: string): boolean => platform === 'geeknews' || platform === 'yozm'
+/** 자동 수집 글인데 인사이트가 비어 있나요? 관리자 화면에서만 표시해요. */
+export const lacksInsight = (n: { platform: string; insight?: string; noInsight?: boolean }): boolean =>
+  isAutoNews(n.platform) && (n.noInsight ?? !n.insight?.trim())
 
 // 거주 지역: 시/도 → 구·시·군 (프로토타입용 고정 목록, 일부 시/도는 대표 지역만)
 export const REGIONS: Record<string, string[]> = {

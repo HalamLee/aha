@@ -182,3 +182,14 @@ it('관리자 채용공고 목록: 최신 업로드순이 기본이고, 마감 �
   })
   expect(companies()).toEqual(['임박', '오래된', '최신'])
 })
+
+it('소식 관리에서 인사이트가 없는 자동 수집 글에만 "인사이트 없음" 표시가 붙어요', async () => {
+  const db = createSeed()
+  const base = db.news[0]!
+  const auto = (id: string, platform: 'geeknews' | 'yozm', insight?: string) => ({ ...base, id, platform, title: `자동 ${id}`, hidden: false, deletedAt: undefined, insight })
+  db.news = [auto('y-none', 'yozm'), auto('y-done', 'yozm', '인사이트'), auto('g-blank', 'geeknews', '  '), { ...base, id: 'web-none', platform: 'web', title: '직접 쓴 글', insight: undefined, deletedAt: undefined }]
+  localStorage.setItem('aha-prototype:v1', JSON.stringify({ db, userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))
+  await open('/admin/news')
+  const marked = (id: string) => box.querySelector(`a[href="/news/${id}"]`)!.closest('tr')!.textContent!.includes('인사이트 없음')
+  expect(['y-none', 'y-done', 'g-blank', 'web-none'].map(marked)).toEqual([true, false, true, false])
+})

@@ -20,8 +20,8 @@ const CANDIDATE_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const publishSchema = z.strictObject({ ids: z.array(z.string().regex(UUID)).min(1).max(MAX_ITEMS) });
 
-interface Row { id: string; title: string; url_key: string; published_at: Date; external_id: string | null; category?: string }
-const candidate = (r: Row): GeekNewsCandidate => ({ id: r.id, title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString() });
+interface Row { id: string; platform?: 'geeknews' | 'yozm'; title: string; url_key: string; published_at: Date; external_id: string | null; category?: string; insight?: string | null }
+const candidate = (r: Row): GeekNewsCandidate => ({ id: r.id, title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), platform: r.platform === 'yozm' ? 'yozm' : 'geeknews', hasInsight: !!r.insight?.trim() });
 
 export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: RouteDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -68,9 +68,10 @@ export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: 
   app.get('/geeknews/publishable', async (c) => {
     if (!publishSecret?.trim()) return fail(c, 503, 'db_unavailable', 'publish secret is not configured');
     const { rows } = await pool.query<Row>(
-      `select id, title, url_key, published_at, external_id from news
-       where platform = 'geeknews' and deleted_at is null and not hidden
+      `select id, platform, title, url_key, published_at, external_id, insight from news
+       where platform = any($1::text[]) and deleted_at is null and not hidden
        order by published_at desc limit ${CANDIDATE_LIMIT}`,
+      [AUTO_PLATFORMS],
     );
     try {
       const existing = new Set((await callProduction<CheckResult>(publishSecret, { action: 'check', urlKeys: rows.map((r) => r.url_key) }, fetchImpl)).existing);

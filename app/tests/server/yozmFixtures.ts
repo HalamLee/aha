@@ -13,7 +13,7 @@ export const bothFeeds = (geekXml: string, yozmIds: string[] = ['4119'], page: (
   vi.fn<typeof fetch>().mockImplementation(async (input) => {
     const url = String(input);
     if (url.startsWith('https://news.hada.io/')) return new Response(geekXml);
-    if (url === 'https://yozm.wishket.com/magazine/feed/') return new Response(yozmFeed(...yozmIds));
+    if (url.startsWith('https://yozm.wishket.com/magazine/feed/')) return new Response(yozmFeed(...yozmIds));
     const detail = /detail\/(\d+)/.exec(url)?.[1];
     if (detail) { const r = page(detail); return typeof r === 'string' ? new Response(r) : r; }
     return new Response('not found', { status: 404 });

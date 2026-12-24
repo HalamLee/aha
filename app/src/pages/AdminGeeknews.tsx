@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Dialog, useUi } from '../components/Ui'
 import { api, ApiError } from '../live/api'
-import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus, GeekNewsPublishableResponse, GeekNewsPublishResponse } from '../live/contract'
+import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus, GeekNewsPublishableResponse, PublishResponse } from '../live/contract'
 import { stampTime } from '../lib/time'
 
 // 실제 모드(live)의 GeekNews 지금 읽기 · 운영계 게시. 운영(aha-sesac)은 직접 읽지 않고, 개발계에서 읽어 운영으로 게시해요.
@@ -10,6 +10,7 @@ const DEV_ADMIN_URL = 'https://aha-sesac-dev.vercel.app/admin'
 /** 개발계 배포인지(VITE_APP_ENV=preview). 운영에는 이 값이 없어요. */
 /** 요즘IT는 글마다 5초 간격으로 읽어서 한 번에 1분 가까이 걸려요. 공통 제한(20초)보다 길게 기다려요 */
 const COLLECT_TIMEOUT_MS = 120_000
+const SEND_MAX = 20 // 서버가 게시 한 번에 받는 개수(server/routes/adminPublish.ts의 PUBLISH_MAX)
 export const isDevEnv = () => import.meta.env.VITE_APP_ENV === 'preview'
 
 export const PROD_NOTICE = "운영계에서는 GeekNews를 직접 읽지 않아요. 개발계 관리자에서 '지금 읽기' 후 '운영계로 게시하기'를 눌러 주세요."
@@ -98,12 +99,18 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
   const publish = async () => {
     if (!picked.size || sending) return
     setSending(true)
+    const ids = [...picked]
+    const sum: PublishResponse = { inserted: 0, skipped: 0, failed: 0 }
     try {
-      const r = await api<GeekNewsPublishResponse>('POST', '/api/admin/geeknews/publish', { ids: [...picked] })
-      ui.toast(`운영계에 ${r.inserted}건을 게시했어요${r.skipped ? ` (이미 있던 ${r.skipped}건은 건너뜀)` : ''}`)
+      for (let i = 0; i < ids.length; i += SEND_MAX) {
+        const r = await api<PublishResponse>('POST', '/api/admin/publish/news', { ids: ids.slice(i, i + SEND_MAX) })
+        sum.inserted += r.inserted; sum.skipped += r.skipped; sum.failed += r.failed
+      }
+      const extra = [sum.skipped ? `이미 있던 ${sum.skipped}건은 건너뜀` : '', sum.failed ? `운영이 받지 않은 ${sum.failed}건` : ''].filter(Boolean).join(', ')
+      ui.toast(`운영계에 ${sum.inserted}건을 게시했어요${extra ? ` (${extra})` : ''}`)
       onClose()
     } catch {
-      ui.toast('운영계에 게시하지 못했어요. 잠시 뒤에 다시 시도해 주세요')
+      ui.toast(sum.inserted ? `${sum.inserted}건을 게시한 뒤 멈췄어요. 잠시 뒤에 다시 시도해 주세요` : '운영계에 게시하지 못했어요. 잠시 뒤에 다시 시도해 주세요')
       setSending(false)
     }
   }
@@ -116,11 +123,12 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
       {items !== null && items.length === 0 && <p>운영계에 올릴 새 글이 없어요.</p>}
       {items !== null && items.length > 0 && (
         <>
-          <p className="help">운영계에 아직 없는 GeekNews 글이에요. 올릴 글을 골라 주세요. ({picked.size}/{items.length}건 선택)</p>
+          <p className="help">운영계에 아직 없는 GeekNews·요즘IT 글이에요. 올릴 글을 골라 주세요. ({picked.size}/{items.length}건 선택)</p>
           <ul className="publish-list">{items.map((i) => (
             <li key={i.id}>
               <label>
                 <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
+                <span className="src-pill">{i.platform === 'yozm' ? '요즘IT' : 'GeekNews'}</span>{!i.hasInsight && <span className="src-pill no-insight">인사이트 없음</span>}
                 <span className="t">{i.title}</span>
                 <span className="muted">{stampTime(i.publishedAt)}</span>
               </label>
