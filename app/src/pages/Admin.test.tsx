@@ -151,3 +151,25 @@ it.each([['/admin/jobs', '/jobs/'], ['/admin/news', '/news/']])('%s 목록: 제�
   await settle(async () => { row.cells[row.cells.length - 3]!.click() })
   expect(window.location.pathname).toBe(link.getAttribute('href'))
 })
+
+// AHA-23: 채용공고 관리 목록도 수강생 화면과 같은 정렬(최신 업로드순 기본, 마감 임박순)을 골라 볼 수 있어요
+it('관리자 채용공고 목록: 최신 업로드순이 기본이고, 마감 임박순으로 바꿀 수 있어요', async () => {
+  const db = createSeed()
+  const base = db.jobs.find((j) => !j.deletedAt)!
+  db.jobs = [
+    { ...base, id: 'old', company: '오래된', collectedAt: '2026-12-01T09:00:00+09:00', deadline: '2099-06-01', recruitClosed: false },
+    { ...base, id: 'new', company: '최신', collectedAt: '2026-12-20T09:00:00+09:00', deadline: '2099-12-01', recruitClosed: false },
+    { ...base, id: 'soon', company: '임박', collectedAt: '2026-12-10T09:00:00+09:00', deadline: '2026-12-25', recruitClosed: false },
+  ]
+  localStorage.setItem('aha-prototype:v1', JSON.stringify({ db, userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))
+  await open('/admin/jobs')
+  const companies = () => [...box.querySelectorAll<HTMLTableRowElement>('tbody tr.row-click')].map((r) => r.cells[0]!.textContent)
+  expect(companies()).toEqual(['최신', '임박', '오래된'])
+  const select = box.querySelector<HTMLSelectElement>('select[aria-label="정렬"]')!
+  expect(select.value).toBe('latest')
+  await settle(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'deadline')
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(companies()).toEqual(['임박', '오래된', '최신'])
+})
