@@ -3,7 +3,7 @@ import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../compone
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
-import { isAutoNews, jobPlatformName, jobRegionName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
+import { isAutoNews, jobPlatformName, lacksInsight, jobRegionName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
 import { track } from '../lib/analytics'
 import { navigate } from '../lib/router'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
@@ -157,7 +157,7 @@ function Collect() {
         <h2>GeekNews·요즘IT 자동 수집</h2>
         <div className="collect-bar">
           {mode === 'live'
-            ? <p>GeekNews와 요즘IT는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 GeekNews는 <b>운영계로 게시하기</b>, 요즘IT는 소식 관리의 <b>운영에 게시</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
+            ? <p>GeekNews와 요즘IT는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 <b>운영계로 게시하기</b>로 GeekNews와 요즘IT를 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
             : <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>}
           {mode === 'live'
             ? <LiveGeekNewsActions />
@@ -285,7 +285,7 @@ function NewsAdmin() {
             <PublishCheck pub={pub} id={n.id} />
             <td className="t"><a href={`/news/${n.id}`}>{n.title}</a></td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
             <td>{stampTime(n.publishedAt)}</td>
-            <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
+            <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span>{lacksInsight(n) && <span className="src-pill no-insight">인사이트 없음</span>}</td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
             <PublishCell pub={pub} id={n.id} />
             <td style={{ whiteSpace: 'nowrap' }}>
