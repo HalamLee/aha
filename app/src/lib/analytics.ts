@@ -47,7 +47,7 @@ const EVENT_PROPS: ReadonlySet<string> = new Set([
   // 4.4 스크랩·채용·소식·홈
   'target_id', 'job_id', 'job_role', 'career_level', 'job_domain', 'is_closed', 'has_body', 'job_platform', 'link_platform',
   'click_location', 'news_id', 'news_category', 'news_platform', 'content_type', 'content_id', 'is_expanded',
-  'list_type', 'page', 'job_domains', 'domain_count', 'action', 'section',
+  'list_type', 'page', 'job_domains', 'domain_count', 'job_regions', 'region_count', 'action', 'section',
   // 4.6 머문 시간
   'duration_sec',
   // 4.4.1 알림센터

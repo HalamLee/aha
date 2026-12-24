@@ -32,6 +32,15 @@ it('공고를 숨기면 그 플랫폼의 게시 중 건수가 1 줄어요', asyn
   expect(count()).toBe(before - 1)
 })
 
+it('공고 목록에 지역 열이 있어요', async () => {
+  await open('/admin/jobs')
+  const table = box.querySelector('table')!
+  const column = [...table.querySelectorAll('thead th')].findIndex((th) => th.textContent === '지역')
+  const regionOf = (id: string) => table.querySelector(`a[href="/jobs/${id}"]`)!.closest('tr')!.cells[column]!.textContent
+  expect(regionOf('j05')).toBe('경기(판교)')
+  expect(regionOf('j06')).toBe('서울')
+})
+
 it('프로필 미등록 회원은 구분 고르기가 꺼져 있고, 데모 저장소도 바꾸지 않아요', async () => {
   await open('/admin/users')
   // 동의만 하고 프로필은 없는 수강생(데모 "프로필 미등록")
@@ -98,14 +107,14 @@ it('회원 관리로 넘어오면 그 사람 줄이 강조되고, 거기서 정�
 })
 
 
-it.each([['/admin/jobs', 'jobs', '채용공고'], ['/admin/news', 'news', '소식']])('관리 목록 %s이 비어 있으면 등록 안내를 보여요', async (path, list, label) => {
+it.each([['/admin/jobs', 'jobs', '채용공고', '8'], ['/admin/news', 'news', '소식', '7']])('관리 목록 %s이 비어 있으면 등록 안내를 보여요', async (path, list, label, columns) => {
   const db = createSeed()
   if (list === 'jobs') db.jobs = []
   else db.news = []
   localStorage.setItem('aha-prototype:v1', JSON.stringify({ db, userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))
   await open(path)
   const cell = box.querySelector('tbody .empty-inline-cell')!
-  expect(cell.getAttribute('colspan')).toBe('7')
+  expect(cell.getAttribute('colspan')).toBe(columns)
   expect(cell.textContent).toContain(`아직 등록한 ${label}`)
 })
 

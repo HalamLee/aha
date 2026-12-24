@@ -23,7 +23,7 @@ const JOB_VISIBLE = (a: string): string =>
    and (${a}.deadline is null or ${a}.deadline >= ((now() at time zone 'Asia/Seoul')::date - 30))`;
 
 const JOB_COLUMNS = (a: string, withContent: boolean): string => `
-  ${a}.id, ${a}.platform, ${a}.platform_etc, ${a}.company, ${a}.title, ${a}.role, ${a}.career, ${a}.location,
+  ${a}.id, ${a}.platform, ${a}.platform_etc, ${a}.company, ${a}.title, ${a}.role, ${a}.career, ${a}.location, ${a}.region,
   to_char(${a}.deadline, 'YYYY-MM-DD') as deadline, ${a}.recruit_closed, ${a}.domain, ${a}.url,
   to_char(${a}.posted_on, 'YYYY-MM-DD') as posted_on, ${a}.image_urls, ${a}.employment,
   coalesce((select json_agg(json_build_object('platform', l.platform, 'platformEtc', l.platform_etc, 'url', l.url) order by l.position)
@@ -46,6 +46,7 @@ interface JobRow {
   role: string;
   career: string;
   location: string;
+  region: LiveJob['region'];
   deadline: string | null;
   recruit_closed: boolean;
   domain: string;
@@ -85,6 +86,7 @@ export const toJob = (r: JobRow): LiveJob => ({
   role: r.role,
   career: r.career,
   location: r.location,
+  region: r.region,
   ...(r.deadline ? { deadline: r.deadline } : {}),
   recruitClosed: r.recruit_closed,
   domain: r.domain,

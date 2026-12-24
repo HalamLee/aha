@@ -27,11 +27,11 @@ const devApp = (extra: Partial<RouteDeps> = {}) => new Hono().route('/api/admin'
 const post = (app: Hono, path: string, body?: unknown) => app.request(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const idOf = async (pool: pg.Pool, table: 'job' | 'news', url: string) => (await pool.query<{ id: string }>(`select id from ${table} where url = $1`, [url])).rows[0]!.id;
 
-const addJob = async (url: string, extra: { title?: string; role?: string } = {}) => {
+const addJob = async (url: string, extra: { title?: string; role?: string; region?: string } = {}) => {
   const { rows } = await dev.query<{ id: string }>(
-    `insert into job (platform, company, title, url, url_key, role, deadline, content, image_urls, employment, posted_on)
-     values ('wanted', '아하컴퍼니', $2, $1, $1, $3, '2026-12-31', '본문', array['https://i.imgur.com/a.png'], '정규직', '2026-12-01') returning id`,
-    [url, extra.title ?? '핀테크 기획자', extra.role ?? 'pm'],
+    `insert into job (platform, company, title, url, url_key, role, deadline, content, image_urls, employment, posted_on, region)
+     values ('wanted', '아하컴퍼니', $2, $1, $1, $3, '2026-12-31', '본문', array['https://i.imgur.com/a.png'], '정규직', '2026-12-01', $4) returning id`,
+    [url, extra.title ?? '핀테크 기획자', extra.role ?? 'pm', extra.region ?? 'seoul'],
   );
   return rows[0]!.id;
 };
@@ -60,6 +60,40 @@ describe('채용공고 게시', () => {
     const res = await post(devApp(), '/api/admin/publish/job', { ids: [good, bad] });
     expect(await res.json()).toEqual({ inserted: 1, skipped: 0, failed: 1 });
     expect((await prod.query('select url from job')).rows).toEqual([{ url: 'https://example.com/job/ok' }]);
+  });
+  it('지역을 그대로 옮긴다. 서울 공고의 요청에는 예전처럼 region을 넣지 않는다', async () => {
+    const seoul = await addJob('https://example.com/job/seoul');
+    const gyeonggi = await addJob('https://example.com/job/gyeonggi', { region: 'gyeonggi' });
+    const fetchImpl = vi.fn(toProduction());
+    expect(await (await post(devApp({ fetchImpl }), '/api/admin/publish/job', { ids: [seoul, gyeonggi] })).json()).toEqual({ inserted: 2, skipped: 0, failed: 0 });
+    expect((await prod.query('select url, region from job order by url')).rows).toEqual([
+      { url: 'https://example.com/job/gyeonggi', region: 'gyeonggi' }, { url: 'https://example.com/job/seoul', region: 'seoul' },
+    ]);
+    const sent = JSON.parse(String(fetchImpl.mock.calls[0]![1]!.body)) as { items: { url: string; region?: string }[] };
+    expect(sent.items.map((i) => ('region' in i ? i.region : '없음'))).toEqual(['없음', 'gyeonggi']);
+  });
+  it('운영이 아직 region을 모르는 버전이면 경기 공고만 failed로 남고 서울로 저장되지 않는다', async () => {
+    const seoul = await addJob('https://example.com/job/seoul');
+    const gyeonggi = await addJob('https://example.com/job/gyeonggi', { region: 'gyeonggi' });
+    // 이전 운영 버전: 모르는 칸이 있는 요청을 400으로 거절한다(받는 쪽 검사가 strictObject)
+    const oldProduction: typeof fetch = async (input, init) => (String(init?.body).includes('"region"')
+      ? Response.json({ error: { code: 'bad_request', message: 'invalid body' } }, { status: 400 })
+      : toProduction()(input, init));
+    const res = await post(devApp({ fetchImpl: oldProduction }), '/api/admin/publish/job', { ids: [seoul, gyeonggi] });
+    expect(await res.json()).toEqual({ inserted: 1, skipped: 0, failed: 1 });
+    expect((await prod.query('select url, region from job')).rows).toEqual([{ url: 'https://example.com/job/seoul', region: 'seoul' }]);
+  });
+  it('운영은 모르는 칸이나 모르는 지역이 든 공고를 조용히 버리지 않고 400으로 거절한다', async () => {
+    const item = { platform: 'wanted', company: '아하컴퍼니', title: '핀테크 기획자', url: 'https://example.com/job/x', content: '본문', hidden: false };
+    const send = (extra: object) => {
+      const body = JSON.stringify({ action: 'publishJobs', items: [{ ...item, ...extra }] });
+      const at = String(Date.now());
+      return syncReceiver(prod, PRODUCTION_URL, SECRET).request(SYNC_PATH, { method: 'POST', headers: { 'content-type': 'application/json', 'x-sync-timestamp': at, 'x-sync-signature': sign(SECRET, at, body) }, body });
+    };
+    expect((await send({ unknownField: 'x' })).status).toBe(400);
+    expect((await send({ region: 'busan' })).status).toBe(400);
+    expect((await prod.query('select count(*) from job')).rows[0]).toEqual({ count: '0' });
+    expect((await send({})).status).toBe(200);
   });
   it('지운 공고와 잘못된 요청은 올리지 않는다', async () => {
     const id = await addJob('https://example.com/job/del');
