@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import Dropdown from './Dropdown'
 import { Icon } from './Icon'
 
 // 채용·소식 목록의 카드/표 보기(SPEC JOB-01·NEWS-01). 고른 보기와 표의 한 페이지 개수는 목록마다 따로 이 브라우저에 기억해요.
@@ -45,9 +46,8 @@ export function ViewControls({ view, onChange }: { view: ReturnType<typeof useLi
   return (
     <div className="view-controls">
       {view.table && (
-        <select className="select sel-sm" aria-label="한 페이지에 볼 개수" value={view.size} onChange={(e) => { view.setSize(Number(e.target.value)); onChange() }}>
-          {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}개씩</option>)}
-        </select>
+        <Dropdown label="한 페이지에 볼 개수" value={String(view.size)} align="right" marks={false} options={PAGE_SIZES.map((n): [string, string] => [String(n), `${n}개씩`])}
+          onChange={(v) => { view.setSize(Number(v)); onChange() }} />
       )}
       <div className="view-toggle" role="group" aria-label="보기 방식">{button(false, '카드 보기')}{button(true, '표 보기')}</div>
     </div>

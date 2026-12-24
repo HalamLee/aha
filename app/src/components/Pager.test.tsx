@@ -16,11 +16,10 @@ const render = () => settle(async () => root.render(<Demo />))
 const text = () => box.textContent ?? ''
 const button = (label: string) => [...box.querySelectorAll('button')].find((b) => b.textContent === label)!
 const click = (el: Element) => settle(async () => { (el as HTMLElement).click() })
-const pick = (value: string) => settle(async () => {
-  const sel = box.querySelector('select')!
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, value)
-  sel.dispatchEvent(new Event('change', { bubbles: true }))
-})
+const pick = async (value: string) => {
+  await click(box.querySelector('button[aria-label="한 번에 볼 개수"]')!)
+  await click([...box.querySelectorAll('[role="option"]')].find((o) => o.textContent === `${value}개`)!)
+}
 
 beforeAll(() => { Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true }) })
 beforeEach(() => { rowsNow = data(45); box = document.body.appendChild(document.createElement('div')); root = createRoot(box) })

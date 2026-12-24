@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Dropdown from './Dropdown'
 
 export const PAGE_SIZES = [10, 20, 50, 100] as const
 
@@ -20,12 +21,10 @@ export function Pager({ total, size, setSize, page, setPage, pages, from, shown 
   return (
     <div className="pager">
       <p className="pager-info">전체 {total}개 중 {from + 1}–{from + shown}</p>
-      <label className="pager-size">
+      <div className="pager-size">
         <span>한 번에</span>
-        <select className="select" value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="한 번에 볼 개수">
-          {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}개</option>)}
-        </select>
-      </label>
+        <Dropdown label="한 번에 볼 개수" value={String(size)} marks={false} up options={PAGE_SIZES.map((n): [string, string] => [String(n), `${n}개`])} onChange={(v) => setSize(Number(v))} />
+      </div>
       <div className="pager-nav">
         <button type="button" className="btn btn-ghost btn-sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>이전</button>
         <span className="pager-page" aria-live="polite">{page} / {pages}</span>

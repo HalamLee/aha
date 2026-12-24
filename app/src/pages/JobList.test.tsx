@@ -337,21 +337,20 @@ describe('정렬', () => {
     job('c', { deadline: '2026-12-25', postedAt: '2026-12-10T09:00:00+09:00' }),
   ]
   const ordered = () => [...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href')!.split('/').pop())
-  const select = () => box.querySelector<HTMLSelectElement>('select[aria-label="정렬"]')!
+  const sortButton = () => box.querySelector<HTMLButtonElement>('button[aria-label="정렬"]')!
 
   it('기본은 마감 임박순이고, 고르면 최신 업로드순으로 바뀌고 주소에 남아요', async () => {
     useJobs(jobs)
     await show(createElement(Jobs))
-    expect(select().value).toBe('deadline')
+    expect(sortButton().textContent).toBe('마감 임박순')
     expect(ordered()).toEqual(['c', 'a', 'b'])
-    await settle(async () => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select(), 'latest')
-      select().dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    await settle(async () => { sortButton().click() })
+    await settle(async () => { [...box.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === '최신 업로드순')!.click() })
     expect(query().get('sort')).toBe('latest')
+    expect(sortButton().textContent).toBe('최신 업로드순')
     expect(ordered()).toEqual(['b', 'c', 'a'])
     await go('/jobs')
-    expect(select().value).toBe('deadline')
+    expect(sortButton().textContent).toBe('마감 임박순')
     expect(ordered()).toEqual(['c', 'a', 'b'])
   })
 })
