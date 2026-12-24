@@ -5,12 +5,17 @@ import { Icon } from './Icon'
  * 하나만 고르는 드롭다운(소식 뉴스레터·매체 필터, 채용공고 정렬). 기본 선택 상자 대신 채용 필터 버튼(JobFilters)과 같은 모양으로 그려요.
  * 첫 항목이 기본값이고, 다른 값을 고르면 버튼 테두리가 진해져요. 핸드폰에서는 화면 아래에서 올라오는 시트로 열려요.
  */
-export default function Dropdown({ label, value, options, onChange, align = 'left' }: {
+export default function Dropdown({ label, value, options, onChange, align = 'left', disabled = false, marks = true, up = false }: {
   label: string
   value: string
   options: [value: string, name: string][]
   onChange: (value: string) => void
   align?: 'left' | 'right'
+  disabled?: boolean
+  /** 화면 아래쪽(쪽 나누기)에서는 목록을 위로 열어요 */
+  up?: boolean
+  /** 첫 항목(기본값)이 아닌 걸 고르면 버튼 테두리를 진하게 해요. 정렬·개수처럼 "켜진 필터"가 아닌 선택은 false */
+  marks?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
@@ -52,8 +57,8 @@ export default function Dropdown({ label, value, options, onChange, align = 'lef
   }
 
   return (
-    <div className={`dd${align === 'right' ? ' right' : ''}`} ref={wrap}>
-      <button type="button" ref={trigger} className={`dd-btn${cur && cur[0] !== options[0]?.[0] ? ' on' : ''}`} aria-label={label} aria-haspopup="listbox" aria-expanded={open}
+    <div className={`dd${align === 'right' ? ' right' : ''}${up ? ' up' : ''}`} ref={wrap}>
+      <button type="button" ref={trigger} className={`dd-btn${marks && cur && cur[0] !== options[0]?.[0] ? ' on' : ''}`} aria-label={label} disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
         onClick={() => setOpen(!open)} onKeyDown={onTriggerKey}>
         <span>{cur?.[1]}</span><Icon name="chevron-down" size="sm" />
       </button>

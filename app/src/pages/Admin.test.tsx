@@ -47,7 +47,7 @@ it('프로필 미등록 회원은 구분 고르기가 꺼져 있고, 데모 저�
   await settle(async () => store.demo!.setDemo('noprofile'))
   const bare = store.me!
   const registered = store.db.users.find((u) => u.consentedAt && u.profile && u.id !== bare.id)!
-  const select = (name: string) => box.querySelector<HTMLSelectElement>(`select[aria-label="${name} 회원 구분"]`)!
+  const select = (name: string) => box.querySelector<HTMLButtonElement>(`button[aria-label="${name} 회원 구분"]`)!
   expect(select(registered.profile!.name).disabled).toBe(false)
   expect(select(bare.realName!).disabled).toBe(true)
   await settle(async () => { await store.act.updateUser(bare.id, { type: 'INSTRUCTOR' }) })
@@ -174,12 +174,11 @@ it('관리자 채용공고 목록: 최신 업로드순이 기본이고, 마감 �
   await open('/admin/jobs')
   const companies = () => [...box.querySelectorAll<HTMLTableRowElement>('tbody tr.row-click')].map((r) => r.cells[0]!.textContent)
   expect(companies()).toEqual(['최신', '임박', '오래된'])
-  const select = box.querySelector<HTMLSelectElement>('select[aria-label="정렬"]')!
-  expect(select.value).toBe('latest')
-  await settle(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'deadline')
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  const sortButton = () => box.querySelector<HTMLButtonElement>('button[aria-label="정렬"]')!
+  expect(sortButton().textContent).toBe('최신 업로드순')
+  await settle(async () => { sortButton().click() })
+  await settle(async () => { [...box.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === '마감 임박순')!.click() })
+  expect(sortButton().textContent).toBe('마감 임박순')
   expect(companies()).toEqual(['임박', '오래된', '최신'])
 })
 
