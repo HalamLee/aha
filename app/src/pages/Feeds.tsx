@@ -262,7 +262,7 @@ export function Jobs() {
   )
 }
 
-const NEWS_TABS: [string | null, string][] = [[null, '전체'], ['fintech', '핀테크'], ['pm', 'PM'], ['dev', '개발']]
+const NEWS_TABS: [string | null, string][] = [[null, '전체'], ['fintech', '핀테크'], ['pm', 'PM'], ['ai', 'AI'], ['dev', '개발']]
 
 // 소식 카드의 스크랩 버튼(공고 카드와 같은 모양). 비로그인은 누르면 로그인 창이 떠요
 function NewsScrap({ id }: { id: string }) {

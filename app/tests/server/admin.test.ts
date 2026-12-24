@@ -301,6 +301,13 @@ describe('소식 등록·수정·숨김·삭제와 공개 범위', () => {
     expect(((await response.json()) as { error: { field?: string } }).error.field).toBe(field);
   });
 
+  it.each(['fintech', 'pm', 'dev', 'ai'] as const)('분류 %s를 저장하고 목록에 돌려준다', async (category) => {
+    const { asAdmin } = await setup();
+    const response = await asAdmin('/api/admin/news', 'POST', news({ category }));
+    expect(response.status).toBe(201);
+    expect((await loadFeeds(pool, null)).news[0]?.category).toBe(category);
+  });
+
   it('같은 링크 409(숨김·삭제 포함), 수정·숨김·삭제', async () => {
     const { asAdmin } = await setup();
     const id = await idOfBody(await asAdmin('/api/admin/news', 'POST', news()), 'news');
@@ -362,6 +369,26 @@ describe('소식 등록·수정·숨김·삭제와 공개 범위', () => {
     expect(await errorOf(edit)).toBe('conflict');
     expect((await asAdmin(`/api/admin/news/${id}`, 'DELETE')).status).toBe(409);
     expect((await asAdmin(`/api/admin/news/${id}/hidden`, 'PUT', { hidden: true })).status).toBe(200);
+  });
+});
+
+describe('요즘IT 자동 수집 글', () => {
+  const seed = async () => (await pool.query(`insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
+    values ('yozm', 'pm', '요즘IT', '요즘 글', 'https://yozm.wishket.com/magazine/detail/1', 'https://yozm.wishket.com/magazine/detail/1', now(), 'yozm:1') returning id`)).rows[0].id as string;
+  it('수정·삭제는 409이고 숨김과 인사이트만 된다', async () => {
+    const { asAdmin } = await setup();
+    const id = await seed();
+    expect((await asAdmin(`/api/admin/news/${id}`, 'PUT', news({ url: 'https://example.com/y' }))).status).toBe(409);
+    expect((await asAdmin(`/api/admin/news/${id}`, 'DELETE')).status).toBe(409);
+    expect((await asAdmin(`/api/admin/news/${id}/hidden`, 'PUT', { hidden: true })).status).toBe(200);
+    const res = await asAdmin(`/api/admin/news/${id}/insight`, 'PUT', { insight: '기획 관점\n- 질문' });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { news: { insight: string } }).news.insight).toBe('기획 관점\n- 질문');
+  });
+  it('직접 등록할 때는 yozm을 고를 수 없다', async () => {
+    const { asAdmin } = await setup();
+    const res = await asAdmin('/api/admin/news', 'POST', news({ platform: 'yozm' as 'email' }));
+    expect(res.status).toBe(400);
   });
 });
 

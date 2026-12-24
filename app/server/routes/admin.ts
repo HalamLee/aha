@@ -26,6 +26,7 @@ import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadJob, loadNews } from '../load/feeds.js';
 import { loadAdminUser, loadPendingUsers } from '../load/members.js';
 import type { Queryable } from '../load/types.js';
+import { AUTO_PLATFORMS } from '../collect/autoSources.js';
 import { inTransaction } from '../transaction.js';
 import { urlKey } from '../urlKey.js';
 import type { RouteDeps } from './deps.js';
@@ -62,7 +63,7 @@ const httpUrl = z
   .refine((s) => chars(s) <= 500 && /^https?:\/\//.test(s) && urlKey(s) !== null && clean(s));
 
 const JOB_PLATFORMS = ['wanted', 'saramin', 'jobkorea', 'remember', 'rocketpunch', 'jumpit', 'company', 'etc'] as const;
-const NEWS_PLATFORMS = ['email', 'web', 'etc'] as const; // geeknews는 서버가 자동으로 넣어서 고를 수 없다
+const NEWS_PLATFORMS = ['email', 'web', 'etc'] as const; // geeknews·yozm은 서버가 자동으로 넣어서 고를 수 없다
 
 /** platform이 etc일 때만 직접 적은 이름이 필요하다(1~20자). 아니면 버린다. */
 const etcName = (platform: string, etc: string | undefined, ctx: z.RefinementCtx) => {
@@ -112,21 +113,26 @@ export const jobSchema = z
     if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', path: ['links'], message: 'the same link appears twice' });
   });
 
-export const newsSchema = z
-  .strictObject({
-    platform: z.enum(NEWS_PLATFORMS),
-    platformEtc: optionalText(20),
-    category: z.enum(['fintech', 'pm', 'dev']),
-    outlet: text(1, 30),
-    title: text(2, 100),
-    url: httpUrl,
-    publishedAt,
-    summary: optionalText(120),
-    insight: insightText.optional(),
-    content: longText,
-    hidden: z.boolean(),
-  })
-  .superRefine((v, ctx) => etcName(v.platform, v.platformEtc, ctx));
+const newsSchemaFor = <P extends readonly [string, ...string[]]>(platforms: P) =>
+  z
+    .strictObject({
+      platform: z.enum(platforms),
+      platformEtc: optionalText(20),
+      category: z.enum(['fintech', 'pm', 'dev', 'ai']),
+      outlet: text(1, 30),
+      title: text(2, 100),
+      url: httpUrl,
+      publishedAt,
+      summary: optionalText(120),
+      insight: insightText.optional(),
+      content: longText,
+      hidden: z.boolean(),
+    })
+    .superRefine((v, ctx) => etcName(v.platform, v.platformEtc, ctx));
+
+export const newsSchema = newsSchemaFor(NEWS_PLATFORMS);
+/** 개발계가 운영으로 게시할 때의 검사. 직접 등록 폼과 같지만 자동 수집 출처(yozm)도 받는다. */
+export const syncNewsSchema = newsSchemaFor([...NEWS_PLATFORMS, 'yozm'] as const);
 
 const hiddenSchema = z.strictObject({ hidden: z.boolean() });
 
@@ -156,7 +162,7 @@ async function parseBody<T>(c: Context<AppEnv>, schema: z.ZodType<T>): Promise<{
 // ── 채용·소식 저장 ───────────────────────────────────────
 
 export type JobInputParsed = z.infer<typeof jobSchema>;
-export type NewsInputParsed = z.infer<typeof newsSchema>;
+export type NewsInputParsed = z.infer<typeof syncNewsSchema>;
 
 export const emptyToNull = (s: string | undefined): string | null => (s ? s : null);
 
@@ -468,9 +474,9 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     }
   });
 
-  /** 긱뉴스(자동 수집) 글은 숨김만 된다. 수정·삭제는 409 */
+  /** 자동 수집(GeekNews·요즘IT) 글은 숨김과 인사이트만 된다. 수정·삭제는 409 */
   const geeknewsLocked = async (id: string): Promise<boolean> =>
-    ((await pool.query("select 1 from news where id = $1 and platform = 'geeknews'", [id])).rowCount ?? 0) > 0;
+    ((await pool.query("select 1 from news where id = $1 and platform = any($2::text[])", [id, AUTO_PLATFORMS])).rowCount ?? 0) > 0;
 
   app.put('/news/:id', async (c) => {
     const id = c.req.param('id');
@@ -505,8 +511,8 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     if (!body.ok) return body.res;
     const { rowCount } = await pool.query(
       `update news set insight = $2, content = coalesce($3, content), updated_at = now()
-       where id = $1 and platform = 'geeknews' and deleted_at is null`,
-      [id, emptyToNull(body.data.insight), body.data.content ?? null],
+       where id = $1 and platform = any($4::text[]) and deleted_at is null`,
+      [id, emptyToNull(body.data.insight), body.data.content ?? null, AUTO_PLATFORMS],
     );
     if (!rowCount) return fail(c, 404, 'not_found', 'news not found');
     const res: NewsResponse = { news: (await loadNews(pool, viewerOf(c), id))! };

@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { createApp } from '../../server/app.js';
 import { collectGeekNews, DEVELOPMENT_URL, parseGeekNews } from '../../server/collect/geeknews.js';
 import { emptyTables, openTestDb, testEnv } from './helpers.js';
+import { bothFeeds } from './yozmFixtures.js';
 
 const entry = (id = '123', date = '2026-12-20T05:00:00Z') => `<entry><id>https://news.hada.io/topic?id=${id}</id><title><![CDATA[AI & 제품]]></title><link rel="alternate" href="https://news.hada.io/topic?id=${id}&amp;utm_source=rss"/><published>${date}</published><content>이 본문은 저장하지 않음</content></entry>`;
 const feed = (body = entry()) => `<feed xmlns="http://www.w3.org/2005/Atom">${body}</feed>`;
@@ -29,7 +30,13 @@ describe('긱뉴스 Atom 수집', () => {
     await pool.query('update news set hidden = true');
     expect(await collectGeekNews(pool, mockFeed())).toMatchObject({ inserted: 0, skipped: 1 });
     const { rows } = await pool.query('select platform, category, content, summary, insight, hidden from news');
-    expect(rows).toEqual([{ platform: 'geeknews', category: 'dev', content: '', summary: null, insight: null, hidden: true }]);
+    expect(rows).toEqual([{ platform: 'geeknews', category: 'ai', content: '', summary: null, insight: null, hidden: true }]);
+  });
+  it('제목에 AI 말이 있으면 ai, 없으면 dev로 저장한다', async () => {
+    const other = entry('124').replace('AI & 제품', '웹훅과 폴링');
+    await collectGeekNews(pool, mockFeed(feed(entry('123') + other)));
+    const { rows } = await pool.query('select title, category from news order by external_id');
+    expect(rows).toEqual([{ title: 'AI & 제품', category: 'ai' }, { title: '웹훅과 폴링', category: 'dev' }]);
   });
   it('전체 파싱 후 저장하므로 뒤 항목이 잘못되어도 기존 글을 보존한다', async () => {
     await collectGeekNews(pool, mockFeed());
@@ -62,12 +69,12 @@ describe('개발계 cron 인증', () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
   it('서버가 전달한 Production 배포 고유 origin에서도 예약 수집한다', async () => {
-    vi.stubGlobal('fetch', mockFeed());
+    vi.stubGlobal('fetch', bothFeeds(feed()));
     const origin = 'https://aha-sesac-production-deployment.vercel.app';
     const app = createApp({ pool, env: { ...testEnv, APP_URL: DEVELOPMENT_URL }, cronSecret: 'test-secret', cronDeploymentOrigin: origin });
     const response = await app.request(`${origin}/api/cron/geeknews`, { headers: { authorization: 'Bearer test-secret' } });
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ inserted: 1 });
+    expect(await response.json()).toMatchObject({ inserted: 2 });
   });
   it('Production 고유 origin이 있어도 다른 Preview 주소와 운영 APP_URL은 수집하지 않는다', async () => {
     const fetcher = mockFeed(); vi.stubGlobal('fetch', fetcher);
@@ -84,16 +91,17 @@ describe('개발계 cron 인증', () => {
     expect((await app.request('https://aha-sesac-preview.vercel.app/api/cron/geeknews', { headers: { authorization: 'Bearer test-secret' } })).status).toBe(404);
     expect(fetcher).not.toHaveBeenCalled();
   });
-  it('세션 없이 올바른 bearer만 수집하고 결과를 반환한다', async () => {
-    vi.stubGlobal('fetch', mockFeed());
+  it('세션 없이 올바른 bearer만 GeekNews와 요즘IT를 수집하고 결과를 반환한다', async () => {
+    vi.stubGlobal('fetch', bothFeeds(feed()));
     const app = createApp({ pool, env: { ...testEnv, APP_URL: DEVELOPMENT_URL }, cronSecret: 'test-secret' });
     const response = await app.request(`${DEVELOPMENT_URL}/api/cron/geeknews`, { headers: { authorization: 'Bearer test-secret' } });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, received: 1, inserted: 1, skipped: 0 });
+    expect(await response.json()).toEqual({ ok: true, received: 2, inserted: 2, skipped: 0, deferred: 0, failed: [] });
+    expect((await pool.query('select platform from news order by platform')).rows).toEqual([{ platform: 'geeknews' }, { platform: 'yozm' }]);
   });
   it('피드 장애는 502를 반환하고 기존글을 보존한다', async () => {
     await collectGeekNews(pool, mockFeed());
-    vi.stubGlobal('fetch', mockFeed(feed('')));
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockImplementation(async (input) => String(input).startsWith('https://news.hada.io/') ? new Response(feed('')) : new Response('x', { status: 503 })));
     const app = createApp({ pool, env: { ...testEnv, APP_URL: DEVELOPMENT_URL }, cronSecret: 'test-secret' });
     expect((await app.request(`${DEVELOPMENT_URL}/api/cron/geeknews`, { headers: { authorization: 'Bearer test-secret' } })).status).toBe(502);
     expect((await pool.query('select count(*) from news')).rows[0].count).toBe('1');

@@ -4,7 +4,7 @@ import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
 import { ApiError } from '../live/api'
 import {
-  CAREERS, DOMAINS, JOB_PLATFORMS, JOB_REGIONS, JOB_ROLES, jobRegion, NEWS_CATEGORY_NAME, NEWS_PLATFORMS,
+  CAREERS, DOMAINS, isAutoNews, JOB_PLATFORMS, JOB_REGIONS, JOB_ROLES, jobRegion, NEWS_CATEGORY_NAME, NEWS_PLATFORMS,
   type Job, type JobPlatform, type JobRegion, type News, type NewsCategory, type NewsPlatform,
 } from '../mock'
 import { navigate } from '../lib/router'
@@ -313,12 +313,12 @@ interface NewsDraft {
   platform: NewsPlatform | ''; platformEtc: string; outlet: string; title: string; url: string
   category: NewsCategory | ''; publishedAt: string; summary: string; insight: string; content: string; hidden: boolean
 }
-// GeekNews는 공식 피드로 자동으로 들어와서 직접 고르지 않아요
-const NEWS_PICK = NEWS_PLATFORMS.filter(([c]) => c !== 'geeknews')
+// GeekNews·요즘IT는 공식 피드로 자동으로 들어와서 직접 고르지 않아요
+const NEWS_PICK = NEWS_PLATFORMS.filter(([c]) => !isAutoNews(c))
 
 export function NewsForm({ id }: { id?: string }) {
   const { db, act, mode } = useStore()
-  const item = id ? db.news.find((n) => n.id === id && n.platform !== 'geeknews' && !n.deletedAt) : undefined
+  const item = id ? db.news.find((n) => n.id === id && !isAutoNews(n.platform) && !n.deletedAt) : undefined
   // 실제 모드의 목록에는 원문과 콜아웃이 없어요. 상세를 받은 뒤에만 수정 폼을 채워요.
   const [ready, setReady] = useState<boolean | null>(!id || mode === 'demo' ? true : null)
   const editId = item?.id
@@ -382,7 +382,7 @@ function NewsEditor({ item }: { item?: News }) {
 
   return (
     <>
-      <Head title={id ? '소식 수정' : '새 소식'} desc="뉴스레터·블로그 글을 그대로 붙여 넣어 등록해요. 개발 소식(GeekNews)은 자동으로 들어와요." />
+      <Head title={id ? '소식 수정' : '새 소식'} desc="뉴스레터·블로그 글을 그대로 붙여 넣어 등록해요. GeekNews·요즘IT는 자동으로 들어와요." />
       <EditLayout preview={<NewsArticle n={preview} preview />}>
         <form noValidate onSubmit={(ev) => { ev.preventDefault(); save() }}>
           <Section n={1} title="기본 정보" desc="어디서 받은 소식인지 고르고, 뉴스레터 이름과 원문 주소를 적어요.">

@@ -15,7 +15,8 @@
  */
 import { Hono, type Context } from 'hono';
 import { timingSafeEqual } from 'node:crypto';
-import { collectGeekNews, DEVELOPMENT_URL } from './collect/geeknews.js';
+import { collectAll } from './collect/all.js';
+import { DEVELOPMENT_URL } from './collect/geeknews.js';
 import { bodyLimit } from 'hono/body-limit';
 import { matchedRoutes, routePath } from 'hono/route';
 import type { Pool } from 'pg';
@@ -74,6 +75,11 @@ const isFromElsewhere = (c: Context, appUrl: string): boolean =>
 
 /** 요청 하나가 이만큼 걸리면 느린 요청으로 본다(2026-12-21 운영에서 10초 걸린 요청이 나왔다). */
 export const SLOW_REQUEST_MS = 5000;
+/** 원래 오래 걸리는 주소(요즘IT는 글마다 5초 간격으로 읽는다)는 더 긴 기준을 쓴다. 사용자 값이 들지 않는 고정 경로만 둔다. */
+export const LONG_REQUEST_MS: Readonly<Record<string, number>> = {
+  'POST /api/admin/geeknews/collect': 120_000,
+  'GET /api/cron/geeknews': 120_000,
+};
 
 export interface AppDeps {
   pool: Pool;
@@ -113,9 +119,9 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
     const totalMs = timing.totalMs();
     const steps = timing.steps();
     c.header('Server-Timing', serverTiming(steps, totalMs));
-    if (totalMs < slowMs) return;
     // 이 미들웨어 자신이 아니라 실제로 답한 주소(마지막으로 맞은 것)
     const route = routePath(c, -1);
+    if (totalMs < Math.max(slowMs, LONG_REQUEST_MS[`${c.req.method} ${new URL(c.req.url).pathname}`] ?? 0)) return;
     console.warn(
       JSON.stringify({
         event: 'slow_request',
@@ -187,7 +193,7 @@ export function createApp({ pool, env, cronSecret, cronDeploymentOrigin, monitor
       return c.json({ error: { code: 'unauthorized' } }, 401);
     }
     try {
-      const result = await collectGeekNews(pool);
+      const result = await collectAll(pool);
       console.info(JSON.stringify({ event: 'geeknews_collected', ...result }));
       return c.json({ ok: true, ...result });
     } catch {

@@ -121,6 +121,39 @@ describe('뉴스레터 게시', () => {
   });
 });
 
+describe('요즘IT 게시', () => {
+  it('인사이트까지 함께 운영에 올리고, 다시 올려도 중복되지 않는다', async () => {
+    await dev.query(
+      `insert into news (platform, category, outlet, title, url, url_key, published_at, insight, external_id)
+       values ('yozm', 'pm', '요즘IT', '요즘 글', 'https://yozm.wishket.com/magazine/detail/1', 'https://yozm.wishket.com/magazine/detail/1', '2026-12-18T00:00:00Z', '기획 관점\n- 질문', 'yozm:1')`,
+    );
+    const ids = [await idOf(dev, 'news', 'https://yozm.wishket.com/magazine/detail/1')];
+    expect(await (await post(devApp(), '/api/admin/publish/news', { ids })).json()).toEqual({ inserted: 1, skipped: 0, failed: 0 });
+    expect((await prod.query('select platform, category, outlet, insight, created_by from news')).rows).toEqual([
+      { platform: 'yozm', category: 'pm', outlet: '요즘IT', insight: '기획 관점\n- 질문', created_by: null },
+    ]);
+    expect(await (await post(devApp(), '/api/admin/publish/news', { ids })).json()).toEqual({ inserted: 0, skipped: 1, failed: 0 });
+  });
+});
+
+describe('AI 분류 게시', () => {
+  it('GeekNews와 요즘IT의 ai 글은 ai로, dev 글은 dev로 운영에 올린다', async () => {
+    const add = (platform: string, category: string, url: string, externalId: string) => dev.query(
+      `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
+       values ($1, $2, '출처', $3, $4, $4, '2026-12-18T00:00:00Z', $5)`,
+      [platform, category, `${category} 글 ${externalId}`, url, externalId],
+    );
+    await add('geeknews', 'ai', 'https://news.hada.io/topic?id=1', 'g1');
+    await add('geeknews', 'dev', 'https://news.hada.io/topic?id=2', 'g2');
+    await add('yozm', 'ai', 'https://yozm.wishket.com/magazine/detail/1', 'yozm:1');
+    const ids = await Promise.all(['https://news.hada.io/topic?id=1', 'https://news.hada.io/topic?id=2', 'https://yozm.wishket.com/magazine/detail/1'].map((u) => idOf(dev, 'news', u)));
+    expect(await (await post(devApp(), '/api/admin/publish/news', { ids })).json()).toEqual({ inserted: 3, skipped: 0, failed: 0 });
+    expect((await prod.query('select platform, category from news order by url_key')).rows).toEqual([
+      { platform: 'geeknews', category: 'ai' }, { platform: 'geeknews', category: 'dev' }, { platform: 'yozm', category: 'ai' },
+    ]);
+  });
+});
+
 describe('운영 게시 여부 확인', () => {
   it('운영에 있는 글만 published에 담는다(채용은 추가 링크로 겹쳐도 있는 것으로 본다)', async () => {
     const a = await addJob('https://example.com/job/a');

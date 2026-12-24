@@ -34,7 +34,7 @@ it('운영에서는 서버를 부르지 않고 개발계에서 하라는 안내�
 it('개발계 지금 읽기는 수집 주소를 부르고 새 글 수를 알려 줘요', async () => {
   vi.stubEnv('VITE_APP_ENV', 'preview')
   const fetchMock = vi.fn().mockImplementation(async (url: string) =>
-    url.endsWith('/collect-status') ? json(200, { lastRunAt: null, availableAt: null }) : json(200, { received: 30, inserted: 3, skipped: 27 }))
+    url.endsWith('/collect-status') ? json(200, { lastRunAt: null, availableAt: null }) : json(200, { received: 30, inserted: 3, skipped: 27, deferred: 0, failed: [] }))
   vi.stubGlobal('fetch', fetchMock)
   await render()
   await click(button('지금 읽기'))

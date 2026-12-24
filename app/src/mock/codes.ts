@@ -71,9 +71,9 @@ export const employmentTag = (e = '') => (e.includes('기간제') ? '계약직' 
 /** 코드가 아니면 원문 연차(6년↑)를 그대로 보여 줘요. 예전 구간 코드(y1_3·y3_plus)는 실제 연차를 몰라 상세확인이에요 */
 export const careerName = (c: string) => (c === 'y1_3' || c === 'y3_plus' ? '상세확인' : toMap(CAREERS)[c] ?? c)
 
-export const NEWS_CATEGORY_NAME = { fintech: '핀테크', pm: 'PM', dev: '개발' } as const
+export const NEWS_CATEGORY_NAME = { fintech: '핀테크', pm: 'PM', ai: 'AI', dev: '개발' } as const
 // 인프런 스타일: 핀테크 초록 · PM 청록 · 개발 파랑
-export const NEWS_CATEGORY_TAG = { fintech: 'tag-job', pm: 'tag-meet', dev: 'tag-info' } as const
+export const NEWS_CATEGORY_TAG = { fintech: 'tag-job', pm: 'tag-meet', ai: 'tag-news', dev: 'tag-info' } as const
 
 // 어느 플랫폼에서 왔는지(저장은 코드, 화면은 이름). 'etc'는 이름을 직접 적어요.
 export const JOB_PLATFORMS: [string, string][] = [
@@ -81,11 +81,13 @@ export const JOB_PLATFORMS: [string, string][] = [
   ['rocketpunch', '로켓펀치'], ['jumpit', '점핏'], ['company', '회사 채용 페이지'], ['etc', '기타(직접 입력)'],
 ]
 export const NEWS_PLATFORMS: [string, string][] = [
-  ['email', '이메일 뉴스레터'], ['web', '웹 뉴스레터·블로그'], ['geeknews', 'GeekNews 자동 수집'], ['etc', '기타(직접 입력)'],
+  ['email', '이메일 뉴스레터'], ['web', '웹 뉴스레터·블로그'], ['geeknews', 'GeekNews 자동 수집'], ['yozm', '요즘IT 자동 수집'], ['etc', '기타(직접 입력)'],
 ]
 const platformName = (list: [string, string][]) => (code: string, etc?: string) => (code === 'etc' && etc ? etc : toMap(list)[code] ?? code)
 export const jobPlatformName = platformName(JOB_PLATFORMS)
 export const newsPlatformName = platformName(NEWS_PLATFORMS)
+/** 공식 피드로 자동 수집하는 소식 출처. 숨기기·인사이트만 되고 직접 고르거나 수정·삭제는 못 해요 */
+export const isAutoNews = (platform: string): boolean => platform === 'geeknews' || platform === 'yozm'
 
 // 거주 지역: 시/도 → 구·시·군 (프로토타입용 고정 목록, 일부 시/도는 대표 지역만)
 export const REGIONS: Record<string, string[]> = {
