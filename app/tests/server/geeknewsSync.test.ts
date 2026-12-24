@@ -171,6 +171,15 @@ describe('개발계 → 운영 게시', () => {
     const { items } = (await res.json()) as { items: { url: string }[] };
     expect(items.map((i) => i.url)).toEqual(['https://news.hada.io/topic?id=2']);
   });
+  it('요즘IT 글도 운영에 없으면 출처와 함께 보여 준다(직접 쓴 글은 제외)', async () => {
+    await seedDev('1');
+    await dev.query(`insert into news (platform, category, outlet, title, url, url_key, published_at, external_id) values ('yozm','pm','요즘IT','요즘 글','https://yozm.wishket.com/magazine/detail/1','https://yozm.wishket.com/magazine/detail/1','2026-12-21T05:00:00Z','yozm:1')`);
+    await dev.query(`insert into news (platform, category, outlet, title, url, url_key, published_at) values ('web','dev','블로그','직접 쓴 글','https://example.com/a','https://example.com/a', now())`);
+    const res = await devApp().request('/api/admin/geeknews/publishable');
+    expect(res.status).toBe(200);
+    const { items } = (await res.json()) as { items: { platform: string; url: string }[] };
+    expect(items.map((i) => [i.platform, i.url])).toEqual([['yozm', 'https://yozm.wishket.com/magazine/detail/1'], ['geeknews', 'https://news.hada.io/topic?id=1']]);
+  });
   it('개발계에서 ai로 분류된 글은 ai로 운영에 올린다', async () => {
     await seedDev('1', '2');
     await dev.query("update news set category = 'ai' where external_id like '%id=2'");

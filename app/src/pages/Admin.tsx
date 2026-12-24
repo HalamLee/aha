@@ -157,7 +157,7 @@ function Collect() {
         <h2>GeekNews·요즘IT 자동 수집</h2>
         <div className="collect-bar">
           {mode === 'live'
-            ? <p>GeekNews와 요즘IT는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 GeekNews는 <b>운영계로 게시하기</b>, 요즘IT는 소식 관리의 <b>운영에 게시</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
+            ? <p>GeekNews와 요즘IT는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 <b>운영계로 게시하기</b>로 GeekNews와 요즘IT를 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
             : <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>}
           {mode === 'live'
             ? <LiveGeekNewsActions />

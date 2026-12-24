@@ -453,7 +453,7 @@ export interface HealthResponse {
 // ── GeekNews 지금 읽기 · 운영 게시(개발계 관리자 전용) ──
 
 /** 개발계에서 읽어 온 GeekNews 글 중 운영에 아직 없는 것 */
-export interface GeekNewsCandidate { id: string; title: string; url: string; publishedAt: string }
+export interface GeekNewsCandidate { id: string; title: string; url: string; publishedAt: string; platform: 'geeknews' | 'yozm' }
 export interface GeekNewsCollectResponse { received: number; inserted: number; skipped: number; deferred: number; failed: ('geeknews' | 'yozm')[] }
 /** 지금 읽기 마지막 시각과 다음에 쓸 수 있는 시각(쓸 수 있으면 둘 다 null) */
 export interface GeekNewsCollectStatus { lastRunAt: string | null; availableAt: string | null }
