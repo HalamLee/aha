@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../components/bits'
+import Dropdown from '../components/Dropdown'
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
@@ -229,9 +230,7 @@ function JobsAdmin() {
     <>
       <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={
         <div className="view-controls">
-          <select className="select sel-sm" aria-label="정렬" value={sort} onChange={(e) => setSort(e.target.value === 'deadline' ? 'deadline' : 'latest')}>
-            {JOB_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-          </select>
+          <Dropdown label="정렬" value={sort} align="right" marks={false} options={JOB_SORTS} onChange={(v) => setSort(v === 'deadline' ? 'deadline' : 'latest')} />
           <a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>
         </div>
       } />
@@ -435,9 +434,8 @@ function UsersAdmin({ focus }: { focus?: string }) {
             <tr key={u.id} id={`user-${u.id}`} className={[active ? '' : 'hidden-row', u.id === focus ? 'is-focus' : ''].join(' ').trim()}>
               <td className="t"><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Avatar user={u} size="xs" />{name}</span></td>
               <td>{u.type
-                ? <select className="select sel-sm" aria-label={`${name} 회원 구분`} value={u.type} disabled={!u.profile} onChange={(e) => changeType(u.id, name, e.target.value as UserType, u.profile)}>
-                    {TYPES.map((t) => <option key={t} value={t}>{USER_TYPE_NAME[t]}</option>)}
-                  </select>
+                ? <Dropdown label={`${name} 회원 구분`} value={u.type} disabled={!u.profile} marks={false} options={TYPES.map((t): [string, string] => [t, USER_TYPE_NAME[t]])}
+                    onChange={(v) => changeType(u.id, name, v as UserType, u.profile)} />
                 : <span className="muted">-</span>}</td>
               <td>{u.isAdmin ? <span className="tag tag-outline">관리자</span> : <span className="muted">일반</span>}</td>
               <td className="muted">{dateOnly(u.joinedAt)}</td>

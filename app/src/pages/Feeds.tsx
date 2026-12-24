@@ -216,7 +216,7 @@ export function Jobs() {
         </div>
         {open.length + closed.length > 0 && (
           <div className="view-controls">
-            <Dropdown label="정렬" value={sort} align="right" options={JOB_SORTS}
+            <Dropdown label="정렬" value={sort} align="right" marks={false} options={JOB_SORTS}
               onChange={(v) => replace(to(1, { sort: v === 'latest' ? 'latest' : 'deadline' }))} />
             <ViewControls view={view} onChange={() => replace(to(1))} />
           </div>
