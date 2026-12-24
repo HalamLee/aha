@@ -8,6 +8,7 @@ import { pageWindow } from '../lib/paging'
 import { useListView, ViewControls } from '../components/ListView'
 import JobFilters from '../components/JobFilters'
 import { Tooltip } from '../components/Tooltip'
+import Dropdown from '../components/Dropdown'
 import SearchBox from '../components/SearchBox'
 import { useUi } from '../components/Ui'
 import { useGuard } from '../components/useGuard'
@@ -215,10 +216,8 @@ export function Jobs() {
         </div>
         {open.length + closed.length > 0 && (
           <div className="view-controls">
-            <select className="select sel-sm" aria-label="정렬" value={sort}
-              onChange={(e) => replace(to(1, { sort: e.target.value === 'latest' ? 'latest' : 'deadline' }))}>
-              {JOB_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-            </select>
+            <Dropdown label="정렬" value={sort} align="right" options={JOB_SORTS}
+              onChange={(v) => replace(to(1, { sort: v === 'latest' ? 'latest' : 'deadline' }))} />
             <ViewControls view={view} onChange={() => replace(to(1))} />
           </div>
         )}
@@ -343,15 +342,10 @@ export function News({ route }: { route: Route }) {
           onClick={() => { if (c !== cat) track('news_category_select', { news_category: c ?? 'all' }) }}>{n}</a>)}
       </nav>
       {base.length > 0 && (
-        <>
-          <SearchBox label="소식 제목·매체 검색" placeholder="제목·뉴스레터로 찾기" value={text} onChange={search} />
-          <div style={{ marginBottom: 16 }}>
-            <select className="select sel-sm" aria-label="뉴스레터·매체" value={outlet} onChange={(e) => pickOutlet(e.target.value)}>
-              <option value="">뉴스레터·매체 전체</option>
-              {outlets.map((o) => <option key={o} value={o}>{o}</option>)}
-            </select>
-          </div>
-        </>
+        <SearchBox label="소식 제목·매체 검색" placeholder="제목·뉴스레터로 찾기" value={text} onChange={search} wide>
+          <Dropdown label="뉴스레터·매체" value={outlet} onChange={pickOutlet} align="right"
+            options={[['', '뉴스레터·매체 전체'], ...outlets.map((o): [string, string] => [o, o])]} />
+        </SearchBox>
       )}
       {base.length === 0 ? <Empty icon="news" title="곧 소식을 모아 올게요" desc="좋은 글을 발견하면 게시판 ‘정보’에 먼저 나눠 주세요." />
         : list.length === 0 ? <Empty icon="search" title="검색 결과가 없어요" desc="검색어나 뉴스레터 선택을 바꿔 보세요."
