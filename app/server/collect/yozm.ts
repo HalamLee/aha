@@ -92,7 +92,8 @@ export async function collectYozm(
   fetchImpl: typeof fetch = fetch,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<YozmResult> {
-  const entries = parseYozm(await get(fetchImpl, YOZM_FEED, 'application/rss+xml, application/xml'));
+  // 피드는 CDN 캐시를 타서 몇 시간 지난 사본이 올 수 있다(Cache-Control 헤더로는 못 피한다). 주소 뒤에 매번 다른 값을 붙여 새 사본을 받는다
+  const entries = parseYozm(await get(fetchImpl, `${YOZM_FEED}?_=${Date.now()}`, 'application/rss+xml, application/xml'));
   const { rows } = await pool.query<{ url_key: string }>('select url_key from news where url_key = any($1::text[])', [entries.map((e) => e.url)]);
   const known = new Set(rows.map((r) => r.url_key));
   const fresh = entries.filter((e) => !known.has(e.url));

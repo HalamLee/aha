@@ -84,8 +84,18 @@ describe('요즘IT 수집', () => {
     await pool.query('update news set hidden = true');
     const fetcher = bothFeeds('', ['4119']);
     expect(await collect(fetcher)).toEqual({ received: 1, inserted: 0, skipped: 1, deferred: 0 });
-    expect(fetcher.mock.calls.map((c) => String(c[0]))).toEqual(['https://yozm.wishket.com/magazine/feed/']);
+    expect(fetcher.mock.calls).toHaveLength(1); // 피드만 읽고 상세 페이지는 열지 않는다
     expect((await pool.query('select hidden from news')).rows).toEqual([{ hidden: true }]);
+  });
+  it('피드 주소 뒤에 매번 다른 시각 값을 붙여 CDN 캐시의 낡은 사본을 피한다', async () => {
+    const fetcher = bothFeeds('', ['4119']);
+    const now = vi.spyOn(Date, 'now');
+    now.mockReturnValue(1_800_000_000_000);
+    await collect(fetcher);
+    now.mockReturnValue(1_800_000_600_000);
+    await collect(fetcher);
+    const feedUrls = fetcher.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/magazine/feed/'));
+    expect(feedUrls).toEqual(['https://yozm.wishket.com/magazine/feed/?_=1800000000000', 'https://yozm.wishket.com/magazine/feed/?_=1800000600000']);
   });
   it(`한 번에 ${MAX_NEW_PER_RUN}건까지만 받고 나머지는 다음으로 미루며, 상세 페이지는 ${CRAWL_DELAY_MS / 1000}초 간격으로 연다`, async () => {
     const ids = Array.from({ length: MAX_NEW_PER_RUN + 3 }, (_, i) => String(5000 - i));
