@@ -25,13 +25,11 @@ const typeInto = (el: HTMLInputElement, value: string) => settle(async () => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value)
   el.dispatchEvent(new Event('input', { bubbles: true }))
 })
-const choose = (el: HTMLSelectElement, value: string) => settle(async () => {
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, value)
-  el.dispatchEvent(new Event('change', { bubbles: true }))
-})
 const click = (el: Element | null | undefined) => settle(async () => { (el as HTMLElement).click() })
 const searchInput = () => box.querySelector<HTMLInputElement>('.search input')!
-const outletSelect = () => box.querySelector<HTMLSelectElement>('select[aria-label="뉴스레터·매체"]')
+const outletButton = () => box.querySelector<HTMLButtonElement>('button[aria-label="뉴스레터·매체"]')!
+const optionLabels = () => [...box.querySelectorAll('[role="option"]')].map((o) => o.textContent)
+const chooseOutlet = async (name: string) => { if (!box.querySelector('[role="listbox"]')) await click(outletButton()); await click([...box.querySelectorAll('[role="option"]')].find((o) => o.textContent === name)) }
 const titles = () => [...box.querySelectorAll('.info-card h3')].map((n) => n.textContent?.replace('NEW', ''))
 const query = () => new URLSearchParams(window.location.search.slice(1))
 
@@ -86,9 +84,9 @@ describe('소식 목록', () => {
 
   it('뉴스레터(매체)를 고르면 그 매체 글만 보이고 주소에 남는다', async () => {
     await show('/news')
-    const options = [...outletSelect()!.options].map((o) => o.textContent)
-    expect(options).toEqual(['뉴스레터·매체 전체', '데일리바이트', '요즘IT', 'GeekNews'])
-    await choose(outletSelect()!, '요즘IT')
+    await click(outletButton())
+    expect(optionLabels()).toEqual(['뉴스레터·매체 전체', '데일리바이트', '요즘IT', 'GeekNews'])
+    await chooseOutlet('요즘IT')
     expect(titles()).toHaveLength(5)
     expect(query().get('outlet')).toBe('요즘IT')
   })
