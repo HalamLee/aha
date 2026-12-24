@@ -442,7 +442,7 @@ app/
 
 | 메서드·경로 | 입력(zod) | 응답 |
 |---|---|---|
-| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`, `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `postedOn?(YYYY-MM-DD 또는 '')`, `domain?`, `links?([{ platform, platformEtc?, url }] 0~7개, 대표·서로와 같으면 400 field links)`, `content(0~20000)`, `imageUrls?`(0~10개, https·허용 호스트만, `src/lib/imageUrls.ts`. PUT에서 빼면 그대로), `imageOnly?`(받기만 하고 버려요), `hidden`. 자세한 예: `app/.local-data/jobs-collect/UPLOAD-API.md` | `{ job }`(`links` 배열·`postedOn?` 포함) / 409 `duplicate_url` + `{ id, field }`(`field`: `url` 또는 `links.N`, 어떤 공고의 대표·추가 링크와 겹쳐도) |
+| `POST /api/admin/jobs` | ADMIN-01 표 그대로: `platform`, `platformEtc?`(etc일 때 필수 1~20), `company(1~40)`, `title(2~100)`, `url(http/https, ≤500)`, `role?`, `career?`(SPEC 8.3 경력. "경력 6년 이상" 같은 원문 표기는 `6년↑`로 줄여 저장하고, 알아볼 수 없으면 `check`), `location?(≤30)`, `deadline?(YYYY-MM-DD)`, `postedOn?(YYYY-MM-DD 또는 '')`, `domain?`, `links?([{ platform, platformEtc?, url }] 0~7개, 대표·서로와 같으면 400 field links)`, `content(0~20000)`, `imageUrls?`(0~10개, https·허용 호스트만, `src/lib/imageUrls.ts`. PUT에서 빼면 그대로), `imageOnly?`(받기만 하고 버려요), `hidden`. 자세한 예: `app/.local-data/jobs-collect/UPLOAD-API.md` | `{ job }`(`links` 배열·`postedOn?` 포함) / 409 `duplicate_url` + `{ id, field }`(`field`: `url` 또는 `links.N`, 어떤 공고의 대표·추가 링크와 겹쳐도) |
 | `PUT /api/admin/jobs/:id` | 같음(등록 시각은 그대로). `links`·`postedOn`을 빼면 그대로 두고, `links: []`·`postedOn: ''`이면 비워요 | `{ job }` |
 | `PUT /api/admin/jobs/:id/hidden` | `{ hidden: boolean }` | `{ job }` |
 | `DELETE /api/admin/jobs/:id` | — | 204(`deleted_at`) |

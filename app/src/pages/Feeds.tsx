@@ -22,8 +22,9 @@ import { isScrapped, jobList, newsList } from '../store/selectors'
 // 필터 칩에서는 '기타(직접 입력)'를 '기타'로 짧게 보여요
 const DOMAIN_CHIPS = DOMAINS.map(([c]) => [c, jobDomainName(c)] as [string, string])
 const CAREER_CHIPS: [string, string][] = [['intern', '인턴'], ['new', '신입'], ['exp', '경력'], ['any', '경력무관']]
-/** 공고의 경력 코드 → 필터 값. 1~3년·3년↑·상세확인은 '경력'으로 묶어요 */
-const careerGroup = (career: string) => (['y1_3', 'y3_plus', 'check'].includes(career) ? 'exp' : career)
+/** 공고의 경력 값 → 걸리는 필터 값. 연차(6년↑)·상세확인은 '경력', 신입~N년은 '신입'에도 걸려요. 값이 없으면 어느 칩에도 걸리지 않아요 */
+const careerGroups = (career: string) => (!career ? [] : ['intern', 'new', 'any'].includes(career) ? [career] : career.startsWith('신입~') ? ['new', 'exp'] : ['exp'])
+const hasCareer = (picked: string[], career: string) => !picked.length || careerGroups(career).some((g) => picked.includes(g))
 const lastUpdate = (iso?: string) => {
   if (!iso) return '-'
   const t = stampTime(iso) // 26.12.18 07:03
@@ -146,7 +147,7 @@ export function Jobs() {
 
   const { open, closed } = jobList(db)
   const pick = ({ job }: { job: Job }) =>
-    (!domains.length || domains.includes(job.domain)) && (!careers.length || careers.includes(careerGroup(job.career))) &&
+    (!domains.length || domains.includes(job.domain)) && hasCareer(careers, job.career) &&
     (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))
   const byTab = { deadline: open.filter((x) => x.job.deadline), always: open.filter((x) => !x.job.deadline), closed }
   const tab: JobTab = JOB_TABS.find(([t]) => t === query.get('tab'))?.[0] ?? 'deadline'
@@ -154,7 +155,7 @@ export function Jobs() {
   const careerCounts: Record<string, number> = {}
   for (const { job } of byTab[tab]) {
     domainCounts[job.domain] = (domainCounts[job.domain] ?? 0) + 1
-    careerCounts[careerGroup(job.career)] = (careerCounts[careerGroup(job.career)] ?? 0) + 1
+    for (const g of careerGroups(job.career)) careerCounts[g] = (careerCounts[g] ?? 0) + 1
   }
   const all = byTab[tab].filter(pick).map(({ job }) => job)
   // 카드는 10개씩·표는 고른 개수만큼 쪽으로 나눠요
@@ -175,7 +176,7 @@ export function Jobs() {
   const search = (v: string) => { setText(v); replaceQuery(to(1, { q: v })) }
   // 도메인 필터를 바꾼 뒤 보이게 될 공고 수(경력·검색은 그대로)
   const countWith = (nextDomains: string[]) => byTab[tab].filter(({ job }) =>
-    (!nextDomains.length || nextDomains.includes(job.domain)) && (!careers.length || careers.includes(careerGroup(job.career))) &&
+    (!nextDomains.length || nextDomains.includes(job.domain)) && hasCareer(careers, job.career) &&
     (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))).length
   const clearFilters = () => {
     if (domains.length) track('job_filter_apply', { job_domains: [], domain_count: 0, result_count: countWith([]), action: 'clear_all' })

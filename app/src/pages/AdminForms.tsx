@@ -9,6 +9,7 @@ import {
 } from '../mock'
 import { navigate } from '../lib/router'
 import { urlKey } from '../../server/urlKey'
+import { isCareerYears, normalizeCareer } from '../lib/career'
 import { cleanInsight, hasHiddenChar, HIDDEN_CHAR_ERROR, INSIGHT_MAX } from '../lib/textRules'
 import { nowIso, todayYmd } from '../lib/time'
 import { useStore } from '../store/AppStore'
@@ -132,6 +133,7 @@ interface JobDraft {
 }
 /** 추가 원문 링크는 대표 링크 빼고 7개까지(서버와 같아요) */
 const LINKS_MAX = 7
+const YEARS_OPTION = 'years'
 const NO_LINK: LinkDraft = { platform: '', platformEtc: '', url: '' }
 const SAME_LINK = '이미 넣은 링크와 같아요'
 
@@ -182,7 +184,7 @@ function JobEditor({ id }: { id?: string }) {
   const ui = useUi()
   const job = id ? db.jobs.find((j) => j.id === id && !j.deletedAt) : undefined
   const [v, setV] = useState<JobDraft>(() => job
-    ? { employment: job.employment ?? '', platform: job.platform, platformEtc: job.platformEtc ?? '', company: job.company, title: job.title, url: job.url, links: (job.links ?? []).map((l) => ({ platform: l.platform, platformEtc: l.platformEtc ?? '', url: l.url })), role: job.role, career: job.career, location: job.location, domain: job.domain, always: !job.deadline, deadline: job.deadline ?? '', postedOn: job.postedOn ?? '', content: job.content, images: (job.imageUrls ?? []).join('\n'), hidden: job.hidden }
+    ? { employment: job.employment ?? '', platform: job.platform, platformEtc: job.platformEtc ?? '', company: job.company, title: job.title, url: job.url, links: (job.links ?? []).map((l) => ({ platform: l.platform, platformEtc: l.platformEtc ?? '', url: l.url })), role: job.role, career: normalizeCareer(job.career), location: job.location, domain: job.domain, always: !job.deadline, deadline: job.deadline ?? '', postedOn: job.postedOn ?? '', content: job.content, images: (job.imageUrls ?? []).join('\n'), hidden: job.hidden }
     : { employment: '', platform: '', platformEtc: '', company: '', title: '', url: '', links: [], role: 'service_planning', career: 'check', location: '', domain: '', always: false, deadline: '', postedOn: '', content: '', images: '', hidden: false })
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -202,6 +204,8 @@ function JobEditor({ id }: { id?: string }) {
   }))
 
   const images = imageLines(v.images)
+  // 코드가 아닌 경력 값은 '연차 직접 입력' 칸에 적는 중인 말이에요
+  const yearsInput = !CAREERS.some(([c]) => c === v.career)
 
   // 화면에 보이는 순서대로 적어야 첫 빈 칸을 찾아요
   const errs: [string, string | false][] = [
@@ -213,6 +217,7 @@ function JobEditor({ id }: { id?: string }) {
     ...linkErrs.flatMap((le, i): [string, string | false][] => [
       [`#jf-link-${i}-platform`, le.platform], [`#jf-link-${i}-etc`, le.etc], [`#jf-link-${i}-url`, le.url],
     ]),
+    ['#jf-career-years', yearsInput && !isCareerYears(normalizeCareer(v.career)) && '원문처럼 적어 주세요. 예: 6년↑, 3~10년. 확인할 수 없으면 ‘상세확인’을 골라요'],
     ['#jf-domain', !v.domain && REQUIRED],
     ['#jf-deadline', !v.always && !v.deadline && '마감일을 고르거나 ‘상시 채용’을 체크해 주세요'],
     ['#jf-content', !v.content.trim() && !images.length && REQUIRED],
@@ -227,7 +232,7 @@ function JobEditor({ id }: { id?: string }) {
     if (failed.length) return focusFirst(failed)
     const input: JobInput = {
       platform: v.platform as JobPlatform, platformEtc: v.platform === 'etc' ? v.platformEtc.trim() : undefined,
-      company: v.company.trim(), title: v.title.trim(), url: v.url.trim(), role: v.role, career: v.career, location: v.location.trim(),
+      company: v.company.trim(), title: v.title.trim(), url: v.url.trim(), role: v.role, career: normalizeCareer(v.career), location: v.location.trim(),
       domain: v.domain, deadline: v.always ? undefined : v.deadline, postedOn: v.postedOn, employment: v.employment.trim(), content: v.content.trim(), imageUrls: images, hidden: v.hidden,
       links: v.links.map((l) => ({ platform: l.platform as JobPlatform, ...(l.platform === 'etc' ? { platformEtc: l.platformEtc.trim() } : {}), url: l.url.trim() })),
     }
@@ -244,7 +249,7 @@ function JobEditor({ id }: { id?: string }) {
 
   const preview: Job = {
     id: 'preview', platform: v.platform || 'etc', platformEtc: v.platform ? v.platformEtc : '플랫폼', company: v.company, title: v.title,
-    role: v.role, career: v.career, location: v.location, deadline: v.always ? undefined : v.deadline || undefined, domain: v.domain, url: v.url,
+    role: v.role, career: yearsInput ? v.career.trim() : v.career, location: v.location, deadline: v.always ? undefined : v.deadline || undefined, domain: v.domain, url: v.url,
     links: v.links.filter((l) => l.platform).map((l) => ({ platform: l.platform as JobPlatform, platformEtc: l.platformEtc, url: l.url })),
     postedOn: v.postedOn || undefined, employment: v.employment.trim() || undefined, content: v.content, imageUrls: images, postedAt: job?.postedAt ?? nowIso(), collectedAt: job?.collectedAt ?? nowIso(), hidden: v.hidden,
   }
@@ -272,7 +277,8 @@ function JobEditor({ id }: { id?: string }) {
           </Section>
           <Section n={2} title="조건" desc="목록의 필터와 정렬에 쓰여요.">
             <Field id="jf-role" label="직무"><select className="select" id="jf-role" value={v.role} onChange={on('role')}>{JOB_ROLES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></Field>
-            <Field id="jf-career" label="경력"><select className="select" id="jf-career" value={v.career} onChange={on('career')}>{CAREERS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></Field>
+            <Field id="jf-career" label="경력"><select className="select" id="jf-career" value={yearsInput ? YEARS_OPTION : v.career} onChange={(ev) => set('career', ev.target.value === YEARS_OPTION ? '' : ev.target.value)}>{CAREERS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}<option value={YEARS_OPTION}>연차 직접 입력</option></select></Field>
+            {yearsInput && <Field id="jf-career-years" label="경력 연차" req help="원문에 적힌 연차를 그대로 적어요. 예: 6년↑, 3~10년" error={e['jf-career-years']}><input className="input" id="jf-career-years" maxLength={20} aria-invalid={!!e['jf-career-years']} value={v.career} onChange={on('career')} /></Field>}
             <Field id="jf-domain" label="도메인" req error={e['jf-domain']}>
               <select className="select" id="jf-domain" aria-invalid={!!e['jf-domain']} value={v.domain} onChange={on('domain')}><option value="">골라 주세요</option>{DOMAINS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
             </Field>

@@ -11,18 +11,18 @@ type J = [id: string, company: string, title: string, role: string, career: stri
 const J_ROWS: J[] = [
   ['j01', '온새미로페이', '간편결제 서비스 기획자 (신입·주니어)', 'service_planning', 'new', '서울 강남구', '2026-12-21', 'fintech', '2026-12-15'],
   // 같은 공고가 다른 플랫폼에도 올라온 예(추가 원문 링크, SPEC ADMIN-01)
-  ['j02', '바름자산', '자산관리 앱 PO', 'pm_po', 'y1_3', '서울 영등포구', '2026-12-31', 'fintech', '2026-12-14',
+  ['j02', '바름자산', '자산관리 앱 PO', 'pm_po', '1~3년', '서울 영등포구', '2026-12-31', 'fintech', '2026-12-14',
     { links: [{ platform: 'wanted', url: 'https://example.com/jobs/j02-wanted' }, { platform: 'jumpit', url: 'https://example.com/jobs/j02-jumpit' }] }],
   ['j03', '루프머니', '그로스 서비스 기획 인턴', 'service_planning', 'intern', '서울 성동구', null, 'fintech', '2026-12-13'],
   ['j04', '한올카드', '카드 혜택 서비스 기획 (계약직)', 'service_planning', 'any', '서울 중구', '2026-12-31', 'finance', '2026-12-12'],
-  ['j05', '새벽페이', '오프라인 결제 단말 서비스 기획', 'service_planning', 'y1_3', '경기 성남시', '2026-12-19', 'fintech', '2026-12-16'],
-  ['j06', '별빛증권', 'MTS 주문 화면 서비스 기획', 'service_planning', 'y3_plus', '서울 영등포구', '2027-01-15', 'finance', '2026-12-17'],
+  ['j05', '새벽페이', '오프라인 결제 단말 서비스 기획', 'service_planning', '2년↑', '경기 성남시', '2026-12-19', 'fintech', '2026-12-16'],
+  ['j06', '별빛증권', 'MTS 주문 화면 서비스 기획', 'service_planning', '6년↑', '서울 영등포구', '2027-01-15', 'finance', '2026-12-17'],
   ['j07', '누리보험', '보험 청구 앱 UX 기획 (신입)', 'service_planning', 'new', '서울 종로구', '2027-01-08', 'finance', '2026-12-18', { collectedAt: iso('2026-12-18T07:04') }],
-  ['j08', '커머스온', '라이브커머스 PM', 'pm_po', 'y1_3', '서울 마포구', '2026-12-26', 'commerce', '2026-12-11'],
+  ['j08', '커머스온', '라이브커머스 PM', 'pm_po', '3~10년', '서울 마포구', '2026-12-26', 'commerce', '2026-12-11'],
   ['j09', '링크에듀', '학습 서비스 PO 인턴', 'pm_po', 'intern', '원격 근무', '2027-01-31', 'edutech', '2026-12-10'],
   ['j10', '핏케어', '헬스케어 앱 PM', 'pm_po', 'check', '서울 강서구', null, 'healthcare', '2026-12-09'],
   ['j11', '다솜핀테크', '대출 비교 플랫폼 서비스 기획', 'service_planning', 'new', '서울 강남구', '2026-12-10', 'fintech', '2026-12-03'],
-  ['j12', '그린레저', 'B2B 정산 솔루션 서비스 기획', 'service_planning', 'y1_3', '서울 금천구', '2026-12-24', 'ai_saas', '2026-12-05', { recruitClosed: true }],
+  ['j12', '그린레저', 'B2B 정산 솔루션 서비스 기획', 'service_planning', '1~3년', '서울 금천구', '2026-12-24', 'ai_saas', '2026-12-05', { recruitClosed: true }],
   // 관리자가 숨긴 공고 · 관리자가 직접 등록한 공고(P1 대안)
   ['j13', '모아커머스', '커머스 서비스 기획', 'service_planning', 'any', '서울 송파구', '2026-12-27', 'commerce', '2026-12-15', { hidden: true }],
   ['j14', '세움페이', '결제 서비스 기획 인턴', 'service_planning', 'intern', '서울 영등포구', '2027-01-10', 'fintech', '2026-12-17'],
