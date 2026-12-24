@@ -31,10 +31,11 @@ const JOB_COLUMNS = (a: string, withContent: boolean): string => `
   ${withContent ? `${a}.content` : 'null::text'} as content,
   ${a}.posted_at, ${a}.collected_at, ${a}.hidden`;
 
-const NEWS_COLUMNS = (a: string, withContent: boolean): string => `
+const NEWS_COLUMNS = (a: string, withContent: boolean, admin = false): string => `
   ${a}.id, ${a}.platform, ${a}.platform_etc, ${a}.category, ${a}.outlet, ${a}.title, ${a}.summary, ${a}.url,
   ${withContent ? `${a}.content` : 'null::text'} as content,
   ${withContent ? `${a}.insight` : 'null::text'} as insight,
+  ${admin ? `(${a}.platform in ('geeknews', 'yozm') and coalesce(btrim(${a}.insight), '') = '')` : 'null::boolean'} as no_insight,
   ${a}.published_at, ${a}.collected_at, ${a}.hidden`;
 
 interface JobRow {
@@ -70,6 +71,7 @@ interface NewsRow {
   title: string;
   summary: string | null;
   insight: string | null;
+  no_insight: boolean | null;
   url: string;
   content: string | null;
   published_at: Date;
@@ -110,6 +112,7 @@ export const toNews = (r: NewsRow): LiveNews => ({
   title: r.title,
   ...(r.summary ? { summary: r.summary } : {}),
   ...(r.insight ? { insight: r.insight } : {}),
+  ...(r.no_insight === null ? {} : { noInsight: r.no_insight }),
   url: r.url,
   ...(r.content === null ? {} : { content: r.content }),
   publishedAt: r.published_at.toISOString(),
@@ -130,7 +133,7 @@ export async function loadFeeds(db: Queryable, seer: Seer): Promise<Feeds> {
   ).rows.map(toJob);
   const news = (
     await db.query<NewsRow>(
-      `select ${NEWS_COLUMNS('n', false)} from news n
+      `select ${NEWS_COLUMNS('n', false, admin)} from news n
        where ${admin ? 'n.deleted_at is null' : NEWS_VISIBLE('n')}
        order by n.published_at desc, n.id`,
     )

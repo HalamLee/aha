@@ -3,7 +3,7 @@ import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../compone
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
-import { isAutoNews, jobPlatformName, jobRegionName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
+import { isAutoNews, jobPlatformName, lacksInsight, jobRegionName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
 import { track } from '../lib/analytics'
 import { navigate } from '../lib/router'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
@@ -285,7 +285,7 @@ function NewsAdmin() {
             <PublishCheck pub={pub} id={n.id} />
             <td className="t"><a href={`/news/${n.id}`}>{n.title}</a></td><td>{n.outlet}</td><td><NewsTag c={n.category} /></td>
             <td>{stampTime(n.publishedAt)}</td>
-            <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span></td>
+            <td><span className="src-pill">{newsPlatformName(n.platform, n.platformEtc)}</span>{lacksInsight(n) && <span className="src-pill no-insight">인사이트 없음</span>}</td>
             <td><span className={`status${n.hidden ? ' off' : ''}`}>{n.hidden ? '숨김' : '게시 중'}</span></td>
             <PublishCell pub={pub} id={n.id} />
             <td style={{ whiteSpace: 'nowrap' }}>

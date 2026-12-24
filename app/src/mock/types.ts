@@ -161,6 +161,7 @@ export interface News {
   title: string
   summary?: string
   insight?: string
+  noInsight?: boolean // 라이브 관리자 목록에서만 와요(인사이트 본문은 목록에 안 실려요)
   url: string
   content: string // 붙여 넣은 원문 본문
   publishedAt: string

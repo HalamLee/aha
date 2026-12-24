@@ -128,7 +128,7 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
             <li key={i.id}>
               <label>
                 <input type="checkbox" checked={picked.has(i.id)} onChange={() => toggle(i.id)} />
-                <span className="src-pill">{i.platform === 'yozm' ? '요즘IT' : 'GeekNews'}</span>
+                <span className="src-pill">{i.platform === 'yozm' ? '요즘IT' : 'GeekNews'}</span>{!i.hasInsight && <span className="src-pill no-insight">인사이트 없음</span>}
                 <span className="t">{i.title}</span>
                 <span className="muted">{stampTime(i.publishedAt)}</span>
               </label>

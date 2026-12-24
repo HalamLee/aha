@@ -104,6 +104,20 @@ it('운영계로 게시하기는 운영에 없는 글을 보여 주고, 고른 �
   expect(text()).toContain('운영계에 1건을 게시했어요')
 })
 
+it('인사이트가 없는 글에는 "인사이트 없음" 표시가 붙어요', async () => {
+  vi.stubEnv('VITE_APP_ENV', 'preview')
+  const items = [
+    { id: 'a1', title: '인사이트 있는 글', url: 'https://yozm.wishket.com/magazine/detail/1', publishedAt: '2026-12-20T05:00:00Z', platform: 'yozm', hasInsight: true },
+    { id: 'b2', title: '인사이트 없는 글', url: 'https://yozm.wishket.com/magazine/detail/2', publishedAt: '2026-12-20T04:00:00Z', platform: 'yozm', hasInsight: false },
+  ]
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => json(200, { items })))
+  await render()
+  await click(button('운영계로 게시하기'))
+  await flush()
+  const rows = [...document.querySelectorAll('.publish-list li')]
+  expect(rows.map((r) => r.textContent?.includes('인사이트 없음'))).toEqual([false, true])
+})
+
 const manyItems = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `n${i}`, title: `글 ${i}`, url: `https://news.hada.io/topic?id=${i}`, publishedAt: '2026-12-20T05:00:00Z', platform: i % 2 ? 'yozm' : 'geeknews' }))
 const sentSizes = (fetchMock: ReturnType<typeof vi.fn>) =>
   fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/publish/news')).map(([, init]) => JSON.parse(String(init.body)).ids.length)

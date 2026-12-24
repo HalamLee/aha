@@ -155,6 +155,13 @@ describe('인사이트가 필요한 글 목록', () => {
     const { items } = (await res.json()) as { items: { platform: string; title: string }[] };
     expect(items.map((i) => [i.platform, i.title])).toEqual([['yozm', '글 y1'], ['geeknews', '글 g1']]);
   });
+  it('운영계로 게시할 후보는 인사이트가 있는지(hasInsight)도 알려 준다', async () => {
+    await add('yozm', 'y1', '1 hour');
+    await add('yozm', 'done');
+    const res = await devApp().request('/api/admin/geeknews/publishable');
+    const { items } = (await res.json()) as { items: { title: string; hasInsight: boolean }[] };
+    expect(items.map((i) => [i.title, i.hasInsight]).sort()).toEqual([['글 done', true], ['글 y1', false]]);
+  });
   it('개발계가 아니면 404다', async () => {
     expect((await devApp({ appUrl: PRODUCTION_URL }).request('/api/admin/geeknews/insight-pending')).status).toBe(404);
   });
