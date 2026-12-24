@@ -113,7 +113,7 @@ export interface ScrapSaved {
 
 // 채용·소식은 관리자가 직접 등록해요(붙여 넣기 또는 Claude가 폼을 채움). GeekNews만 공식 피드로 자동으로 들어와요.
 export type JobPlatform = 'wanted' | 'saramin' | 'jobkorea' | 'remember' | 'rocketpunch' | 'jumpit' | 'company' | 'etc'
-export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'etc'
+export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'yozm' | 'etc'
 
 /** 같은 공고가 다른 플랫폼에도 올라왔을 때 더하는 원문 링크(대표 링크 url은 따로) */
 export interface JobLink {
@@ -121,6 +121,9 @@ export interface JobLink {
   platformEtc?: string // platform이 'etc'일 때 직접 적은 이름
   url: string
 }
+
+/** 공고 지역(목록 필터용): 서울 / 경기(판교) */
+export type JobRegion = 'seoul' | 'gyeonggi'
 
 export interface Job {
   id: string
@@ -131,6 +134,7 @@ export interface Job {
   role: string // SPEC 8.3 채용 직무 코드
   career: string // SPEC 8.3 경력 코드
   location: string
+  region?: JobRegion // 예전 데모 데이터에는 없어요. 없으면 서울(jobRegion)
   deadline?: string // YYYY-MM-DD, 없으면 상시
   recruitClosed?: boolean // 원문에서 모집이 마감된 공고
   domain: string // 정렬용, 화면에는 안 보여요
@@ -146,7 +150,7 @@ export interface Job {
   deletedAt?: string
 }
 
-export type NewsCategory = 'fintech' | 'pm' | 'dev'
+export type NewsCategory = 'fintech' | 'pm' | 'dev' | 'ai'
 
 export interface News {
   id: string

@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { urlKey } from '../urlKey.js';
+import { isAiTitle } from './aiTitle.js';
 
 export const GEEKNEWS_FEED = 'https://news.hada.io/rss/news';
 export const DEVELOPMENT_URL = 'https://aha-sesac-dev.vercel.app';
@@ -11,6 +12,9 @@ const object = (value: unknown): Node => typeof value === 'object' && value !== 
 const text = (value: unknown): string => typeof value === 'string' ? value.trim() : textValue(object(value)['#text']);
 const textValue = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
 const array = (value: unknown): unknown[] => value === undefined ? [] : Array.isArray(value) ? value : [value];
+
+/** GeekNews 글의 분류. 제목에 AI 말이 있으면 AI, 아니면 개발이다. */
+export const geeknewsCategory = (title: string): 'ai' | 'dev' => (isAiTitle(title) ? 'ai' : 'dev');
 
 export interface GeekNewsEntry { id: string; title: string; url: string; publishedAt: string }
 
@@ -66,8 +70,8 @@ export async function collectGeekNews(pool: Pool, fetchFeed: typeof fetch = fetc
     for (const entry of entries) {
       const result = await client.query(
         `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
-         values ('geeknews', 'dev', 'GeekNews', $1, $2, $2, $3, $4) on conflict do nothing`,
-        [entry.title, entry.url, entry.publishedAt, entry.id],
+         values ('geeknews', $5, 'GeekNews', $1, $2, $2, $3, $4) on conflict do nothing`,
+        [entry.title, entry.url, entry.publishedAt, entry.id, geeknewsCategory(entry.title)],
       );
       inserted += result.rowCount ?? 0;
     }

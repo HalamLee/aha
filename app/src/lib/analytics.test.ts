@@ -162,10 +162,10 @@ describe('속성 허용 목록', () => {
 
   it('GA4에는 배열 값을 쉼표로 이어 보내고 Amplitude에는 배열 그대로 보내요', async () => {
     const a = await load()
-    a.track('job_filter_apply', { job_domains: ['fintech', 'bank'], domain_count: 2 })
+    a.track('job_filter_apply', { job_domains: ['fintech', 'bank'], domain_count: 2, job_regions: ['seoul', 'gyeonggi'], region_count: 2 })
     await a.analyticsReady()
-    expect(amp.track.mock.calls[0][1].job_domains).toEqual(['fintech', 'bank'])
-    expect((gtagCalls().find(c => c[0] === 'event')![2] as Record<string, unknown>).job_domains).toBe('fintech,bank')
+    expect(amp.track.mock.calls[0][1]).toMatchObject({ job_domains: ['fintech', 'bank'], job_regions: ['seoul', 'gyeonggi'], region_count: 2 })
+    expect(gtagCalls().find(c => c[0] === 'event')![2]).toMatchObject({ job_domains: 'fintech,bank', job_regions: 'seoul,gyeonggi', region_count: 2 })
   })
 
   it('이름 규칙에 안 맞거나 GA4 예약 이름이면 보내지 않아요', async () => {

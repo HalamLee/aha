@@ -1,4 +1,4 @@
-/** 마이그레이션 실행기(참고 구현 그대로)와 001~013의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
+/** 마이그레이션 실행기(참고 구현 그대로)와 001~015의 표·제약(LIVE-PLAN 3절, 2.6절 변경 상자) */
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -59,7 +59,7 @@ describe('runMigrations', () => {
   });
 });
 
-describe('migrations/ 001~013', () => {
+describe('migrations/ 001~015', () => {
   /** 실제 마이그레이션을 적용하고, 회원 한 명(u1, 프로필 등록 전)을 만든다. */
   const setUp = async () => {
     expect(await runMigrations(client, 'migrations')).toEqual([
@@ -76,8 +76,13 @@ describe('migrations/ 001~013', () => {
       '011_job_image.sql',
       '012_job_logo.sql',
       '013_job_employment.sql',
+      '014_news_yozm.sql',
       '014_post_promo.sql',
+      '015_news_ai_category.sql',
       '016_post_body_limit.sql',
+      '017_job_region.sql',
+      '018_job_career.sql',
+      '019_job_career_recheck.sql',
     ]);
     await client.query(
       `insert into "user" (id, name, email, "emailVerified") values ('u1', '', 'u1@example.com', true)`,
@@ -220,6 +225,23 @@ describe('migrations/ 001~013', () => {
     expect((await client.query('select count(*)::int as n from job_link')).rows).toEqual([{ n: 0 }]);
   });
 
+  it('소식 분류(015): 핀테크·PM·개발·AI만 받고, 이미 있던 글은 그대로다', async () => {
+    const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '015');
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    const news = (category: string) =>
+      codeOf(`insert into news (platform, category, outlet, title, url, url_key, published_at) values ('web', $1, '매체', '소식 제목', 'https://n.example.com/' || $1, 'n.example.com/' || $1, now())`, [category]);
+    expect(await news('pm')).toBe('ok');
+    expect(await news('ai')).toBe(CHECK);
+    writeFileSync(join(folder, '015_news_ai_category.sql'), readFileSync(join('migrations', '015_news_ai_category.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['015_news_ai_category.sql']);
+    expect((await client.query('select category from news')).rows).toEqual([{ category: 'pm' }]);
+    expect(await news('ai')).toBe('ok');
+    expect(await news('fintech')).toBe('ok');
+    expect(await news('dev')).toBe('ok');
+    expect(await news('etc')).toBe(CHECK);
+  });
+
   it('이미지 주소(011): 이미 있던 공고는 빈 목록이 되고, 한 공고에 10개까지만 받는다', async () => {
     const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '011');
     for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
@@ -258,5 +280,18 @@ describe('migrations/ 001~013', () => {
     };
     expect(await set('a'.repeat(500))).toBe('ok');
     expect(await set('a'.repeat(501))).toBe('23514');
+  });
+
+  it('지역(017): 이미 있던 공고는 모두 서울이고 근무지는 그대로다. 서울·경기만 받는다', async () => {
+    const files = readdirSync('migrations').filter((name) => name.endsWith('.sql') && name < '017');
+    for (const name of files) writeFileSync(join(folder, name), readFileSync(join('migrations', name)));
+    await runMigrations(client, folder);
+    await client.query(`insert into job (platform, company, title, url, url_key, location) values ('wanted', '회사', '공고 제목', 'https://a.example.com/1', 'k0', '경기 성남시')`);
+    writeFileSync(join(folder, '017_job_region.sql'), readFileSync(join('migrations', '017_job_region.sql')));
+    expect(await runMigrations(client, folder)).toEqual(['017_job_region.sql']);
+    expect((await client.query('select region, location from job')).rows).toEqual([{ region: 'seoul', location: '경기 성남시' }]);
+    expect(await codeOf(`update job set region = 'gyeonggi'`)).toBe('ok');
+    expect(await codeOf(`update job set region = 'busan'`)).toBe(CHECK);
+    expect(await codeOf(`update job set region = null`)).toBe('23502');
   });
 });

@@ -24,17 +24,20 @@ type NewsItem = Extract<SyncRequest, { action: 'publishNews' }>['items'][number]
 interface JobRow {
   platform: JobItem['platform']; platform_etc: string | null; company: string; title: string; url: string; role: string; career: string;
   domain: string; location: string; deadline: string | null; recruit_closed: boolean; content: string; hidden: boolean;
-  posted_on: string | null; image_urls: string[]; employment: string; links: { platform: JobItem['platform']; platformEtc: string | null; url: string }[];
+  posted_on: string | null; image_urls: string[]; employment: string; region: NonNullable<JobItem['region']>; links: { platform: JobItem['platform']; platformEtc: string | null; url: string }[];
 }
 interface NewsRow {
-  platform: 'email' | 'web' | 'geeknews' | 'etc'; platform_etc: string | null; category: NewsItem['category']; outlet: string; title: string;
+  platform: 'email' | 'web' | 'geeknews' | 'yozm' | 'etc'; platform_etc: string | null; category: NewsItem['category']; outlet: string; title: string;
   summary: string | null; url: string; url_key: string; content: string; published_at: Date; hidden: boolean; insight: string | null; external_id: string | null;
 }
 
+// region은 서울이 아닐 때만 보낸다. 운영은 모르는 칸이 있으면 400으로 거절하므로(jobSchema가 strictObject), region을 모르는 운영 버전에서는
+// 경기 공고만 failed가 되고 서울로 저장되지 않는다. 서울은 운영의 기본값이라 빼고 보내 어느 버전에나 예전 그대로 올라간다.
 const jobItem = (r: JobRow): JobItem => ({
   platform: r.platform, ...(r.platform_etc ? { platformEtc: r.platform_etc } : {}), company: r.company, title: r.title, url: r.url,
   links: r.links.map((l) => ({ platform: l.platform, ...(l.platformEtc ? { platformEtc: l.platformEtc } : {}), url: l.url })),
   role: r.role, career: r.career, location: r.location, employment: r.employment, domain: r.domain,
+  ...(r.region === 'seoul' ? {} : { region: r.region }),
   ...(r.deadline ? { deadline: r.deadline } : {}), ...(r.posted_on ? { postedOn: r.posted_on } : {}),
   content: r.content, imageUrls: r.image_urls, recruitClosed: r.recruit_closed, hidden: r.hidden,
 });
@@ -98,7 +101,7 @@ export function adminPublishRoutes({ pool, appUrl, publishSecret, fetchImpl }: R
       if (kind === 'job') {
         const { rows } = await pool.query<JobRow>(
           `select platform, platform_etc, company, title, url, role, career, domain, location, to_char(deadline, 'YYYY-MM-DD') as deadline,
-                  recruit_closed, content, hidden, to_char(posted_on, 'YYYY-MM-DD') as posted_on, image_urls, employment,
+                  recruit_closed, content, hidden, to_char(posted_on, 'YYYY-MM-DD') as posted_on, image_urls, employment, region,
                   coalesce((select json_agg(json_build_object('platform', l.platform, 'platformEtc', l.platform_etc, 'url', l.url) order by l.position)
                             from job_link l where l.job_id = job.id), '[]'::json) as links
            from job where id = any($1::uuid[]) and deleted_at is null order by collected_at`,
@@ -116,7 +119,7 @@ export function adminPublishRoutes({ pool, appUrl, publishSecret, fetchImpl }: R
       );
       if (!rows.length) return fail(c, 404, 'not_found', 'news not found');
       // GeekNews 글은 수집기 방식(주소만 확인한 간단한 형태), 직접 올린 뉴스레터는 폼과 같은 검사를 거친다
-      const geek: SyncItem[] = rows.filter((r) => r.platform === 'geeknews').map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key }));
+      const geek: SyncItem[] = rows.filter((r) => r.platform === 'geeknews').map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key, category: r.category === 'ai' ? 'ai' : 'dev' }));
       const letters = rows.filter((r) => r.platform !== 'geeknews').map(newsItem);
       const a = await sendAll(geek, CHUNK_ITEMS, (items) => call<PublishResult>({ action: 'publish', items }));
       const b = await sendAll(letters, CHUNK_ITEMS, (items) => call<PublishResult>({ action: 'publishNews', items }));

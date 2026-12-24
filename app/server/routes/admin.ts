@@ -17,6 +17,7 @@ import type {
   Tone,
   UserResponse,
 } from '../../src/live/contract.js';
+import { normalizeCareer } from '../../src/lib/career.js';
 import { IMAGE_MAX, isImageUrl } from '../../src/lib/imageUrls.js';
 import { cleanInsight, hasHiddenChar, INSIGHT_MAX } from '../../src/lib/textRules.js';
 import { UNIQUE_VIOLATION } from '../errorCode.js';
@@ -25,6 +26,7 @@ import { badBody, fail, readBody, type AppEnv } from '../http.js';
 import { loadJob, loadNews } from '../load/feeds.js';
 import { loadAdminUser, loadPendingUsers } from '../load/members.js';
 import type { Queryable } from '../load/types.js';
+import { AUTO_PLATFORMS } from '../collect/autoSources.js';
 import { inTransaction } from '../transaction.js';
 import { urlKey } from '../urlKey.js';
 import type { RouteDeps } from './deps.js';
@@ -61,7 +63,7 @@ const httpUrl = z
   .refine((s) => chars(s) <= 500 && /^https?:\/\//.test(s) && urlKey(s) !== null && clean(s));
 
 const JOB_PLATFORMS = ['wanted', 'saramin', 'jobkorea', 'remember', 'rocketpunch', 'jumpit', 'company', 'etc'] as const;
-const NEWS_PLATFORMS = ['email', 'web', 'etc'] as const; // geeknews는 서버가 자동으로 넣어서 고를 수 없다
+const NEWS_PLATFORMS = ['email', 'web', 'etc'] as const; // geeknews·yozm은 서버가 자동으로 넣어서 고를 수 없다
 
 /** platform이 etc일 때만 직접 적은 이름이 필요하다(1~20자). 아니면 버린다. */
 const etcName = (platform: string, etc: string | undefined, ctx: z.RefinementCtx) => {
@@ -93,6 +95,7 @@ export const jobSchema = z
     role: optionalText(40),
     career: optionalText(40),
     location: optionalText(30),
+    region: z.enum(['seoul', 'gyeonggi']).optional(),
     employment: optionalText(30),
     deadline: z.union([ymd, z.literal('')]).optional(),
     postedOn: z.union([ymd, z.literal('')]).optional(),
@@ -110,21 +113,26 @@ export const jobSchema = z
     if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', path: ['links'], message: 'the same link appears twice' });
   });
 
-export const newsSchema = z
-  .strictObject({
-    platform: z.enum(NEWS_PLATFORMS),
-    platformEtc: optionalText(20),
-    category: z.enum(['fintech', 'pm', 'dev']),
-    outlet: text(1, 30),
-    title: text(2, 100),
-    url: httpUrl,
-    publishedAt,
-    summary: optionalText(120),
-    insight: insightText.optional(),
-    content: longText,
-    hidden: z.boolean(),
-  })
-  .superRefine((v, ctx) => etcName(v.platform, v.platformEtc, ctx));
+const newsSchemaFor = <P extends readonly [string, ...string[]]>(platforms: P) =>
+  z
+    .strictObject({
+      platform: z.enum(platforms),
+      platformEtc: optionalText(20),
+      category: z.enum(['fintech', 'pm', 'dev', 'ai']),
+      outlet: text(1, 30),
+      title: text(2, 100),
+      url: httpUrl,
+      publishedAt,
+      summary: optionalText(120),
+      insight: insightText.optional(),
+      content: longText,
+      hidden: z.boolean(),
+    })
+    .superRefine((v, ctx) => etcName(v.platform, v.platformEtc, ctx));
+
+export const newsSchema = newsSchemaFor(NEWS_PLATFORMS);
+/** 개발계가 운영으로 게시할 때의 검사. 직접 등록 폼과 같지만 자동 수집 출처(yozm)도 받는다. */
+export const syncNewsSchema = newsSchemaFor([...NEWS_PLATFORMS, 'yozm'] as const);
 
 const hiddenSchema = z.strictObject({ hidden: z.boolean() });
 
@@ -154,7 +162,7 @@ async function parseBody<T>(c: Context<AppEnv>, schema: z.ZodType<T>): Promise<{
 // ── 채용·소식 저장 ───────────────────────────────────────
 
 export type JobInputParsed = z.infer<typeof jobSchema>;
-export type NewsInputParsed = z.infer<typeof newsSchema>;
+export type NewsInputParsed = z.infer<typeof syncNewsSchema>;
 
 export const emptyToNull = (s: string | undefined): string | null => (s ? s : null);
 
@@ -165,7 +173,7 @@ const jobColumns = (v: JobInputParsed) => [
   v.title,
   v.url,
   v.role ?? '',
-  v.career ?? '',
+  normalizeCareer(v.career),
   v.domain ?? '',
   v.location ?? '',
   emptyToNull(v.deadline),
@@ -234,7 +242,7 @@ async function writeLinks(db: Queryable, jobId: string, links: NonNullable<JobIn
 /**
  * 공고 등록(id 없음)·수정. 링크 확인과 저장을 한 트랜잭션에서 하고, 채용 링크 저장끼리는 잠금으로 줄을 세워
  * job.url_key와 job_link.url_key 사이의 중복(표가 달라 unique로는 못 막는 것)도 막는다.
- * 수정에서 links·imageUrls·employment를 빼면 지금 값을 그대로 둔다.
+ * 수정에서 links·imageUrls·employment·region을 빼면 지금 값을 그대로 둔다.
  */
 export async function saveJobRow(pool: Pool, v: JobInputParsed, by: string | null, id?: string): Promise<JobSaveResult> {
   return inTransaction(pool, async (db): Promise<JobSaveResult> => {
@@ -258,9 +266,9 @@ export async function saveJobRow(pool: Pool, v: JobInputParsed, by: string | nul
     if (!jobId) {
       const { rows } = await db.query<{ id: string }>(
         `insert into job (platform, platform_etc, company, title, url, role, career, domain, location, deadline, content, hidden,
-                          url_key, recruit_closed, created_by, posted_on, image_urls, employment)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15, $16::date, $17::text[], $18) returning id`,
-        [...jobColumns(v), keys[0], v.recruitClosed ?? false, by, emptyToNull(v.postedOn), v.imageUrls ?? [], v.employment ?? ''],
+                          url_key, recruit_closed, created_by, posted_on, image_urls, employment, region)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, $11, $12, $13, $14, $15, $16::date, $17::text[], $18, $19) returning id`,
+        [...jobColumns(v), keys[0], v.recruitClosed ?? false, by, emptyToNull(v.postedOn), v.imageUrls ?? [], v.employment ?? '', v.region ?? 'seoul'],
       );
       jobId = rows[0]!.id;
     } else {
@@ -269,9 +277,10 @@ export async function saveJobRow(pool: Pool, v: JobInputParsed, by: string | nul
                         location = $10, deadline = $11::date, content = $12, hidden = $13,
                         url_key = $14, recruit_closed = coalesce($15, recruit_closed),
                         posted_on = case when $16::boolean then $17::date else posted_on end,
-                        image_urls = coalesce($18::text[], image_urls), employment = coalesce($19, employment), updated_at = now()
+                        image_urls = coalesce($18::text[], image_urls), employment = coalesce($19, employment),
+                        region = coalesce($20, region), updated_at = now()
          where id = $1`,
-        [jobId, ...jobColumns(v), keys[0], v.recruitClosed ?? null, v.postedOn !== undefined, emptyToNull(v.postedOn), v.imageUrls ?? null, v.employment ?? null],
+        [jobId, ...jobColumns(v), keys[0], v.recruitClosed ?? null, v.postedOn !== undefined, emptyToNull(v.postedOn), v.imageUrls ?? null, v.employment ?? null, v.region ?? null],
       );
     }
     if (v.links || !id) await writeLinks(db, jobId, links);
@@ -465,9 +474,9 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     }
   });
 
-  /** 긱뉴스(자동 수집) 글은 숨김만 된다. 수정·삭제는 409 */
+  /** 자동 수집(GeekNews·요즘IT) 글은 숨김과 인사이트만 된다. 수정·삭제는 409 */
   const geeknewsLocked = async (id: string): Promise<boolean> =>
-    ((await pool.query("select 1 from news where id = $1 and platform = 'geeknews'", [id])).rowCount ?? 0) > 0;
+    ((await pool.query("select 1 from news where id = $1 and platform = any($2::text[])", [id, AUTO_PLATFORMS])).rowCount ?? 0) > 0;
 
   app.put('/news/:id', async (c) => {
     const id = c.req.param('id');
@@ -502,8 +511,8 @@ export function adminRoutes({ pool }: RouteDeps): Hono<AppEnv> {
     if (!body.ok) return body.res;
     const { rowCount } = await pool.query(
       `update news set insight = $2, content = coalesce($3, content), updated_at = now()
-       where id = $1 and platform = 'geeknews' and deleted_at is null`,
-      [id, emptyToNull(body.data.insight), body.data.content ?? null],
+       where id = $1 and platform = any($4::text[]) and deleted_at is null`,
+      [id, emptyToNull(body.data.insight), body.data.content ?? null, AUTO_PLATFORMS],
     );
     if (!rowCount) return fail(c, 404, 'not_found', 'news not found');
     const res: NewsResponse = { news: (await loadNews(pool, viewerOf(c), id))! };

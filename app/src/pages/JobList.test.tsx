@@ -6,8 +6,9 @@ import { JobDetail } from './FeedDetail'
 import { Jobs } from './Feeds'
 import Home from './Home'
 import MyPage from './MyPage'
+import { track } from '../lib/analytics'
 
-// SPEC JOB-01·04: 마감일 있는 공고/상시 채용/마감된 공고 탭, 경력·도메인 필터, 회사명·제목 검색, 회사 칸, 도메인 태그
+// SPEC JOB-01·04: 마감일 있는 공고/상시 채용/마감된 공고 탭, 경력·도메인·지역 필터, 회사명·제목 검색, 회사 칸, 도메인 태그
 const h = vi.hoisted(() => ({
   store: {} as Record<string, unknown>,
   ui: { toast: vi.fn(), gate: vi.fn(), confirm: vi.fn(), openMember: vi.fn() },
@@ -33,8 +34,8 @@ function useJobs(jobs: Job[], extra: Partial<Db> = {}) {
 }
 
 const CAREER_JOBS = [
-  job('intern', { career: 'intern' }), job('new', { career: 'new' }), job('y1', { career: 'y1_3' }),
-  job('y3', { career: 'y3_plus' }), job('check', { career: 'check' }), job('any', { career: 'any', domain: 'commerce' }),
+  job('intern', { career: 'intern' }), job('new', { career: 'new' }), job('y1', { career: '1~3년' }),
+  job('y3', { career: '6년↑' }), job('check', { career: 'check' }), job('any', { career: 'any', domain: 'commerce' }),
 ]
 const titles = () => [...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href')!.split('/').pop()).sort()
 const input = () => box.querySelector<HTMLInputElement>('.search input')!
@@ -84,6 +85,17 @@ describe('경력 필터', () => {
     expect(titles()).toHaveLength(6)
   })
 
+  it('신입~N년 공고는 신입과 경력 어느 쪽을 골라도 한 번만 보여요', async () => {
+    useJobs([...CAREER_JOBS, job('junior', { career: '신입~3년' })])
+    await show(createElement(Jobs))
+    await openFilter('경력')
+    expect([...box.querySelectorAll('.dfilter-panel label')].map((l) => l.textContent)).toEqual(['인턴1', '신입2', '경력4', '경력무관1'])
+    await click(option('신입'))
+    expect(titles()).toEqual(['junior', 'new'])
+    await click(option('경력'))
+    expect(titles()).toEqual(['check', 'junior', 'new', 'y1', 'y3'])
+  })
+
   it('주소의 모르는 값은 버려요', async () => {
     useJobs(CAREER_JOBS)
     window.history.pushState(null, '', '/jobs?career=intern,nope'); window.dispatchEvent(new PopStateEvent('popstate'))
@@ -92,10 +104,86 @@ describe('경력 필터', () => {
   })
 })
 
+describe('지역 필터', () => {
+  const jobs = [job('s1', {}), job('s2', { region: 'seoul', career: 'intern' }), job('g1', { region: 'gyeonggi' }), job('g2', { region: 'gyeonggi', domain: 'commerce' })]
+  const chips = () => [...box.querySelectorAll('.dfilter-chip')].map((c) => c.textContent)
+
+  it('도메인·경력 옆에 있고, 서울·경기(판교)의 공고 수를 세요. 처음에는 전체가 보여요', async () => {
+    useJobs(jobs)
+    await show(createElement(Jobs))
+    expect([...box.querySelectorAll('.dfilter-btn')].map((b) => b.textContent)).toEqual(['도메인', '경력', '지역'])
+    expect(titles()).toEqual(['g1', 'g2', 's1', 's2'])
+    await openFilter('지역')
+    // s1처럼 지역 값이 없는 예전 데모 공고는 서울로 세요
+    expect([...box.querySelectorAll('.dfilter-panel label')].map((l) => l.textContent)).toEqual(['서울2', '경기(판교)2'])
+  })
+
+  it('여러 개를 고르면 주소와 칩에 남고, 다른 필터와 함께 걸려요. 바꿀 때마다 통계를 한 번 보내요', async () => {
+    useJobs(jobs)
+    const sent = () => vi.mocked(track).mock.calls.filter(([name]) => name === 'job_filter_apply').map(([, props]) => props)
+    await show(createElement(Jobs))
+    await openFilter('지역')
+    await click(option('경기(판교)'))
+    expect(query().get('region')).toBe('gyeonggi')
+    expect(titles()).toEqual(['g1', 'g2'])
+    expect(chips()).toEqual(['경기(판교)'])
+    expect(box.querySelector('.tabs [aria-current="page"]')!.textContent).toBe('마감일 있는 공고2')
+    await click(option('서울'))
+    expect(query().get('region')).toBe('gyeonggi,seoul')
+    expect(titles()).toHaveLength(4)
+    await click(box.querySelector('[aria-label="서울 필터 빼기"]'))
+    await openFilter('도메인')
+    await click(option('커머스'))
+    expect(titles()).toEqual(['g2'])
+    await click(button('모두 지우기'))
+    expect(sent()).toEqual([
+      { job_domains: [], domain_count: 0, job_regions: ['gyeonggi'], region_count: 1, result_count: 2, action: 'select' },
+      { job_domains: [], domain_count: 0, job_regions: ['gyeonggi', 'seoul'], region_count: 2, result_count: 4, action: 'select' },
+      { job_domains: [], domain_count: 0, job_regions: ['gyeonggi'], region_count: 1, result_count: 2, action: 'remove' },
+      { job_domains: ['commerce'], domain_count: 1, job_regions: ['gyeonggi'], region_count: 1, result_count: 1, action: 'select' },
+      { job_domains: [], domain_count: 0, job_regions: [], region_count: 0, result_count: 4, action: 'clear_all' },
+    ])
+    expect(window.location.pathname + window.location.search).toBe('/jobs')
+    expect(titles()).toHaveLength(4)
+  })
+
+  it('경력만 바꾸거나 지우면 통계를 보내지 않아요', async () => {
+    useJobs(jobs)
+    await show(createElement(Jobs))
+    await openFilter('경력')
+    await click(option('인턴'))
+    await click(button('모두 지우기'))
+    expect(track).not.toHaveBeenCalledWith('job_filter_apply', expect.anything())
+  })
+
+  it('주소로 바로 열면 걸려 있고, 모르는 값은 버려요. 탭을 바꿔도 남아요', async () => {
+    useJobs(jobs)
+    window.history.pushState(null, '', '/jobs?region=gyeonggi,busan'); window.dispatchEvent(new PopStateEvent('popstate'))
+    await show(createElement(Jobs))
+    expect(titles()).toEqual(['g1', 'g2'])
+    expect(box.querySelectorAll('.tabs a')[1]!.getAttribute('href')).toBe('/jobs?tab=always&region=gyeonggi')
+  })
+})
+
+describe('수집 지역 안내', () => {
+  it('제목 옆 안내 버튼을 누르면 툴팁이 뜨고 ESC로 닫혀요', async () => {
+    useJobs([])
+    await show(createElement(Jobs))
+    const info = box.querySelector<HTMLButtonElement>('[aria-label="수집 지역 안내"]')!
+    const tip = () => document.querySelector('[role="tooltip"]')
+    expect(tip()).toBeNull()
+    await click(info)
+    expect(tip()!.textContent).toBe('현재 서울 전 지역과 경기 일부 지역(판교)의 채용공고를 수집하고 있어요. 더 필요한 지역이 있다면 건의 게시글로 남겨 주세요.')
+    expect(info.getAttribute('aria-describedby')).toBe(tip()!.id)
+    await settle(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(tip()).toBeNull()
+  })
+})
+
 describe('검색', () => {
   const jobs = [
     job('a', { company: '(주)토스랩', title: '서비스 기획자' }),
-    job('b', { company: '리디', title: 'Payment PM', career: 'y1_3' }),
+    job('b', { company: '리디', title: 'Payment PM', career: '1~3년' }),
     job('c', { company: '당근', title: '토스페이 연동 기획' }),
   ]
 
@@ -238,6 +326,33 @@ describe('마감일 있는 공고 / 상시 채용 / 마감된 공고 탭', () =>
     expect(dday()).toEqual(['마감', '마감'])
     expect(box.querySelector('tr.group')).toBeNull()
     localStorage.clear()
+  })
+})
+
+describe('정렬', () => {
+  // AHA-23: 사용자 화면에 최신 업로드순 정렬을 추가해요. 기본은 마감 임박순(JOB-01)이에요
+  const jobs = [
+    job('a', { deadline: '2099-06-01', postedAt: '2026-12-01T09:00:00+09:00' }),
+    job('b', { deadline: '2099-12-01', postedAt: '2026-12-20T09:00:00+09:00' }),
+    job('c', { deadline: '2026-12-25', postedAt: '2026-12-10T09:00:00+09:00' }),
+  ]
+  const ordered = () => [...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href')!.split('/').pop())
+  const select = () => box.querySelector<HTMLSelectElement>('select[aria-label="정렬"]')!
+
+  it('기본은 마감 임박순이고, 고르면 최신 업로드순으로 바뀌고 주소에 남아요', async () => {
+    useJobs(jobs)
+    await show(createElement(Jobs))
+    expect(select().value).toBe('deadline')
+    expect(ordered()).toEqual(['c', 'a', 'b'])
+    await settle(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select(), 'latest')
+      select().dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(query().get('sort')).toBe('latest')
+    expect(ordered()).toEqual(['b', 'c', 'a'])
+    await go('/jobs')
+    expect(select().value).toBe('deadline')
+    expect(ordered()).toEqual(['c', 'a', 'b'])
   })
 })
 

@@ -58,6 +58,32 @@ it('터치와 눌러서 생긴 포커스에는 뜨지 않아요', async () => {
   expect(tip()).toBeNull()
 })
 
+it('tap을 켜면 터치로 탭해도 바로 뜨고, 버튼 바깥을 누르거나 ESC로 닫혀요', async () => {
+  await act(async () => root.render(<Tooltip text="안내예요" tap><button aria-label="안내">i</button></Tooltip>))
+  const tap = async () => {
+    for (const type of ['pointerover', 'pointerdown', 'pointerout']) await fire(pointer(type, 'touch'))
+    await act(async () => { button().click() })
+  }
+  await tap()
+  expect(tip()?.textContent).toBe('안내예요')
+  expect(button().getAttribute('aria-describedby')).toBe(tip()?.id)
+  await fire(pointer('pointerdown', 'touch'), document.body)
+  expect(tip()).toBeNull()
+  await tap()
+  await fire(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  expect(tip()).toBeNull()
+})
+
+it('tap을 켜면 마우스로 눌러도 떠 있던 안내가 닫히지 않아요', async () => {
+  await act(async () => root.render(<Tooltip text="안내예요" tap><button aria-label="안내">i</button></Tooltip>))
+  await fire(pointer('pointerover'))
+  await wait()
+  await fire(pointer('pointerdown'))
+  expect(tip()).not.toBeNull()
+  await act(async () => { button().click() })
+  expect(tip()).not.toBeNull()
+})
+
 it('위에 자리가 없으면 아래에 띄우고 화면 왼쪽 밖으로 나가지 않아요', async () => {
   vi.spyOn(button(), 'getBoundingClientRect').mockReturnValue({ top: 10, bottom: 46, left: 0, width: 36 } as DOMRect)
   const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100)

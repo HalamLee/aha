@@ -98,14 +98,14 @@
 |---|---|---|---|---|
 | `scrap_add` | 스크랩을 켤 때 | `target_type`: `post` / `job` / `news`, `target_id`, `source`: `post_detail` / `job_detail` / `job_list` / `news_detail` / `news_list`(목록 카드의 스크랩 버튼) | 다시 볼 가치 | P0(글·채용·소식 모두, 2026-12-19 사용자 결정) |
 | `scrap_remove` | 스크랩을 끌 때 | `target_type`, `target_id`, `source`: `post_detail` / `job_detail` / `job_list` / `news_detail` / `news_list` / `my_page` | — | P0 |
-| `job_view` | 채용공고 상세를 열 때 | `job_id`(아하 내부 번호), `job_role`, `career_level`, `job_domain`(모두 SPEC 8.3절 코드), `is_closed`, `has_body`(원문 본문이 있었는지), `job_platform`: `wanted` / `saramin` / `jobkorea` / `remember` / `rocketpunch` / `jumpit` / `company` / `etc`(SPEC 8.3절 플랫폼 코드), `source`: `home_card` / `jobs_page` / `my_scraps` / `direct` | 정보 가치, 상세 열람 | P0 |
+| `job_view` | 채용공고 상세를 열 때 | `job_id`(아하 내부 번호), `job_role`, `career_level`, `job_domain`(모두 SPEC 8.3절 코드. `career_level`은 연차가 적힌 공고를 `exp` 하나로 보내요), `is_closed`, `has_body`(원문 본문이 있었는지), `job_platform`: `wanted` / `saramin` / `jobkorea` / `remember` / `rocketpunch` / `jumpit` / `company` / `etc`(SPEC 8.3절 플랫폼 코드), `source`: `home_card` / `jobs_page` / `my_scraps` / `direct` | 정보 가치, 상세 열람 | P0 |
 | `job_click` | **상세 안에서** 원문 링크를 누를 때(새 탭) | `job_id`, `job_role`, `career_level`, `job_domain`, `is_closed`, `job_platform`(대표 링크의 플랫폼), `link_platform`(상세에서 누른 버튼의 플랫폼, 같은 8개 코드. 링크가 여럿인 공고의 [○○에서 보기]를 구분해요. `my_scraps`에는 없어요, 2026-12-20), **`click_location`**: `detail_top`(위쪽 [원문에서 지원하기]) / `detail_notice`("수집한 내용이에요" 안내의 [원문 보기]) / `detail_bottom`(본문 끝 [원문에서 지원하기]) / `my_scraps`(마이페이지 스크랩 줄의 [원문 보기]) | 정보 가치, 지원 의향 | P0 |
 | `news_view` | 소식 상세를 열 때 | `news_id`(아하 내부 번호), `news_category`: `fintech` / `pm` / `dev`, `news_platform`: `email` / `web` / `geeknews` / `etc`, `has_body`(원문 본문이 있었는지), `source`: `home_card` / `news_page` / `my_scraps` / `direct` | 정보 가치, 출처별 반응 | P0 |
 | `news_click` | **상세 안에서** 원문 링크를 누를 때(새 탭) | `news_id`, `news_category`, `news_platform`, **`click_location`**: `detail_top` / `detail_bottom` / `my_scraps` | 정보 가치 | P0 |
 | `detail_scroll` | 채용·소식 상세의 본문을 50%, 100% 지점까지 읽었을 때(한 번 열 때마다 각 1번) | `content_type`: `job` / `news`, `content_id`, `depth_pct`: `50` / `100`, `is_expanded`("더 보기"를 눌렀는지) | 본문을 실제로 읽는가 | P1 |
 | `list_page_change` | 게시판·채용·소식 목록에서 쪽 번호·이전·다음을 눌러 쪽을 바꿀 때(CMP-PAGINATION) | `list_type`: `board` / `job` / `news`, `page`(이동한 쪽, 1부터) | 목록을 어디까지 훑는가 | P1 |
 | `news_category_select` | 소식 분류 탭을 바꿀 때 | `news_category` | — | P1 |
-| `job_filter_apply` | 채용 **도메인** 필터([도메인 ▾] 드롭다운, **여러 개 선택**)를 바꿀 때(직무 필터는 없어요, 2026-12-19 결정) | `job_domains`(고른 도메인의 SPEC 8.3절 코드 배열, 없으면 빈 배열), `domain_count`(몇 개 골랐는지), `result_count`, `action`: `select` / `remove` / `clear_all` | — | P1 |
+| `job_filter_apply` | 채용 **도메인**·**지역** 필터([도메인 ▾]·[지역 ▾] 드롭다운, **여러 개 선택**)를 바꿀 때마다 1번. [모두 지우기]도 1번이에요(직무 필터는 없어요, 2026-12-19 결정. 지역은 2026-12-23에 더했어요. 경력만 바꾸면 보내지 않아요) | `job_domains`(고른 도메인의 SPEC 8.3절 코드 배열, 없으면 빈 배열), `domain_count`(몇 개 골랐는지), **`job_regions`**(고른 공고 지역 코드 배열 `seoul` / `gyeonggi`, 없으면 빈 배열. 공고의 지역이고 회원의 거주지가 아니에요), **`region_count`**(몇 개 골랐는지), `result_count`(바꾼 뒤 보이는 공고 수), `action`: `select` / `remove` / `clear_all`(방금 바꾼 필터가 비었거나 [모두 지우기]). 어느 쪽을 바꿔도 도메인·지역의 지금 선택을 함께 보내요 | — | P1 |
 | `home_section_click` | 홈 카드에서 무언가를 누를 때 | `section`: `board_card` / `job_card` / `news_card`, `action`: `item` / `more` | 홈 배치 판단 | P0 |
 
 - 수강생 카드에는 쓴 글 영역이 없어서(2026-12-19 결정) "카드의 쓴 글 클릭" 이벤트는 만들지 않아요. 수강생 카드를 봤는지는 4.2절의 카드 열람 정의로 세요. 내가 쓴 글·댓글 탭(P1)을 열 때의 이벤트는 그 기능을 만들 때 함께 넣어요.
@@ -309,7 +309,7 @@ GA4·Amplitude가 "무엇이 몇 번"이라면 Clarity는 "어디를 누르고 �
 - [ ] 수강생 목록 화면(카드 강조로 이동했을 때도)과 채용·소식 상세의 탭 제목이 고정 문구이고 이름·공고 제목이 없어요
 - [ ] 채용·소식 상세에서 원문 링크를 누르면 `job_click`/`news_click`이 `click_location`과 함께 1번만 들어와요
 - [ ] (알림센터는 프로토타입에 있어요. 붙인다면) 종을 열면 `notification_open`, 항목을 누르면 `notification_click`이 `notif_type`과 함께 1번만 들어오고 알림 문구는 어디에도 없어요
-- [ ] 도메인 필터를 여러 개 골라도 `job_filter_apply`가 바꿀 때마다 1번만 들어와요
+- [ ] 도메인·지역 필터를 여러 개 골라도 `job_filter_apply`가 바꿀 때마다 1번만 들어오고, `job_domains`·`job_regions`에 지금 고른 코드가 담겨요
 - [ ] 화면 하나를 열었을 때 `page_view`가 1번만 들어와요(두 번 세지 않음)
 - [ ] 관리자 역할 회원의 `is_admin`이 `true`로, 강사·매니저의 `user_type`이 `instructor`·`manager`로 들어오고, 수강생이면서 관리자인 사람은 `user_type` = `student` + `is_admin` = `true`로 들어와요(지표에서 빠져요)
 - [ ] **데모 배포(`aha-prototype`)·미리보기에서는 분석 요청이 하나도 나가지 않아요**. 개발계(`aha-sesac-dev`)의 요청은 개발계 GA4 측정 ID와 `aha-dev` 키로만 나가요

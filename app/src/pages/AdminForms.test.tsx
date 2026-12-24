@@ -66,6 +66,23 @@ describe('JobForm 새 채용공고', () => {
     expect(document.activeElement?.closest('#jf-platform')).not.toBeNull()
   })
 
+  it('지역은 서울이 기본이고, 경기 공고를 고치면 지금 지역이 채워져 있고 저장해도 남아요', async () => {
+    const region = () => box.querySelector<HTMLSelectElement>('#jf-region')!
+    await render(<JobForm />)
+    expect([...region().options].map((o) => [o.value, o.textContent])).toEqual([['seoul', '서울'], ['gyeonggi', '경기(판교)']])
+    expect(region().value).toBe('seoul')
+    const target = db!.jobs.find((j) => j.region === 'gyeonggi')!
+    await render(<JobForm key="edit" id={target.id} />)
+    expect(region().value).toBe('gyeonggi')
+    await type('#jf-title', '제목만 고친 공고')
+    await click(buttonOf('저장'))
+    expect(db!.jobs.find((j) => j.id === target.id)).toMatchObject({ title: '제목만 고친 공고', region: 'gyeonggi' })
+    await render(<JobForm key="again" id={target.id} />)
+    await act(async () => { region().value = 'seoul'; region().dispatchEvent(new Event('change', { bubbles: true })) })
+    await click(buttonOf('저장'))
+    expect(db!.jobs.find((j) => j.id === target.id)!.region).toBe('seoul')
+  })
+
   it('이미 있는 공고와 같은 원문 링크(꼬리표만 다름)면 저장하지 않고 입력을 두고 [그 공고 열기]를 보여 줘요', async () => {
     await render(<JobForm />)
     const existing = db!.jobs[0]!

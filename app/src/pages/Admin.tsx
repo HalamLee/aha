@@ -3,13 +3,13 @@ import { Avatar, CatTag, CountBadge, Dday, Empty, NewsTag, P1 } from '../compone
 import { Icon } from '../components/Icon'
 import { Pager, usePaged } from '../components/Pager'
 import { useUi } from '../components/Ui'
-import { jobPlatformName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type UserType } from '../mock'
+import { isAutoNews, jobPlatformName, jobRegionName, JOB_PLATFORMS, newsPlatformName, NEWS_PLATFORMS, USER_TYPE_NAME, USER_TYPE_TAG, type Job, type UserType } from '../mock'
 import { track } from '../lib/analytics'
 import { navigate } from '../lib/router'
 import { dateOnly, deadlineOf, fullTime, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
 import { hasStudentFields } from '../store/actions'
-import { displayName, failedSources, authorName, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts } from '../store/selectors'
+import { displayName, failedSources, authorName, memberName, memberStatusName, pendingUsers, recentSignups, typeOf, visiblePosts, type JobSortMode } from '../store/selectors'
 import type { ApprovalDecision } from '../store/types'
 import { Head, JobForm, NewsForm } from './AdminForms'
 import { LiveGeekNewsActions } from './AdminGeeknews'
@@ -133,7 +133,7 @@ function Collect() {
   }
   return (
     <>
-      <Head title="수집 현황" desc="채용공고와 뉴스레터는 직접 등록해요. 개발 소식(GeekNews)만 공식 피드로 자동으로 들어와요." />
+      <Head title="수집 현황" desc="채용공고와 뉴스레터는 직접 등록해요. GeekNews·요즘IT만 공식 피드로 자동으로 들어와요." />
       {waiting > 0 && (
         <div className="prompt-banner" role="status" style={{ marginBottom: 20 }}>
           <span className="pb-icon"><Icon name="idcard" /></span>
@@ -154,10 +154,10 @@ function Collect() {
       <PlatformTable title="채용공고 · 플랫폼별 등록" list={JOB_PLATFORMS} items={db.jobs} name={(c) => jobPlatformName(c)} />
       <PlatformTable title="소식 · 플랫폼별 등록" list={NEWS_PLATFORMS} items={db.news} name={(c) => newsPlatformName(c)} />
       <section className="plat-block">
-        <h2>GeekNews 자동 수집</h2>
+        <h2>GeekNews·요즘IT 자동 수집</h2>
         <div className="collect-bar">
           {mode === 'live'
-            ? <p>GeekNews는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 개발계 관리자에서 <b>운영계로 게시하기</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
+            ? <p>GeekNews와 요즘IT는 <b>개발계에서만</b> 매일 07:00에 자동으로 읽어 와요. 운영에는 GeekNews는 <b>운영계로 게시하기</b>, 요즘IT는 소식 관리의 <b>운영에 게시</b>로 올려요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>
             : <p>매일 <b>07:00</b>에 GeekNews 공식 피드를 읽어 와요. 지금 읽기는 10분에 한 번 쓸 수 있어요.</p>}
           {mode === 'live'
             ? <LiveGeekNewsActions />
@@ -203,26 +203,48 @@ function useRemove() {
   return (apply: () => Promise<void>) => ui.confirm({ title: '삭제할까요?', desc: '목록에서 사라지고 되돌릴 수 없어요. 잠시 내리려면 ‘숨김’을 써 주세요.', ok: '삭제', onOk: () => after(apply(), '삭제했어요') })
 }
 
+// AHA-23: 관리자 화면도 사용자 화면과 같은 두 정렬(마감 임박순·최신 업로드순)을 써요
+const JOB_SORTS: [JobSortMode, string][] = [['latest', '최신 업로드순'], ['deadline', '마감 임박순']]
+
+/** 마감 임박순: 마감 안 된 것(마감일 빠른 순, 상시는 맨 뒤) → 마감된 것(최근 마감 순). 최신 업로드순: 등록 시각 최신 순 */
+function sortJobsAdmin(list: Job[], sort: JobSortMode): Job[] {
+  const byLatest = (a: Job, b: Job) => b.collectedAt.localeCompare(a.collectedAt)
+  if (sort === 'latest') return [...list].sort(byLatest)
+  const withDl = list.map((j) => ({ job: j, dl: deadlineOf(j.deadline, j.recruitClosed) }))
+  const open = withDl.filter((x) => !x.dl.closed).sort((a, b) => a.dl.days - b.dl.days || byLatest(a.job, b.job))
+  const closed = withDl.filter((x) => x.dl.closed).sort((a, b) => (b.job.deadline ?? '').localeCompare(a.job.deadline ?? ''))
+  return [...open, ...closed].map((x) => x.job)
+}
+
 function JobsAdmin() {
   const { db, act } = useStore()
   const hide = useHide()
   const remove = useRemove()
-  const all = db.jobs.filter((j) => !j.deletedAt).sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))
-  const pg = usePaged(all)
+  const [sort, setSort] = useState<JobSortMode>('latest')
+  const all = sortJobsAdmin(db.jobs.filter((j) => !j.deletedAt), sort)
+  const pg = usePaged(all, sort)
   const rows = pg.items
   const pub = usePublish('job', rows.map((j) => j.id))
   return (
     <>
-      <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={<a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>} />
+      <Head title="채용공고 관리" desc="채용 플랫폼에서 모은 공고를 등록하고, 숨기거나 고쳐요." action={
+        <div className="view-controls">
+          <select className="select sel-sm" aria-label="정렬" value={sort} onChange={(e) => setSort(e.target.value === 'deadline' ? 'deadline' : 'latest')}>
+            {JOB_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+          <a className="btn btn-strong" href="/admin/jobs/new"><Icon name="plus" />새 공고</a>
+        </div>
+      } />
       <PublishBar pub={pub} />
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
-        <thead><tr><PublishHead pub={pub} /><th>회사</th><th>공고 제목</th><th>마감</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th>등록 시각</th><th /></tr></thead>
-        <tbody>{rows.length === 0 && <tr><td colSpan={7 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
+        <thead><tr><PublishHead pub={pub} /><th>회사</th><th>공고 제목</th><th>지역</th><th>마감</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th>등록 시각</th><th /></tr></thead>
+        <tbody>{rows.length === 0 && <tr><td colSpan={8 + pub.extraCols} className="empty-inline-cell"><p className="empty-inline">아직 등록한 채용공고가 없어요.</p></td></tr>}{rows.map((j) => {
           const closed = deadlineOf(j.deadline, j.recruitClosed).closed
           return (
             <tr key={j.id} className={`row-click${j.hidden ? ' hidden-row' : ''}`} onClick={rowToDetail(`/jobs/${j.id}`)}>
               <PublishCheck pub={pub} id={j.id} />
               <td>{j.company}</td><td className="t"><a href={`/jobs/${j.id}`}>{j.title}</a></td>
+              <td>{jobRegionName(j)}</td>
               <td><Dday deadline={j.deadline} closed={j.recruitClosed} /></td>
               <td><span className="src-pill">{jobPlatformName(j.platform, j.platformEtc)}{j.links?.length ? ` +${j.links.length}` : ''}</span></td>
               <td><span className={`status${j.hidden || closed ? ' off' : ''}`}>{j.hidden ? '숨김' : closed ? '마감' : '게시 중'}</span></td>
@@ -254,7 +276,7 @@ function NewsAdmin() {
   const pub = usePublish('news', rows.map((n) => n.id))
   return (
     <>
-      <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. 개발 소식(GeekNews)은 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
+      <Head title="소식 관리" desc="뉴스레터·블로그 글을 등록하고, 숨기거나 고쳐요. GeekNews·요즘IT는 자동으로 들어와요." action={<a className="btn btn-strong" href="/admin/news/new"><Icon name="plus" />새 소식</a>} />
       <PublishBar pub={pub} />
       <div className="table-scroll sticky-head"><table className="data-table nowrap">
         <thead><tr><PublishHead pub={pub} /><th>제목</th><th>뉴스레터·매체</th><th>분류</th><th>발행 시각</th><th>플랫폼</th><th>상태</th><PublishHeadStatus pub={pub} /><th /></tr></thead>
@@ -269,7 +291,7 @@ function NewsAdmin() {
             <td style={{ whiteSpace: 'nowrap' }}>
               <PublishButton pub={pub} id={n.id} />
               <button className={`btn ${n.hidden ? 'btn-secondary' : 'btn-ghost'} btn-sm`} onClick={() => hide(n.hidden, () => act.setNewsHidden(n.id, !n.hidden))}>{n.hidden ? '다시 보이기' : '숨김'}</button>
-              {n.platform !== 'geeknews' && <>
+              {!isAutoNews(n.platform) && <>
                 <a className="btn btn-ghost btn-sm" href={`/admin/news/${n.id}/edit`}>수정</a>
                 <button className="btn btn-danger btn-sm" onClick={() => remove(() => act.deleteNews(n.id))}>삭제</button>
               </>}
@@ -278,7 +300,7 @@ function NewsAdmin() {
         ))}</tbody>
       </table></div>
       <Pager {...pg} shown={rows.length} />
-      <p className="help" style={{ marginTop: 12 }}>GeekNews에서 자동으로 들어온 소식은 숨기기만 할 수 있어요. 나머지는 ‘수정’으로 고칠 수 있어요.</p>
+      <p className="help" style={{ marginTop: 12 }}>GeekNews·요즘IT에서 자동으로 들어온 소식은 숨기기만 할 수 있어요. 나머지는 ‘수정’으로 고칠 수 있어요.</p>
     </>
   )
 }

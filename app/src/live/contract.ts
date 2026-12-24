@@ -25,8 +25,8 @@ export type DeletedBy = 'author' | 'admin'
 export type HeartTarget = 'post' | 'comment'
 export type ScrapTarget = 'post' | 'job' | 'news'
 export type JobPlatform = 'wanted' | 'saramin' | 'jobkorea' | 'remember' | 'rocketpunch' | 'jumpit' | 'company' | 'etc'
-export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'etc'
-export type NewsCategory = 'fintech' | 'pm' | 'dev'
+export type NewsPlatform = 'email' | 'web' | 'geeknews' | 'yozm' | 'etc'
+export type NewsCategory = 'fintech' | 'pm' | 'dev' | 'ai'
 
 // ── 오류 ────────────────────────────────────────────────
 
@@ -190,6 +190,9 @@ export interface JobLink {
   url: string
 }
 
+/** 공고 지역(목록 필터용): 서울 / 경기(판교) */
+export type JobRegion = 'seoul' | 'gyeonggi'
+
 /** 목록에는 content(원문 본문)가 없어요. 상세(GET /api/jobs/:id)에서 받아요 */
 export interface LiveJob {
   id: string
@@ -200,6 +203,7 @@ export interface LiveJob {
   role: string
   career: string
   location: string
+  region: JobRegion
   deadline?: string // YYYY-MM-DD
   recruitClosed: boolean
   domain: string
@@ -355,6 +359,7 @@ export interface JobInput {
   role?: string
   career?: string
   location?: string
+  region?: JobRegion // 등록에서 빼면 'seoul', 수정에서 빼면 그대로 둬요
   deadline?: string // YYYY-MM-DD
   employment?: string // 고용형태 30자 이하, ''이면 비워요. 수정에서 빼면 그대로 둬요
   postedOn?: string // YYYY-MM-DD 원문 게시일, ''이면 비워요. 수정에서 빼면 그대로 둬요
@@ -370,7 +375,7 @@ export interface JobInput {
 }
 
 export interface NewsInput {
-  platform: Exclude<NewsPlatform, 'geeknews'>
+  platform: Exclude<NewsPlatform, 'geeknews' | 'yozm'>
   platformEtc?: string
   category: NewsCategory
   outlet: string
@@ -449,9 +454,12 @@ export interface HealthResponse {
 
 /** 개발계에서 읽어 온 GeekNews 글 중 운영에 아직 없는 것 */
 export interface GeekNewsCandidate { id: string; title: string; url: string; publishedAt: string }
-export interface GeekNewsCollectResponse { received: number; inserted: number; skipped: number }
+export interface GeekNewsCollectResponse { received: number; inserted: number; skipped: number; deferred: number; failed: ('geeknews' | 'yozm')[] }
 /** 지금 읽기 마지막 시각과 다음에 쓸 수 있는 시각(쓸 수 있으면 둘 다 null) */
 export interface GeekNewsCollectStatus { lastRunAt: string | null; availableAt: string | null }
+/** 인사이트가 아직 없는 자동 수집 글(Orca 자동화가 읽는다) */
+export interface InsightPendingItem { id: string; platform: 'geeknews' | 'yozm'; title: string; url: string; publishedAt: string }
+export interface InsightPendingResponse { items: InsightPendingItem[] }
 export interface GeekNewsPublishableResponse { items: GeekNewsCandidate[] }
 export interface GeekNewsPublishResponse { inserted: number; skipped: number }
 
