@@ -34,8 +34,8 @@ function useJobs(jobs: Job[], extra: Partial<Db> = {}) {
 }
 
 const CAREER_JOBS = [
-  job('intern', { career: 'intern' }), job('new', { career: 'new' }), job('y1', { career: 'y1_3' }),
-  job('y3', { career: 'y3_plus' }), job('check', { career: 'check' }), job('any', { career: 'any', domain: 'commerce' }),
+  job('intern', { career: 'intern' }), job('new', { career: 'new' }), job('y1', { career: '1~3년' }),
+  job('y3', { career: '6년↑' }), job('check', { career: 'check' }), job('any', { career: 'any', domain: 'commerce' }),
 ]
 const titles = () => [...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href')!.split('/').pop()).sort()
 const input = () => box.querySelector<HTMLInputElement>('.search input')!
@@ -83,6 +83,17 @@ describe('경력 필터', () => {
     await click(button('모두 지우기'))
     expect((window.location.pathname + window.location.search)).toBe('/jobs')
     expect(titles()).toHaveLength(6)
+  })
+
+  it('신입~N년 공고는 신입과 경력 어느 쪽을 골라도 한 번만 보여요', async () => {
+    useJobs([...CAREER_JOBS, job('junior', { career: '신입~3년' })])
+    await show(createElement(Jobs))
+    await openFilter('경력')
+    expect([...box.querySelectorAll('.dfilter-panel label')].map((l) => l.textContent)).toEqual(['인턴1', '신입2', '경력4', '경력무관1'])
+    await click(option('신입'))
+    expect(titles()).toEqual(['junior', 'new'])
+    await click(option('경력'))
+    expect(titles()).toEqual(['check', 'junior', 'new', 'y1', 'y3'])
   })
 
   it('주소의 모르는 값은 버려요', async () => {
@@ -172,7 +183,7 @@ describe('수집 지역 안내', () => {
 describe('검색', () => {
   const jobs = [
     job('a', { company: '(주)토스랩', title: '서비스 기획자' }),
-    job('b', { company: '리디', title: 'Payment PM', career: 'y1_3' }),
+    job('b', { company: '리디', title: 'Payment PM', career: '1~3년' }),
     job('c', { company: '당근', title: '토스페이 연동 기획' }),
   ]
 

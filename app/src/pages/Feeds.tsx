@@ -23,8 +23,9 @@ import { isScrapped, jobList, newsList, type JobSortMode } from '../store/select
 // 필터 칩에서는 '기타(직접 입력)'를 '기타'로 짧게 보여요
 const DOMAIN_CHIPS = DOMAINS.map(([c]) => [c, jobDomainName(c)] as [string, string])
 const CAREER_CHIPS: [string, string][] = [['intern', '인턴'], ['new', '신입'], ['exp', '경력'], ['any', '경력무관']]
-/** 공고의 경력 코드 → 필터 값. 1~3년·3년↑·상세확인은 '경력'으로 묶어요 */
-const careerGroup = (career: string) => (['y1_3', 'y3_plus', 'check'].includes(career) ? 'exp' : career)
+/** 공고의 경력 값 → 걸리는 필터 값. 연차(6년↑)·상세확인은 '경력', 신입~N년은 '신입'에도 걸려요. 값이 없으면 어느 칩에도 걸리지 않아요 */
+const careerGroups = (career: string) => (!career ? [] : ['intern', 'new', 'any'].includes(career) ? [career] : career.startsWith('신입~') ? ['new', 'exp'] : ['exp'])
+const hasCareer = (picked: string[], career: string) => !picked.length || careerGroups(career).some((g) => picked.includes(g))
 const lastUpdate = (iso?: string) => {
   if (!iso) return '-'
   const t = stampTime(iso) // 26.12.18 07:03
@@ -155,7 +156,7 @@ export function Jobs() {
   const { open, closed } = jobList(db, sort)
   const filters = { domain: domains, career: careers, region: regions }
   const pickWith = (f: typeof filters) => ({ job }: { job: Job }) =>
-    (!f.domain.length || f.domain.includes(job.domain)) && (!f.career.length || f.career.includes(careerGroup(job.career))) &&
+    (!f.domain.length || f.domain.includes(job.domain)) && hasCareer(f.career, job.career) &&
     (!f.region.length || f.region.includes(jobRegion(job))) &&
     (!term || job.company.toLowerCase().includes(term) || job.title.toLowerCase().includes(term))
   const pick = pickWith(filters)
@@ -166,7 +167,7 @@ export function Jobs() {
   const regionCounts: Record<string, number> = {}
   for (const { job } of byTab[tab]) {
     domainCounts[job.domain] = (domainCounts[job.domain] ?? 0) + 1
-    careerCounts[careerGroup(job.career)] = (careerCounts[careerGroup(job.career)] ?? 0) + 1
+    for (const g of careerGroups(job.career)) careerCounts[g] = (careerCounts[g] ?? 0) + 1
     regionCounts[jobRegion(job)] = (regionCounts[jobRegion(job)] ?? 0) + 1
   }
   const all = byTab[tab].filter(pick).map(({ job }) => job)
