@@ -334,7 +334,7 @@ describe('정렬', () => {
   const jobs = [
     job('a', { deadline: '2099-06-01', postedAt: '2026-12-01T09:00:00+09:00' }),
     job('b', { deadline: '2099-12-01', postedAt: '2026-12-20T09:00:00+09:00' }),
-    job('c', { deadline: '2026-12-25', postedAt: '2026-12-10T09:00:00+09:00' }),
+    job('c', { deadline: '2099-01-01', postedAt: '2026-12-10T09:00:00+09:00' }),
   ]
   const ordered = () => [...box.querySelectorAll('.info-card .ic-title a')].map((a) => a.getAttribute('href')!.split('/').pop())
   const sortButton = () => box.querySelector<HTMLButtonElement>('button[aria-label="정렬"]')!

@@ -330,7 +330,9 @@ export function LiveStoreProvider({ children }: { children: ReactNode }) {
       loadNews: async (id) => {
         if (contents.current.news.has(id)) return true
         try {
-          const { news } = await api<NewsResponse>('GET', `/api/news/${id}`)
+          const response = await api<NewsResponse | undefined>('GET', `/api/news/${id}`)
+          const news = response?.news
+          if (!news || news.id !== id) return false
           contents.current.news.set(id, newsBody(news))
           editDb((d) => ({ ...d, news: d.news.map((n) => (n.id === id ? toNews(news) : n)) }))
           return true
