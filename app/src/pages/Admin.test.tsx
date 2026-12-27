@@ -168,7 +168,7 @@ it('관리자 채용공고 목록: 최신 업로드순이 기본이고, 마감 �
   db.jobs = [
     { ...base, id: 'old', company: '오래된', collectedAt: '2026-12-01T09:00:00+09:00', deadline: '2099-06-01', recruitClosed: false },
     { ...base, id: 'new', company: '최신', collectedAt: '2026-12-20T09:00:00+09:00', deadline: '2099-12-01', recruitClosed: false },
-    { ...base, id: 'soon', company: '임박', collectedAt: '2026-12-10T09:00:00+09:00', deadline: '2026-12-25', recruitClosed: false },
+    { ...base, id: 'soon', company: '임박', collectedAt: '2026-12-10T09:00:00+09:00', deadline: '2099-01-01', recruitClosed: false },
   ]
   localStorage.setItem('aha-prototype:v1', JSON.stringify({ db, userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))
   await open('/admin/jobs')
