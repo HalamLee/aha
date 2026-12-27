@@ -35,7 +35,11 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 async function readJson(res: Response): Promise<unknown> {
   if (res.status === 204) return undefined
   const text = await res.text()
-  if (!text) return undefined
+  if (!text) {
+    // 본문이 없는 성공은 204뿐이에요. 그 밖의 빈 성공을 넘기면 호출하는 쪽이 r.news 같은 칸을 읽다 죽어요(AHA-67)
+    if (res.ok) throw new ApiError('server_error', res.status)
+    return undefined
+  }
   try {
     return JSON.parse(text)
   } catch {
