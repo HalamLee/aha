@@ -107,7 +107,7 @@ it('회원 관리로 넘어오면 그 사람 줄이 강조되고, 거기서 정�
 })
 
 
-it.each([['/admin/jobs', 'jobs', '채용공고', '8'], ['/admin/news', 'news', '소식', '7']])('관리 목록 %s이 비어 있으면 등록 안내를 보여요', async (path, list, label, columns) => {
+it.each([['/admin/jobs', 'jobs', '채용공고', '10'], ['/admin/news', 'news', '소식', '9']])('관리 목록 %s이 비어 있으면 등록 안내를 보여요', async (path, list, label, columns) => {
   const db = createSeed()
   if (list === 'jobs') db.jobs = []
   else db.news = []
@@ -172,7 +172,7 @@ it('관리자 채용공고 목록: 최신 업로드순이 기본이고, 마감 �
   ]
   localStorage.setItem('aha-prototype:v1', JSON.stringify({ db, userId: ADMIN_ID, upgrades: ['admin-mode', 'user-type', 'approval', 'notif-seed'] }))
   await open('/admin/jobs')
-  const companies = () => [...box.querySelectorAll<HTMLTableRowElement>('tbody tr.row-click')].map((r) => r.cells[0]!.textContent)
+  const companies = () => [...box.querySelectorAll<HTMLTableRowElement>('tbody tr.row-click')].map((r) => r.cells[1]!.textContent) // 첫 칸은 운영 게시 선택 칸이에요
   expect(companies()).toEqual(['최신', '임박', '오래된'])
   const sortButton = () => box.querySelector<HTMLButtonElement>('button[aria-label="정렬"]')!
   expect(sortButton().textContent).toBe('최신 업로드순')
@@ -191,4 +191,38 @@ it('소식 관리에서 인사이트가 없는 자동 수집 글에만 "인사�
   await open('/admin/news')
   const marked = (id: string) => box.querySelector(`a[href="/news/${id}"]`)!.closest('tr')!.textContent!.includes('인사이트 없음')
   expect(['y-none', 'y-done', 'g-blank', 'web-none'].map(marked)).toEqual([true, false, true, false])
+})
+
+// 개발계 전용 기능(지금 읽기·운영 게시): 데모는 모양만, 운영에는 없어요
+it('데모: 관리자 화면에 개발계 전용 기능이 보이고, 눌러도 서버를 부르거나 데이터를 바꾸지 않아요', async () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  const flags = () => box.querySelectorAll('.dev-only').length
+  const press = (label: string) => settle(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent === label && !b.disabled)!.click() })
+  await open('/admin')
+  const before = store.db
+  expect(flags()).toBe(1)
+  expect(box.querySelector('.collect-bar')!.textContent).toContain('개발계에서만')
+  await press('지금 읽기')
+  for (const path of ['/admin/jobs', '/admin/news']) {
+    await open(path)
+    expect(flags()).toBe(2) // 선택 게시 막대 · "운영 게시" 열 머리
+    await press('운영에 게시')
+  }
+  expect(store.db).toBe(before)
+  expect(fetchMock).not.toHaveBeenCalled()
+  vi.unstubAllGlobals()
+})
+
+it.each(['/admin', '/admin/jobs', '/admin/news'])('운영(실제 모드): %s에 개발계 전용 표시와 운영 게시 기능이 없어요', async (path) => {
+  vi.stubEnv('VITE_APP_ENV', '')
+  const { jobs, news } = createSeed()
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ me: null, db: { users: [], posts: [], comments: [], hearts: {}, scraps: [], jobs, news, sources: [] } })))
+  await settle(async () => root.render(<LiveStoreProvider><UiProvider><Admin path={path} /></UiProvider></LiveStoreProvider>))
+  await settle(async () => { await new Promise((r) => setTimeout(r, 30)) })
+  expect(box.querySelector('table tbody tr')).not.toBeNull()
+  expect(box.querySelector('.dev-only, .publish-bar, input[type=checkbox]')).toBeNull()
+  expect([...box.querySelectorAll('th, button')].map((el) => el.textContent)).not.toContain('운영 게시')
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
