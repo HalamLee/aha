@@ -24,3 +24,16 @@ it('제한 시간을 늘리면 40초 걸려도 기다려요', async () => {
   await vi.advanceTimersByTimeAsync(40_001)
   expect(await result).toEqual({ ok: true })
 })
+
+// AHA-67: 본문이 빈 성공 응답이 undefined로 넘어가면 호출하는 쪽에서 r.news를 읽다 TypeError가 나요
+it.each([200, 201])('%i인데 본문이 비어 있으면 server_error예요', async (status) => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status })))
+  const err = await api('GET', '/api/news/n1').catch((e: unknown) => e)
+  expect(err).toBeInstanceOf(ApiError)
+  expect((err as ApiError).code).toBe('server_error')
+})
+
+it('204는 본문이 없어도 성공이에요', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+  expect(await api('DELETE', '/api/admin/news/n1')).toBeUndefined()
+})
