@@ -156,6 +156,28 @@ it('개발계 URL에서 로그인 실패 후에도 analytics=off를 유지한다
   window.history.replaceState(null, '', '/')
 })
 
+it.each([
+  ['빈 응답', 204, null],
+  ['news 누락', 200, {}],
+  ['다른 소식', 200, { news: { id: 'n2', content: '다른 본문' } }],
+] as const)('소식 상세가 %s이면 목록의 제목과 원문 링크를 유지한다', async (_, status, payload) => {
+  const item = { id: 'n1', platform: 'email', outlet: '기획 노트', category: 'pm', title: '결제 흐름', url: 'https://example.com/story', publishedAt: at, collectedAt: at, hidden: false }
+  const detail = vi.fn(() => status === 204 ? new Response(null, { status }) : json(status, payload))
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path === '/api/news/n1') return detail()
+    const response = await fakeFetch(path)
+    if (path !== '/api/bootstrap') return response
+    const body = await response.json()
+    body.db.news = [item]
+    return json(200, body)
+  })
+  await open('/news/n1')
+  expect(detail).toHaveBeenCalled()
+  expect(box.textContent).toContain(item.title)
+  expect(box.querySelector(`a[href="${item.url}"]`)).not.toBeNull()
+  expect(box.textContent).not.toContain('다른 본문')
+})
+
 it('소식 수정 주소를 바로 열면 상세의 콜아웃과 원문을 채우고 목록을 다시 받아도 유지해요', async () => {
   server.role = 'ADMIN'
   const item = { id: 'n1', platform: 'email', outlet: '기획 노트', category: 'pm', title: '결제 흐름', url: 'https://example.com/story', publishedAt: at, collectedAt: at, hidden: false }
