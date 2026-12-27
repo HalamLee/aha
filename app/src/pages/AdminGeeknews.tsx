@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DevOnlyInfo } from '../components/DevOnlyInfo'
 import { Icon } from '../components/Icon'
 import { Dialog, useUi } from '../components/Ui'
 import { api, ApiError } from '../live/api'
@@ -14,6 +15,31 @@ const SEND_MAX = 20 // 서버가 게시 한 번에 받는 개수(server/routes/a
 export const isDevEnv = () => import.meta.env.VITE_APP_ENV === 'preview'
 
 export const PROD_NOTICE = "운영계에서는 GeekNews를 직접 읽지 않아요. 개발계 관리자에서 '지금 읽기' 후 '운영계로 게시하기'를 눌러 주세요."
+
+export const DEMO_PUBLISH_NOTICE = '데모라 실제로 운영계에 게시하지 않아요'
+
+/** 데모의 "운영계로 게시하기" 창에 보이는 가짜 후보 */
+const DEMO_CANDIDATES: GeekNewsCandidate[] = [
+  { id: 'demo-1', title: '작은 팀이 결제 실패율을 절반으로 줄인 방법', url: 'https://example.com/news/demo-1', publishedAt: '2026-12-18T06:40:00+09:00', platform: 'geeknews', hasInsight: true },
+  { id: 'demo-2', title: '기획자가 알아 두면 좋은 오픈뱅킹 API 읽는 법', url: 'https://example.com/news/demo-2', publishedAt: '2026-12-18T05:10:00+09:00', platform: 'yozm', hasInsight: true },
+  { id: 'demo-3', title: '사이드 프로젝트를 끝까지 마치는 일정 관리 습관', url: 'https://example.com/news/demo-3', publishedAt: '2026-12-17T21:30:00+09:00', platform: 'geeknews', hasInsight: false },
+  { id: 'demo-4', title: '요구사항 정의서, 어디까지 써야 할까', url: 'https://example.com/news/demo-4', publishedAt: '2026-12-17T10:00:00+09:00', platform: 'yozm', hasInsight: true },
+]
+
+/** 데모의 지금 읽기 · 운영계로 게시하기. 개발계와 모양만 같고 서버를 부르거나 데이터를 바꾸지 않아요 */
+export function DemoGeekNewsActions() {
+  const ui = useUi()
+  const [publishing, setPublishing] = useState(false)
+  return (
+    <div className="collect-actions">
+      <button className="btn btn-strong" onClick={() => ui.toast('데모라 실제로 새 글을 읽어 오지 않아요')}><Icon name="refresh" size="sm" />지금 읽기</button>
+      <button className="btn btn-secondary" onClick={() => setPublishing(true)}><Icon name="external" size="sm" />운영계로 게시하기</button>
+      <DevOnlyInfo what="GeekNews·요즘IT 새 글을 바로 읽어 오고, 읽은 글을 골라 운영계로 올리는 기능이에요." />
+      <p className="help collect-status" role="status">데모 · 실제로 읽거나 게시하지 않아요</p>
+      {publishing && <PublishDialog demo onClose={() => setPublishing(false)} />}
+    </div>
+  )
+}
 
 export function LiveGeekNewsActions() {
   const ui = useUi()
@@ -79,7 +105,7 @@ export function LiveGeekNewsActions() {
   )
 }
 
-function PublishDialog({ onClose }: { onClose: () => void }) {
+function PublishDialog({ onClose, demo = false }: { onClose: () => void; demo?: boolean }) {
   const ui = useUi()
   const [items, setItems] = useState<GeekNewsCandidate[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -88,16 +114,18 @@ function PublishDialog({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     let alive = true
-    api<GeekNewsPublishableResponse>('GET', '/api/admin/geeknews/publishable').then(
+    const load = demo ? Promise.resolve({ items: DEMO_CANDIDATES }) : api<GeekNewsPublishableResponse>('GET', '/api/admin/geeknews/publishable')
+    load.then(
       (r) => { if (alive) { setItems(r.items); setPicked(new Set(r.items.map((i) => i.id))) } },
       () => { if (alive) setFailed(true) },
     )
     return () => { alive = false }
-  }, [])
+  }, [demo])
 
   const toggle = (id: string) => setPicked((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const publish = async () => {
     if (!picked.size || sending) return
+    if (demo) { ui.toast(DEMO_PUBLISH_NOTICE); return onClose() }
     setSending(true)
     const ids = [...picked]
     const sum: PublishResponse = { inserted: 0, skipped: 0, failed: 0 }

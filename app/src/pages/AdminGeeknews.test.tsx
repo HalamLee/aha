@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { UiProvider } from '../components/Ui'
 import { DemoStoreProvider } from '../store/DemoStore'
-import { LiveGeekNewsActions, PROD_NOTICE } from './AdminGeeknews'
+import { DemoGeekNewsActions, LiveGeekNewsActions, PROD_NOTICE } from './AdminGeeknews'
 
 // 운영은 직접 읽지 않고 안내만, 개발계는 지금 읽기·운영계로 게시하기가 서버를 불러요.
 let root: Root
@@ -25,6 +25,7 @@ it('운영에서는 서버를 부르지 않고 개발계에서 하라는 안내�
   vi.stubGlobal('fetch', fetchMock)
   await render()
   expect(button('운영계로 게시하기')).toBeUndefined()
+  expect(document.querySelector('.dev-only')).toBeNull()
   await click(button('지금 읽기'))
   expect(fetchMock).not.toHaveBeenCalled()
   expect(text()).toContain(PROD_NOTICE)
@@ -186,4 +187,20 @@ it('운영에 닿지 못하면 실패 안내를 보여 줘요', async () => {
   await click(button('운영계로 게시하기'))
   await flush()
   expect(text()).toContain('불러오지 못했어요')
+})
+
+it('데모: 지금 읽기와 게시 창은 모양만 보이고 서버를 부르지 않아요', async () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  await settle(async () => root.render(<DemoStoreProvider><UiProvider><DemoGeekNewsActions /></UiProvider></DemoStoreProvider>))
+  expect(box.querySelector('.dev-only')!.textContent).toContain('개발계 전용')
+  expect(text()).toContain('데모 · 실제로 읽거나 게시하지 않아요')
+  await click(button('지금 읽기'))
+  expect(text()).toContain('데모라 실제로 새 글을 읽어 오지 않아요')
+  await click(button('운영계로 게시하기')); await flush()
+  expect(document.querySelectorAll('.publish-list li')).toHaveLength(4)
+  await click(button('선택한 4건 게시')); await flush()
+  expect(text()).toContain('데모라 실제로 운영계에 게시하지 않아요')
+  expect(document.querySelector('.publish-list')).toBeNull() // 창이 닫혀요
+  expect(fetchMock).not.toHaveBeenCalled()
 })
