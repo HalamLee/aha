@@ -930,3 +930,8 @@ tr.is-focus td { animation: row-focus 2.8s ease-out; }
 /* 개발계 표: 운영 게시 */
 .publish-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
 .publish-bar .help { margin: 0; }
+
+/* 데모에서 개발계 전용 기능에 붙이는 표시(알약 + 설명 (i)) */
+.dev-only { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; margin-left: 6px; }
+.dev-only-flag { padding: 2px 8px; border-radius: 999px; background: var(--warn-50); color: var(--warn-700); border: 1px solid var(--warn-700); font-size: 11px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+.dev-only-info { width: 32px; height: 32px; margin: -4px 0; }

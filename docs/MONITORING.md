@@ -18,7 +18,7 @@
 - 데모(`aha-prototype`)는 Sentry가 꺼져 있어요. 조건이 빌드 때 거짓이라 Sentry 코드가 화면 묶음에서 빠지고, 서버는 `/api` 전부 404라 아무것도 보내지 않아요.
 - 개발계(`aha-sesac-dev`, `VITE_APP_ENV=preview`)는 Sentry environment가 `development`, 운영(`VITE_APP_ENV=production`)은 `production`이에요. Slack 알림 머리글이 `[운영]`·`[개발계]`로 나뉘어요.
 - 세션 리플레이·성능 추적(자동 계측)·프로파일링은 켜지 않아요.
-- **느린 요청 알림**(2026-12-21 추가): 요청 하나가 5초(`SLOW_REQUEST_MS`)를 넘으면 ① Vercel 런타임 로그에 `slow_request` JSON 한 줄(경로 패턴·상태·총 시간·단계별 시간·DB 연결 수)을 남기고 ② Sentry에 경고(`느린 요청 GET /api/bootstrap`)를 보내요. 같은 주소는 한 이슈로 묶여서 Slack 알림은 처음 한 번만 와요(Slack 머리글 `[운영] 서버 느림`). 모든 `/api` 응답에는 `Server-Timing` 머리글이 붙어서, 브라우저 개발자 도구 Network > Timing에서 `session`(로그인 확인)·`limit`(요청 횟수 검사)·`me`·`users`·`board`·`feeds`(bootstrap 단계)별 시간을 볼 수 있어요. 시간(ms)과 주소 패턴뿐이고 사용자 값은 없어요. 코드: `app/server/timing.ts`, `app/server/app.ts`(0번 미들웨어).
+- **느린 요청 알림**(2026-12-21 추가): 요청 하나가 5초 이상 걸리면 경로·상태·전체 시간·단계별 시간·DB 연결 수를 `slow_request`로 기록하고 Sentry가 켜져 있으면 경고를 보내요. 예약 수집(`GET /api/cron/geeknews`)과 직접 수집(`POST /api/admin/geeknews/collect`)은 120초부터 기록해요. Slack은 Sentry 알림 규칙에 맞는 이벤트를 시간당 최대 20건 전달해요. 응답의 `Server-Timing`에서 단계별 시간을 확인할 수 있어요. [요청 시간 측정](../app/server/app.ts)과 [웹훅 처리](../app/server/routes/hooks.ts)를 참고해요.
 
 ## 2. 환경 변수 (이름만, 값은 Vercel에만)
 
@@ -32,7 +32,7 @@
 | `JIRA_API_TOKEN` | **비밀** | 같음 | Atlassian API 토큰. 이슈 생성에만 쓰며 로그·오류에 남기지 않아요. 만료일 전에 다시 발급해야 해요 |
 | `JIRA_PROJECT_KEY` | 서버 전용 | 같음 | 이슈를 만들 프로젝트 키. 없으면 `AHA` |
 | `JIRA_BOARD_ID` | 서버 전용 | 같음 | 스크럼 보드 번호(`AHA`는 1). 있으면 진행 중인 스프린트에 넣어 이슈가 보드의 "해야 할 일"에 생겨요. 진행 중인 스프린트가 없으면 백로그로 만들어져요 |
-| `GEEKNEWS_PUBLISH_SECRET` | **비밀** | 같음 | 개발계 → 운영 GeekNews 게시 서명 키. **개발계와 운영 두 프로젝트에 같은 값**을 넣어요. 개발계 관리자의 "운영계로 게시하기"가 이 키로 서명해 운영 `/api/internal/geeknews`로 보내고, 운영은 서명이 맞을 때만 저장해요. 없으면 게시 기능이 꺼져요(운영은 받기 주소가 404, 개발계는 게시가 503) |
+| `GEEKNEWS_PUBLISH_SECRET` | **비밀** | 같음 | 개발계 → 운영 긱뉴스·요즘IT·채용공고·뉴스레터 게시 서명 키. **개발계와 운영 두 프로젝트에 같은 값**을 넣어요. 개발계 관리자가 [운영계로 게시하기]나 관리 표의 [운영에 게시]를 누르면 개발계 서버가 이 키로 서명해 운영 `/api/internal/geeknews`로 보내고, 운영은 서명이 맞을 때만 저장해요. 없으면 게시 기능이 꺼져요(운영은 받기 주소가 404, 개발계는 게시가 503) |
 | `SLACK_WEBHOOK_URL` | **비밀** | 같음 | Slack 수신 웹훅 주소. 없으면 Slack 알림을 보내지 않아요 |
 
 - 넷 다 없어도 앱은 켜져요. 그 기능만 꺼져요(`app/api/index.ts`).
