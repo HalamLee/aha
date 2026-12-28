@@ -38,10 +38,13 @@ export function stampTime(iso: string): string {
   return `${yymmdd(a)} ${pad(a.h)}:${pad(a.min)}`
 }
 
-/** 소식 발행일: 오늘이면 "오늘 오후 2:35", 아니면 "26.12.18". 날짜만 있는 소식(UTC 00:00으로 저장)은 한국 시간 "오전 9:00"으로 보여요 */
-export function newsDate(iso: string): string {
-  const a = parts(new Date(iso))
-  return a.ymd === todayYmd() ? `오늘 ${clock(a)}` : yymmdd(a)
+/** 소식 발행일: 오늘이면 "오늘 오후 2:35", 아니면 "26.12.18". 날짜만 있는 소식(UTC 00:00으로 저장, 한국 시간 오전 9:00은 시각을 모르는 자리표시)은 오늘이면 수집 시각을 대신 보여요 */
+export function newsDate(iso: string, collectedAt?: string): string {
+  const d = new Date(iso)
+  const a = parts(d)
+  if (a.ymd !== todayYmd()) return yymmdd(a)
+  const timeUnknown = d.getTime() % 86_400_000 === 0
+  return `오늘 ${clock(timeUnknown && collectedAt ? parts(new Date(collectedAt)) : a)}`
 }
 
 const dayNum = (ymd: string) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10)) / 86_400_000

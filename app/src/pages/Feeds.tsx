@@ -289,7 +289,7 @@ function NewsTable({ list }: { list: NewsItem[] }) {
             <td className="nw"><NewsTag c={n.category} /></td>
             <td className="t">{withinHours(n.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`/news/${n.id}`}>{n.title}</a></td>
             <td>{n.outlet}</td>
-            <td className="nw"><time dateTime={n.publishedAt}>{newsDate(n.publishedAt)}</time></td>
+            <td className="nw"><time dateTime={n.publishedAt}>{newsDate(n.publishedAt, n.collectedAt)}</time></td>
             <td><NewsScrap id={n.id} /></td>
           </tr>
         ))}
@@ -355,7 +355,7 @@ export function News({ route }: { route: Route }) {
             {shown.map((n) => (
               <article key={n.id} className="info-card news">
                 <div className="ic-body">
-                  <p className="ic-co"><NewsTag c={n.category} /><span>{n.outlet}</span><span className="dot">·</span><time dateTime={n.publishedAt}>{newsDate(n.publishedAt)}</time></p>
+                  <p className="ic-co"><NewsTag c={n.category} /><span>{n.outlet}</span><span className="dot">·</span><time dateTime={n.publishedAt}>{newsDate(n.publishedAt, n.collectedAt)}</time></p>
                   <h3 className="ic-title clamp2">{withinHours(n.collectedAt, 24) && <span className="new-badge">NEW</span>}<a href={`/news/${n.id}`}>{n.title}</a></h3>
                   {n.summary && <p className="ic-sub">{n.summary}</p>}
                 </div>
