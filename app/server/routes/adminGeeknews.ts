@@ -9,7 +9,7 @@ import type { GeekNewsCandidate, GeekNewsCollectResponse, GeekNewsCollectStatus,
 import { collectAll } from '../collect/all.js';
 import { AUTO_PLATFORMS } from '../collect/autoSources.js';
 import { DEVELOPMENT_URL } from '../collect/geeknews.js';
-import { callProduction, MAX_ITEMS, type CheckResult, type PublishResult, type SyncItem } from '../geeknewsSync.js';
+import { callProduction, CHUNK_ITEMS, MAX_ITEMS, type CheckResult, type PublishResult, type SyncItem } from '../geeknewsSync.js';
 import { fail, readBody, badBody, type AppEnv } from '../http.js';
 import { hitLimit, windowStart } from '../rateLimit.js';
 import type { RouteDeps } from './deps.js';
@@ -20,7 +20,7 @@ const CANDIDATE_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const publishSchema = z.strictObject({ ids: z.array(z.string().regex(UUID)).min(1).max(MAX_ITEMS) });
 
-interface Row { id: string; platform?: 'geeknews' | 'yozm'; title: string; url_key: string; published_at: Date; external_id: string | null; category?: string; insight?: string | null }
+interface Row { id: string; platform?: 'geeknews' | 'yozm'; title: string; url_key: string; published_at: Date; external_id: string | null; category?: string; insight?: string | null; content?: string | null }
 const candidate = (r: Row): GeekNewsCandidate => ({ id: r.id, title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), platform: r.platform === 'yozm' ? 'yozm' : 'geeknews', hasInsight: !!r.insight?.trim() });
 
 export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: RouteDeps): Hono<AppEnv> {
@@ -88,14 +88,20 @@ export function adminGeeknewsRoutes({ pool, appUrl, publishSecret, fetchImpl }: 
     const parsed = publishSchema.safeParse(body);
     if (!parsed.success) return fail(c, 400, 'bad_request', 'ids must be 1-50 news ids', { field: 'ids' });
     const { rows } = await pool.query<Row>(
-      `select id, title, url_key, published_at, external_id, category from news
+      `select id, title, url_key, published_at, external_id, category, insight, content from news
        where id = any($1::uuid[]) and platform = 'geeknews' and deleted_at is null and not hidden`,
       [parsed.data.ids],
     );
     if (!rows.length) return fail(c, 404, 'not_found', 'news not found');
-    const items: SyncItem[] = rows.map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key, category: r.category === 'ai' ? 'ai' : 'dev' }));
+    const items: SyncItem[] = rows.map((r) => ({ title: r.title, url: r.url_key, publishedAt: r.published_at.toISOString(), externalId: r.external_id ?? r.url_key, category: r.category === 'ai' ? 'ai' : 'dev', ...(r.insight?.trim() ? { insight: r.insight } : {}), ...(r.content ? { content: r.content } : {}) }));
     try {
-      const result = await callProduction<PublishResult>(publishSecret, { action: 'publish', items }, fetchImpl);
+      // 본문이 길어서(글당 최대 20,000자) 운영 받기의 크기 한도에 맞게 5건씩 나눠 보낸다. 같은 글을 다시 보내도 안전하다
+      const result: PublishResult = { inserted: 0, skipped: 0 };
+      for (let i = 0; i < items.length; i += CHUNK_ITEMS) {
+        const part = await callProduction<PublishResult>(publishSecret, { action: 'publish', items: items.slice(i, i + CHUNK_ITEMS) }, fetchImpl);
+        result.inserted += part.inserted;
+        result.skipped += part.skipped;
+      }
       console.info(JSON.stringify({ event: 'geeknews_published', ...result }));
       return c.json({ ...result } satisfies GeekNewsPublishResponse);
     } catch {
