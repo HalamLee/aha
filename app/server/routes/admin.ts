@@ -42,8 +42,8 @@ const text = (min: number, max: number, oneLine = true) =>
     .trim()
     .refine((s) => chars(s) >= min && chars(s) <= max && clean(s) && (!oneLine || !/[\r\n]/.test(s)));
 const optionalText = (max: number) => text(0, max).optional();
-const longText = z.string().refine((s) => chars(s) <= 20000 && clean(s));
-const insightText = z.string().overwrite(cleanInsight).refine((s) => chars(s) <= INSIGHT_MAX && !hasHiddenChar(s));
+export const longText = z.string().refine((s) => chars(s) <= 20000 && clean(s));
+export const insightText = z.string().overwrite(cleanInsight).refine((s) => chars(s) <= INSIGHT_MAX && !hasHiddenChar(s));
 const insightSchema = z.strictObject({ insight: insightText, content: longText.optional() });
 
 const isYmd = (s: string): boolean => {

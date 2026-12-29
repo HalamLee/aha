@@ -92,6 +92,41 @@ describe('운영 받기 주소', () => {
     expect((await prod.query('select url_key, category from news order by url_key')).rows.map((r) => r.category)).toEqual(['ai', 'dev', 'dev']);
     expect((await send(receiver(), { action: 'publish', items: [{ ...item('4'), category: 'pm' }] })).status).toBe(400);
   });
+  it('인사이트·본문을 함께 보내면 새 글에 같이 저장한다', async () => {
+    const res = await send(receiver(), { action: 'publish', items: [{ ...item('1'), insight: '인사이트 1', content: '[원문 내용]\n본문 1' }, item('2')] });
+    expect(await res.json()).toEqual({ inserted: 2, skipped: 0 });
+    const { rows } = await prod.query('select url_key, insight, content from news order by url_key');
+    expect(rows).toEqual([
+      { url_key: 'https://news.hada.io/topic?id=1', insight: '인사이트 1', content: '[원문 내용]\n본문 1' },
+      { url_key: 'https://news.hada.io/topic?id=2', insight: null, content: '' },
+    ]);
+  });
+  it('이미 있는 글은 비어 있는 인사이트·본문만 채우고, 값이 있으면 덮어쓰지 않는다 [AHA-74]', async () => {
+    await send(receiver(), { action: 'publish', items: [item('1'), item('2'), item('3')] });
+    await prod.query("update news set insight = '운영 인사이트', content = '운영 본문' where url_key like '%id=2'");
+    await prod.query("update news set insight = '운영 인사이트 3' where url_key like '%id=3'");
+    const res = await send(receiver(), { action: 'publish', items: [
+      { ...item('1'), insight: '새 인사이트 1', content: '새 본문 1' },
+      { ...item('2'), insight: '새 인사이트 2', content: '새 본문 2' },
+      { ...item('3'), insight: '새 인사이트 3', content: '새 본문 3' },
+    ] });
+    expect(await res.json()).toEqual({ inserted: 2, skipped: 1 });
+    const { rows } = await prod.query('select url_key, insight, content from news order by url_key');
+    expect(rows).toEqual([
+      { url_key: 'https://news.hada.io/topic?id=1', insight: '새 인사이트 1', content: '새 본문 1' },
+      { url_key: 'https://news.hada.io/topic?id=2', insight: '운영 인사이트', content: '운영 본문' },
+      { url_key: 'https://news.hada.io/topic?id=3', insight: '운영 인사이트 3', content: '새 본문 3' },
+    ]);
+  });
+  it('인사이트·본문 없이 다시 보내면 기존 글을 건드리지 않는다', async () => {
+    await send(receiver(), { action: 'publish', items: [{ ...item('1'), insight: '인사이트', content: '본문' }] });
+    expect(await (await send(receiver(), { action: 'publish', items: [item('1')] })).json()).toEqual({ inserted: 0, skipped: 1 });
+    expect((await prod.query('select insight, content from news')).rows).toEqual([{ insight: '인사이트', content: '본문' }]);
+  });
+  it('너무 긴 인사이트·본문은 400이다', async () => {
+    expect((await send(receiver(), { action: 'publish', items: [{ ...item('1'), content: '가'.repeat(20001) }] })).status).toBe(400);
+    expect((await send(receiver(), { action: 'publish', items: [{ ...item('1'), insight: '가'.repeat(1501) }] })).status).toBe(400);
+  });
   it('이미 있는 주소를 알려 준다(숨긴 글 포함)', async () => {
     await send(receiver(), { action: 'publish', items: [item('1')] });
     await prod.query('update news set hidden = true');
@@ -203,6 +238,28 @@ describe('개발계 → 운영 게시', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ inserted: 1, skipped: 0 });
     expect((await prod.query('select url_key, title from news')).rows).toEqual([{ url_key: 'https://news.hada.io/topic?id=2', title: '글 2' }]);
+  });
+  it('개발계 글의 인사이트·본문을 운영에 함께 올리고, 다시 게시하면 운영의 빈 글을 채운다 [AHA-74]', async () => {
+    await seedDev('1', '2');
+    await dev.query("update news set insight = '인사이트 ' || external_id, content = '본문 ' || external_id where external_id like '%id=2'");
+    const ids = (await dev.query<{ id: string }>('select id from news')).rows.map((r) => r.id);
+    expect(await (await post(devApp(), '/api/admin/geeknews/publish', { ids })).json()).toEqual({ inserted: 2, skipped: 0 });
+    expect((await prod.query('select url_key, insight, content from news order by url_key')).rows).toEqual([
+      { url_key: 'https://news.hada.io/topic?id=1', insight: null, content: '' },
+      { url_key: 'https://news.hada.io/topic?id=2', insight: '인사이트 https://news.hada.io/topic?id=2', content: '본문 https://news.hada.io/topic?id=2' },
+    ]);
+    // 나중에 개발계에서 1번 글에 인사이트를 채우면, 다시 게시해서 운영의 빈 글을 채운다
+    await dev.query("update news set insight = '늦게 쓴 인사이트', content = '늦게 쓴 본문' where external_id like '%id=1'");
+    expect(await (await post(devApp(), '/api/admin/geeknews/publish', { ids })).json()).toEqual({ inserted: 1, skipped: 1 });
+    expect((await prod.query("select insight, content from news where url_key like '%id=1'")).rows).toEqual([{ insight: '늦게 쓴 인사이트', content: '늦게 쓴 본문' }]);
+  });
+  it('긴 본문이 든 글 12건도 5건씩 나눠 보내 모두 올린다 [AHA-74]', async () => {
+    const ids12 = Array.from({ length: 12 }, (_, i) => String(i + 1));
+    await seedDev(...ids12);
+    await dev.query("update news set insight = '인사이트', content = repeat('가', 20000)");
+    const ids = (await dev.query<{ id: string }>('select id from news')).rows.map((r) => r.id);
+    expect(await (await post(devApp(), '/api/admin/geeknews/publish', { ids })).json()).toEqual({ inserted: 12, skipped: 0 });
+    expect((await prod.query("select count(*) from news where char_length(content) = 20000")).rows[0]).toEqual({ count: '12' });
   });
   it('숨기거나 GeekNews가 아닌 글, 잘못된 요청은 올리지 않는다', async () => {
     await seedDev('1');

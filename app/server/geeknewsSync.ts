@@ -8,7 +8,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { jobSchema, newsColumns, saveJobRow, syncNewsSchema } from './routes/admin.js';
+import { insightText, jobSchema, longText, newsColumns, saveJobRow, syncNewsSchema } from './routes/admin.js';
 import { UNIQUE_VIOLATION } from './errorCode.js';
 import { urlKey } from './urlKey.js';
 
@@ -48,6 +48,9 @@ const item = z.strictObject({
   externalId: z.string().min(1).max(1000),
   /** 개발계가 분류한 값. 없으면 개발(이전 형식) */
   category: z.enum(['dev', 'ai']).default('dev'),
+  /** 개발계에서 쓴 인사이트·본문. 있으면 같이 저장하고, 이미 있는 글이면 운영의 빈 칸만 채운다 */
+  insight: insightText.optional(),
+  content: longText.optional(),
 });
 export type SyncItem = z.infer<typeof item>;
 
@@ -86,15 +89,25 @@ export function syncReceiver(pool: Pool, appUrl: string, secret: string | undefi
       return c.json({ existing: rows.map((r) => r.url_key) } satisfies CheckResult);
     }
     if (parsed.data.action === 'publishNews' || parsed.data.action === 'publishJobs') return c.json(await saveMany(pool, parsed.data));
+    // inserted = 새로 저장한 글 + 이미 있던 글의 빈 인사이트·본문을 채운 글. 운영의 값은 덮어쓰지 않는다 [AHA-74]
     let inserted = 0;
     for (const entry of parsed.data.items) {
       const key = urlKey(entry.url)!;
-      const result = await pool.query(
-        `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id)
-         values ('geeknews', $5, 'GeekNews', $1, $2, $2, $3::timestamptz, $4) on conflict do nothing`,
-        [entry.title, key, new Date(entry.publishedAt).toISOString(), entry.externalId, entry.category],
-      );
-      inserted += result.rowCount ?? 0;
+      try {
+        const result = await pool.query(
+          `insert into news (platform, category, outlet, title, url, url_key, published_at, external_id, insight, content)
+           values ('geeknews', $5, 'GeekNews', $1, $2, $2, $3::timestamptz, $4, nullif(btrim($6), ''), coalesce($7, ''))
+           on conflict (url_key) do update set
+             insight = case when coalesce(btrim(news.insight), '') = '' then coalesce(excluded.insight, news.insight) else news.insight end,
+             content = case when news.content = '' then excluded.content else news.content end,
+             updated_at = now()
+           where (coalesce(btrim(news.insight), '') = '' and excluded.insight is not null) or (news.content = '' and excluded.content <> '')`,
+          [entry.title, key, new Date(entry.publishedAt).toISOString(), entry.externalId, entry.category, entry.insight ?? null, entry.content ?? null],
+        );
+        inserted += result.rowCount ?? 0;
+      } catch (error) {
+        if (!isUnique(error)) throw error; // 주소는 다르지만 외부 번호가 같은 글은 이전처럼 건너뛴다
+      }
     }
     return c.json({ inserted, skipped: parsed.data.items.length - inserted } satisfies PublishResult);
   });
