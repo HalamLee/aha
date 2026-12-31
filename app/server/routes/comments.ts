@@ -41,7 +41,12 @@ export function commentRoutes({ pool }: RouteDeps): Hono<AppEnv> {
 
     const result = await inTransaction(pool, async (db) => {
       await db.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`comment:${viewer.id}`]);
-      const post = (await db.query<{ deleted_at: Date | null }>('select deleted_at from post where id = $1', [postId])).rows[0];
+      const post = (
+        await db.query<{ deleted_at: Date | null; anonymous: boolean; author_id: string | null; as_admin: boolean }>(
+          'select deleted_at, anonymous, author_id, as_admin from post where id = $1',
+          [postId],
+        )
+      ).rows[0];
       if (!post) return { error: 'post_not_found' as const };
       if (post.deleted_at) return { error: 'post_deleted' as const };
 
@@ -73,9 +78,26 @@ export function commentRoutes({ pool }: RouteDeps): Hono<AppEnv> {
         [viewer.id],
       );
       if ((recent.rows[0]?.count ?? 0) >= WRITE_LIMIT_PER_HOUR) return { error: 'too_many' as const };
+      // 익명 글의 댓글 번호: 글쓴이는 0, 나머지는 처음 댓글 단 순서대로 1부터. 같은 사람은 같은 번호. 관리자 댓글은 번호 없음.
+      let anonNo: number | null = null;
+      if (post.anonymous && !asAdmin) {
+        if (!post.as_admin && post.author_id === viewer.id) anonNo = 0;
+        else {
+          // 여러 사람이 동시에 달아도 번호가 겹치지 않게 글 단위로 차례를 세운다.
+          await db.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`anon:${postId}`]);
+          const numbered = await db.query<{ no: number }>(
+            `select coalesce(
+               (select anon_no from comment where post_id = $1 and author_id = $2 and anon_no > 0 limit 1),
+               (select coalesce(max(anon_no), 0) + 1 from comment where post_id = $1)
+             )::int as no`,
+            [postId, viewer.id],
+          );
+          anonNo = numbered.rows[0]!.no;
+        }
+      }
       const made = await db.query<{ id: string }>(
-        `insert into comment (post_id, parent_id, author_id, as_admin, body) values ($1, $2, $3, $4, $5) returning id`,
-        [postId, topId, viewer.id, asAdmin, body],
+        `insert into comment (post_id, parent_id, author_id, as_admin, body, anon_no) values ($1, $2, $3, $4, $5, $6) returning id`,
+        [postId, topId, viewer.id, asAdmin, body, anonNo],
       );
       return { id: made.rows[0]!.id };
     });

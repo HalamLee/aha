@@ -59,7 +59,7 @@ export interface User {
   profile?: Profile
 }
 
-export type Category = 'free' | 'meetup' | 'info' | 'promo' | 'ask' | 'notice' // notice(공지)는 관리자 모드로만 써요
+export type Category = 'free' | 'meetup' | 'info' | 'promo' | 'anon' | 'ask' | 'notice' // notice(공지)는 관리자 모드로만 써요
 
 export interface Post {
   id: string
@@ -70,6 +70,7 @@ export interface Post {
   views: number
   viewedBy: string[]
   pinned?: boolean // 게시판 맨 위에 고정(공지만 가능, 관리자가 공지 등록·수정에서 켜요)
+  anonymous?: boolean // 익명 글(AHA-76): "익명"으로 표시. 실제 서비스에서는 authorId가 본인에게만 와요
   asAdmin?: boolean // 관리자 모드로 쓴 글(= 공지, category 'notice'): "관리자"로 표시하고 이름·카드는 안 보여요. authorId는 실제 쓴 사람으로 남겨요
   createdAt: string
   updatedAt?: string
@@ -82,6 +83,7 @@ export interface Comment {
   postId: string
   parentId?: string
   authorId: string
+  anonNo?: number // 익명 글의 댓글 번호(0 = 글쓴이 "익명", 1부터 "익1")
   asAdmin?: boolean // 관리자로 단 댓글(Post.asAdmin과 같은 규칙)
   body: string
   createdAt: string

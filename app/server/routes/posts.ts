@@ -1,10 +1,12 @@
 /**
  * 게시글: POST /posts, PUT·DELETE /posts/:id, PATCH /posts/:id/pin, POST /posts/:id/view(LIVE-PLAN 4.2절). 담당: W2.
  * 규칙: 공지(notice)는 관리자 모드(asAdmin)의 ADMIN만, 고정(pinned)은 공지만, 수정은 본인(관리자 모드 글은 ADMIN),
+ * 익명(anon)·문의/건의(ask) 새 글은 익명이고, 이 둘은 다른 카테고리와 서로 바꿀 수 없다(AHA-76).
  * 삭제는 본인 + ADMIN(관리자 모드 글은 지금 ADMIN만). 본문은 sanitize.ts로 정리한 뒤 태그를 뺀 글자 수를 센다.
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
+import { isAnonCategory } from '../../src/lib/anon.js';
 import { cleanText, hasHiddenChar } from '../../src/lib/textRules.js';
 import { BODY_HTML_LIMIT } from '../../src/lib/richtextRules.js';
 import { askMessage, notifyLater, type AskPost } from '../alerts.js';
@@ -49,7 +51,7 @@ const title = z
   .refine((text) => !hasHiddenChar(text));
 
 const postInput = z.object({
-  category: z.enum(['free', 'meetup', 'info', 'promo', 'ask', 'notice']),
+  category: z.enum(['free', 'meetup', 'info', 'promo', 'anon', 'ask', 'notice']),
   title,
   body: z.string(),
   asAdmin: z.boolean().optional(),
@@ -107,9 +109,9 @@ export function postRoutes({ pool, appUrl, slack, jira, stage }: RouteDeps): Hon
       );
       if ((recent.rows[0]?.count ?? 0) >= WRITE_LIMIT_PER_HOUR) return null;
       const made = await db.query<{ id: string }>(
-        `insert into post (author_id, as_admin, category, title, body, body_len, pinned)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [viewer.id, asAdmin, category, title, body.html, body.length, pinned],
+        `insert into post (author_id, as_admin, category, title, body, body_len, pinned, anonymous)
+         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        [viewer.id, asAdmin, category, title, body.html, body.length, pinned, isAnonCategory(category)],
       );
       return { id: made.rows[0]!.id, created: true };
     });
@@ -117,15 +119,8 @@ export function postRoutes({ pool, appUrl, slack, jira, stage }: RouteDeps): Hon
     // 문의/건의 새 글은 운영진 Slack 채널에 알리고 Jira CS 이슈로도 만든다. 응답 뒤에 보내서 둘이 느리거나 실패해도 글 등록은 그대로 성공한다.
     if (result.created && category === 'ask') {
       const { id } = result;
-      // 화면과 같은 이름: 관리자 모드 글은 "관리자"(src/store/selectors.ts ADMIN_NAME), 아니면 프로필 이름. Slack·Jira가 한 번만 조회한다.
-      let cached: Promise<AskPost> | undefined;
-      const askPost = (): Promise<AskPost> =>
-        (cached ??= (async () => {
-          const name = asAdmin
-            ? '관리자'
-            : (await pool.query<{ name: string }>('select name from profile where user_id = $1', [viewer.id])).rows[0]?.name;
-          return { id, title, body: body.html, authorName: name ?? '프로필 등록 전' };
-        })());
+      // 화면과 같은 이름: 관리자 모드 글은 "관리자", 아니면 "익명"(AHA-76). 작성자 정보는 Slack·Jira로 보내지 않는다.
+      const askPost = async (): Promise<AskPost> => ({ id, title, body: body.html, authorName: asAdmin ? '관리자' : '익명' });
       notifyLater(slack, 'ask', async () => askMessage(stage, appUrl, await askPost()));
       createCsLater(jira, 'ask', async () => csIssue(stage, appUrl, await askPost()));
     }
@@ -156,6 +151,8 @@ export function postRoutes({ pool, appUrl, slack, jira, stage }: RouteDeps): Hon
       if (!allowed || (category === 'notice' && !post.as_admin)) return 'forbidden' as const;
       // 공지는 다른 카테고리로, 일반 글은 공지로 바꿀 수 없다(2.6절 변경 상자 10번 ⑧).
       if ((category === 'notice') !== (post.category === 'notice')) return 'notice_locked' as const;
+      // 익명이 풀리거나 생기지 않게, 익명·문의/건의는 카테고리를 바꿀 수 없다.
+      if (category !== post.category && (isAnonCategory(category) || isAnonCategory(post.category))) return 'category_locked' as const;
       // 고정을 보내지 않았으면 공지로 남는 동안 지금 값을 유지하고, 공지가 아니게 되면 푼다.
       const nextPinned = category === 'notice' ? (pinned ?? post.pinned) : false;
       await db.query(
@@ -168,6 +165,7 @@ export function postRoutes({ pool, appUrl, slack, jira, stage }: RouteDeps): Hon
     if (outcome === 'deleted') return fail(c, 410, 'deleted', 'post was deleted');
     if (outcome === 'forbidden') return fail(c, 403, 'forbidden', 'you cannot edit this post');
     if (outcome === 'notice_locked') return fail(c, 400, 'bad_request', 'notices cannot change category', { field: 'category' });
+    if (outcome === 'category_locked') return fail(c, 400, 'bad_request', 'this category cannot be changed', { field: 'category' });
     return c.json({ post: await loadPost(pool, viewer, id) });
   });
 

@@ -124,7 +124,7 @@ describe('문의/건의 글 등록과 Jira', () => {
     expect(response.status).toBe(200);
     await vi.waitFor(() => expect(created).toHaveLength(1));
     expect(created[0]!.summary).toBe('[개발계 테스트] 로그인이 안 돼요');
-    expect(created[0]!.text).toContain('작성자: 김하나');
+    expect(created[0]!.text).toContain('작성자: 익명');
     expect(created[0]!.text).not.toContain('asker@example.com');
   });
 

@@ -6,7 +6,7 @@ import { useRoute } from '../lib/router'
 import { cleanText, hasHiddenChar, HIDDEN_CHAR_ERROR } from '../lib/textRules'
 import { fullTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, authorLabel, authorName, authorOf, canEdit, displayName, heartsOf, threadsOf } from '../store/selectors'
+import { ADMIN_NAME, anonName, authorLabel, authorName, authorOf, canEdit, displayName, heartsOf, threadsOf } from '../store/selectors'
 import { Avatar, charLen, Linkify } from './bits'
 import { AdminAvatar } from './Byline'
 import { Icon } from './Icon'
@@ -87,7 +87,9 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
   const guard = useGuard()
   const [menu, setMenu] = useState(false)
   const [editing, setEditing] = useState(false)
-  const author = authorOf(db, c.authorId)
+  const anon = anonName(c)
+  // 익명 댓글은 내 것이어도 사진·카드 없이 번호만 보여요
+  const author = anon ? undefined : authorOf(db, c.authorId)
   const mine = me?.id === c.authorId
   const editable = canEdit(me, c) // 관리자로 단 댓글은 관리자 누구나 고칠 수 있어요
   const hearts = heartsOf(db, `comment:${c.id}`)
@@ -116,7 +118,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
       const hasReplies = db.comments.some((x) => x.parentId === c.id)
       // 서버가 지운 뒤에만 토스트해요. 실패하면 저장소가 실패 토스트 하나만 띄워요
       act.deleteComment(c.id, by).then(() => {
-        track('comment_delete', { post_id: post.id, is_reply: !!c.parentId, deleted_by: by, has_replies: hasReplies })
+        track('comment_delete', { post_id: post.id, post_category: post.category, is_reply: !!c.parentId, deleted_by: by, has_replies: hasReplies })
         ui.toast('삭제했어요')
       }, () => {})
     },
@@ -129,8 +131,8 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
         : author ? <a href={`${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size={reply ? 'xs' : 'sm'} /></a> : <Avatar size={reply ? 'xs' : 'sm'} />}
       <div className="body">
         <div className="head">
-          {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, c.authorId)}</span>}
-          {c.authorId === post.authorId && !!c.asAdmin === !!post.asAdmin && <span className="badge-author">작성자</span>}
+          {c.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{anon ?? authorLabel(db, c.authorId)}</span>}
+          {(anon ? c.anonNo === 0 : c.authorId === post.authorId && !!c.asAdmin === !!post.asAdmin) && <span className="badge-author">작성자</span>}
           <time dateTime={c.createdAt}>{fullTime(c.createdAt)}</time>
           {c.updatedAt && <span className="edited">(수정됨)</span>}
           {(editable || state === 'admin') && !editing && (
@@ -149,7 +151,7 @@ function CommentItem({ c, post, reply, onReply }: { c: Comment; post: Post; repl
           ? <div className="c-edit"><Composer initial={c.body} placeholder="댓글을 고쳐 주세요" submitLabel="저장" autoFocus onCancel={() => setEditing(false)}
               onSubmit={async (b) => {
                 try { await act.editComment(c.id, b) } catch { return false }
-                track('comment_update', { post_id: post.id, is_reply: !!c.parentId }); setEditing(false); ui.toast('저장했어요'); return true
+                track('comment_update', { post_id: post.id, post_category: post.category, is_reply: !!c.parentId }); setEditing(false); ui.toast('저장했어요'); return true
               }} /></div>
           : <p className="text"><Linkify text={c.body} /></p>}
         <div className="actions">

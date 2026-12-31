@@ -7,7 +7,7 @@ import { navigate } from '../lib/router'
 import { useFitRows } from '../lib/useFitRows'
 import { listDate } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, authorLabel, displayName, homeJobs, homeNews, visiblePosts } from '../store/selectors'
+import { ADMIN_NAME, anonName, authorLabel, displayName, homeJobs, homeNews, visiblePosts } from '../store/selectors'
 
 // SCR-HOME-01 홈 (HOME-01, HOME-02)
 
@@ -56,7 +56,7 @@ function BoardCard() {
           {posts.map((p) => (
             <li key={p.id}>
               <a href={`/board/${p.id}`} onClick={(e) => { if (!guard('login', `/board/${p.id}`, undefined, 'post_view')) e.preventDefault(); else homeClick('board_card', 'item')() }}><CatTag c={p.category} /><span className="hl-t">{p.title}</span></a>
-              <span className="hl-m">{p.asAdmin ? ADMIN_NAME : state === 'guest' ? '수강생' : authorLabel(db, p.authorId)} · {listDate(p.createdAt)}</span>
+              <span className="hl-m">{p.asAdmin ? ADMIN_NAME : anonName(p) ?? (state === 'guest' ? '수강생' : authorLabel(db, p.authorId))} · {listDate(p.createdAt)}</span>
             </li>
           ))}
         </ul>

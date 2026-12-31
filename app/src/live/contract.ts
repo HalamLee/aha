@@ -19,7 +19,7 @@ export type Tone = 1 | 2 | 3 | 4 | 5
 export type Goal = 'edu' | 'job' | 'both'
 export type Gender = 'f' | 'm'
 /** notice(공지)는 ADMIN이 관리자 모드(asAdmin: true)로 쓸 때만 돼요. 일반 글쓰기에서는 고를 수 없어요 */
-export type Category = 'free' | 'meetup' | 'info' | 'promo' | 'ask' | 'notice'
+export type Category = 'free' | 'meetup' | 'info' | 'promo' | 'anon' | 'ask' | 'notice'
 export type WritableCategory = Exclude<Category, 'notice'>
 export type DeletedBy = 'author' | 'admin'
 export type HeartTarget = 'post' | 'comment'
@@ -149,6 +149,7 @@ export interface LivePost {
   /** 관리자 모드 글(asAdmin)은 쓴 사람 본인에게만 채우고 나머지는 null. 비로그인에게는 늘 null. 탈퇴하면 null */
   authorId: string | null
   asAdmin: boolean
+  anonymous?: boolean // 익명 글: authorId는 본인에게만
   category: Category
   title: string
   /** 정리한 HTML. 비로그인에게는 없음 */
@@ -171,6 +172,7 @@ export interface LiveComment {
   parentId?: string
   authorId?: string | null
   asAdmin?: boolean
+  anonNo?: number // 익명 글의 댓글 번호(0 = 글쓴이)
   body?: string
   createdAt: string
   updatedAt?: string

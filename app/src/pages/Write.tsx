@@ -5,8 +5,9 @@ import { BODY_LIMIT, bodyToEditorHtml, bodyToSave } from '../lib/richtext'
 import { BODY_HTML_LIMIT } from '../lib/richtextRules'
 import { Icon } from '../components/Icon'
 import { useUi } from '../components/Ui'
-import { CATEGORY_HELP, type Category } from '../mock'
+import { ANON_NOTICE, CATEGORY_HELP, type Category } from '../mock'
 import { navigate, replace, type Route } from '../lib/router'
+import { isAnonCategory } from '../lib/anon'
 import { useStore } from '../store/AppStore'
 import { canEdit } from '../store/selectors'
 import { useLeaveGuard } from '../lib/useLeaveGuard'
@@ -32,7 +33,7 @@ class EditorBoundary extends Component<{ children: ReactNode }, { failed: boolea
 // SCR-BOARD-03 글쓰기 · SCR-BOARD-04 글 수정 (BOARD-04·05)
 // 관리자 모드(?as=admin, 관리자 화면의 [공지 등록]): 카테고리는 공지로 정해지고 "관리자"로 올라가요. 일반 글쓰기에서는 공지를 고를 수 없어요.
 
-const CATS: Category[] = ['free', 'meetup', 'info', 'promo', 'ask']
+const CATS: Category[] = ['free', 'meetup', 'info', 'promo', 'anon', 'ask']
 /** 필수 칸 오류 문구(SPEC 3절 "필수 칸 검증", QA-BOARD-07) */
 const REQUIRED = '필수 항목이에요'
 
@@ -139,7 +140,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
         <h1>{adminMode ? (editing ? '공지 수정' : '공지 등록') : editing ? '글 수정' : '글쓰기'}</h1>
         {editing ? <p>고친 뒤 저장하면 글에 (수정됨)이 붙어요.</p> : adminMode && <p>작성자는 "관리자"로 보여요. 내 이름으로 쓰려면 게시판에서 글쓰기를 써 주세요.</p>}
       </div></div>
-      <form className="write-card" onSubmit={submit}>
+      <form className="write-card" onSubmit={submit} data-clarity-mask={isAnonCategory(cat) ? 'true' : undefined}>
         {adminMode ? (
           <div className="field">
             <span className="label">카테고리</span>
@@ -153,7 +154,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="label" style={{ marginBottom: 8 }}>카테고리<span className="req">*</span></legend>
           <div className={`cat-pick${tried && errs.cat ? ' invalid' : ''}`}>
-            {CATS.map((c) => (
+            {CATS.filter((c) => !editing || c === editing.category || (!isAnonCategory(c) && !isAnonCategory(editing.category))).map((c) => (
               <label key={c} className={cat === c ? 'on' : ''}>
                 <input type="radio" name="cat" className="sr-only" checked={cat === c} onChange={() => setCat(c)} />
                 <b><CatTag c={c} /></b><span>{CATEGORY_HELP[c]}</span>
@@ -161,6 +162,7 @@ export default function Write({ route, editId }: { route: Route; editId?: string
             ))}
           </div>
           {tried && errs.cat && <p className="field-error"><Icon name="alert" size="sm" />{REQUIRED}</p>}
+          {isAnonCategory(cat) && (!editing || editing.anonymous) && <p className="help">{ANON_NOTICE}</p>}
         </fieldset>
         )}
         <div className="field">

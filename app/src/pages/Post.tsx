@@ -11,7 +11,7 @@ import { bodyToSafeHtml } from '../lib/richtext'
 import { navigate, replace } from '../lib/router'
 import { fullTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, authorLabel, authorOf, canEdit, displayName, heartsOf, isScrapped } from '../store/selectors'
+import { ADMIN_NAME, anonName, authorLabel, authorOf, canEdit, displayName, heartsOf, isScrapped } from '../store/selectors'
 
 // SCR-BOARD-02 게시글 상세 (BOARD-03·06·09·10, MEM-03)
 
@@ -46,7 +46,8 @@ export default function PostPage({ id }: { id: string }) {
   if (!post) return <Missing />
   if (post.deletedAt) return <Missing deleted />
 
-  const author = authorOf(db, post.authorId)
+  const anon = anonName(post)
+  const author = anon ? undefined : authorOf(db, post.authorId)
   const mine = me?.id === post.authorId
   const editable = canEdit(me, post) // 관리자 모드 글은 관리자 누구나 고칠 수 있어요
   const hearts = heartsOf(db, `post:${post.id}`)
@@ -66,7 +67,7 @@ export default function PostPage({ id }: { id: string }) {
     e.preventDefault()
     if (!guard('profile', undefined, undefined, 'scrap', 'post')) return
     const on = !scrapped
-    act.setScrap('post', post.id, on).then(() => track(on ? 'scrap_add' : 'scrap_remove', { target_type: 'post', target_id: post.id, source: 'post_detail' }), () => {})
+    act.setScrap('post', post.id, on).then(() => track(on ? 'scrap_add' : 'scrap_remove', { target_type: 'post', target_id: post.id, post_category: post.category, source: 'post_detail' }), () => {})
     if (scrapped) ui.toast('스크랩을 해제했어요')
     else ui.toast('스크랩했어요. 마이페이지에서 볼 수 있어요', { href: '/me', label: '보기' })
   }
@@ -83,8 +84,9 @@ export default function PostPage({ id }: { id: string }) {
     },
   })
 
+  // 익명 글은 화면 녹화(Clarity)에 글자가 남지 않게 가려요
   return (
-    <div className="container page">
+    <div className="container page" data-clarity-mask={post.anonymous ? 'true' : undefined}>
       <a className="back" href="/board"><Icon name="chevron-left" size="sm" />목록으로</a>
       <article className="post">
         <header className="post-head">
@@ -96,7 +98,7 @@ export default function PostPage({ id }: { id: string }) {
                 ? <AdminAvatar size="sm" />
                 : author ? <a href={`${memberTo}`} onClick={goProfile} aria-label={`${displayName(author)} 프로필`}><Avatar user={author} size="sm" /></a> : <Avatar size="sm" />}
               <div>
-                {post.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{authorLabel(db, post.authorId)}</span>}
+                {post.asAdmin ? <b className="admin-name">{ADMIN_NAME}</b> : author ? <a href={`${memberTo}`} onClick={goProfile}>{displayName(author)}</a> : <span className="muted">{anon ?? authorLabel(db, post.authorId)}</span>}
                 <div className="sub">
                   <time dateTime={post.createdAt}>{fullTime(post.createdAt)}</time>
                   {post.updatedAt && <span className="edited">(수정됨)</span>}

@@ -50,7 +50,7 @@ describe('문의/건의 새 글 Slack 알림', () => {
     expect(message.text).toBe('[개발계] 문의/건의 새 글');
     expect(blockTexts(message)).toEqual([
       { type: 'plain_text', text: '[개발계] 문의/건의 새 글', emoji: false },
-      { type: 'plain_text', text: '작성자: 김하나\n제목: 로그인이 안 돼요', emoji: false },
+      { type: 'plain_text', text: '작성자: 익명\n제목: 로그인이 안 돼요', emoji: false },
       { type: 'plain_text', text: '첫 줄\n둘째 줄', emoji: false },
       { type: 'mrkdwn', text: `<${APP_URL}/board/${post.id}|글 보러 가기>` },
     ]);
@@ -70,7 +70,7 @@ describe('문의/건의 새 글 Slack 알림', () => {
     const message = slack.sent[0]!;
     expect(message.text).toBe('[운영] 문의/건의 새 글');
     const [, meta, content, link] = message.blocks;
-    expect(meta?.text).toEqual({ type: 'plain_text', text: '작성자: 김하나\n제목: <!channel> *굵게* <https://evil.example|여기>', emoji: false });
+    expect(meta?.text).toEqual({ type: 'plain_text', text: '작성자: 익명\n제목: <!channel> *굵게* <https://evil.example|여기>', emoji: false });
     expect(content?.text).toEqual({ type: 'plain_text', text: '<!here> 확인 & 링크', emoji: false });
     // mrkdwn 블록은 우리가 만든 글 링크 하나뿐이다
     expect(message.blocks.filter((block) => block.text.type === 'mrkdwn')).toEqual([link]);

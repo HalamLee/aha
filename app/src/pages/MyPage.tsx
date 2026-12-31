@@ -42,7 +42,7 @@ export default function MyPage({ path }: { path: string }) {
   const myComments = db.comments.filter((c) => c.authorId === me.id && !c.deletedAt).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
   const unscrap = (type: 'post' | 'job' | 'news', id: string) => {
-    act.setScrap(type, id, false).then(() => track('scrap_remove', { target_type: type, target_id: id, source: 'my_page' }), () => {})
+    act.setScrap(type, id, false).then(() => track('scrap_remove', { target_type: type, target_id: id, post_category: type === 'post' ? db.posts.find((p) => p.id === id)?.category : undefined, source: 'my_page' }), () => {})
     ui.toast('스크랩을 해제했어요')
   }
   const tabLink = (t: Tab, label: string, extra: ReactNode) => (
@@ -131,7 +131,8 @@ export default function MyPage({ path }: { path: string }) {
             </ul>
           ) : <Empty icon="news" title="아직 스크랩한 소식이 없어요" desc="소식 상세에서 스크랩을 눌러 보세요." action={<a className="btn btn-primary" href="/news">소식 보기</a>} />)}
           {tab === 'mine' && (myPosts.length + myComments.length ? (
-            <ul className="scrap-list">
+            // 내가 쓴 익명 글이 화면 녹화(Clarity)에 남지 않게 가려요(AHA-76)
+            <ul className="scrap-list" data-clarity-mask="true">
               {myPosts.map((p) => (
                 <li key={p.id}><CatTag c={p.category} /><div className="t"><a href={`/board/${p.id}`}>{p.title}</a><span>글 · {listDate(p.createdAt)}</span></div></li>
               ))}

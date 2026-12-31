@@ -485,6 +485,7 @@ a.info-card:hover { text-decoration: none; border-color: var(--lime-500); box-sh
 .dialog.member-dlg { width: min(440px, 100%); padding: 0; text-align: left; max-height: 88vh; overflow-y: auto; }
 .dialog.member-dlg .member-card { border: 0; }
 .dialog.member-dlg .dlg-close { z-index: 1; }
+.tag-anon { background: var(--gray-100); color: var(--gray-700); }
 .tag-ask { background: var(--warn-50); color: var(--warn-700); }
 
 /* ── 공지 태그, 관리자 아바타(관리자 모드로 쓴 글·댓글) ── */
