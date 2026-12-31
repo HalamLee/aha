@@ -5,6 +5,7 @@
 //   하나라도 아니면 아무 일도 하지 않아요. gtag.js도 Amplitude SDK도 불러오지 않아요(데모·미리보기 배포).
 // - 개인정보: 아래 허용 목록에 없는 속성 이름은 버려요. 값은 코드 값만(길이 자름, 이메일 모양 글자는 버림).
 // - 사용자 ID는 내부 회원 ID만. 이름·이메일·구글 ID는 어디로도 보내지 않아요.
+import { isAnonCategory } from './anon'
 import { match } from './router'
 import type { LiveProfile, LiveStudentProfile, Me } from '../live/contract'
 
@@ -98,7 +99,12 @@ function sanitize(props: Props | undefined, allowed: ReadonlySet<string>, max: n
 }
 
 /** 테스트와 호출하는 쪽 점검용: 허용 목록만 남긴 이벤트 속성 */
-export const cleanEventProps = (p?: Props) => sanitize(p, EVENT_PROPS, EVENT_VALUE_MAX)
+export function cleanEventProps(p?: Props) {
+  const out = sanitize(p, EVENT_PROPS, EVENT_VALUE_MAX)
+  // 익명·문의/건의는 글 번호를 보내지 않아요. 회원 ID별 이벤트와 합치면 작성자가 드러나요(AHA-76)
+  if (isAnonCategory(out.post_category)) { delete out.post_id; delete out.target_id }
+  return out
+}
 export const cleanUserProps = (p?: Props) => sanitize(p, USER_PROPS, USER_VALUE_MAX)
 
 // ── 주소 → 화면 ID (IA 3절) ──────────────────────────────
@@ -158,6 +164,7 @@ let userState: UserState = 'guest'
 let screenId: string | undefined
 let prevScreenId: string | undefined
 let lastHref: string | undefined
+let lastRaw: string | undefined
 let hintValue: { v: string; at: number } | undefined
 let ga4UserPropKeys: string[] = []
 
@@ -294,7 +301,7 @@ function dwellStop() {
 /** 상세 화면이면 어떤 글·공고·소식인지(내부 번호만) */
 function contentOfScreen(path: string, id: string | undefined): Props {
   const seg = path.split('?')[0]!.split('/')[2]
-  if (id === 'SCR-BOARD-02') return { content_type: 'post', content_id: seg }
+  if (id === 'SCR-BOARD-02') return { content_type: 'post' }
   if (id === 'SCR-JOB-02') return { content_type: 'job', content_id: seg }
   if (id === 'SCR-NEWS-02') return { content_type: 'news', content_id: seg }
   return {}
@@ -348,13 +355,20 @@ function withoutSearch(href: string): string {
   return rest ? `${href.slice(0, at)}?${rest}` : href.slice(0, at)
 }
 
+/** 게시글 주소의 글 번호(와 댓글 위치)를 지워요. 익명 글을 누가 썼는지 주소로 이어지지 않게, 어느 글인지는 구분하지 않아요 */
+const withoutPostId = (href: string): string =>
+  href.replace(/(\/|%2F)board(\/|%2F)(?!new\b)[^/?&#%]+/gi, '$1board$2:id').replace(/^(\/board\/:id)\?.*$/, '$1')
+
 /** 화면(주소)이 바뀔 때 page_view 1번. 같은 주소로 연달아 부르면 한 번만 세요 */
 export function pageView(href: string, title?: string): void {
   if (!analyticsEnabled()) return
-  const path = withoutSearch(href)
+  const raw = withoutSearch(href)
+  const path = withoutPostId(raw)
   // gtag.js가 스스로 붙이는 주소(page_location)에도 검색어가 남지 않게 덮어써요
   if (start()) gtag('set', { page_location: `${window.location.origin}${path}` })
-  if (path === lastHref) return
+  // 같은 화면인지는 가리기 전 주소로 봐요(다른 글로 옮기면 다시 세요)
+  if (raw === lastRaw) return
+  lastRaw = raw
   flushDwell() // 떠나는 화면의 머문 시간(아직 screenId·lastHref가 이전 화면이에요)
   lastHref = path
   prevScreenId = screenId

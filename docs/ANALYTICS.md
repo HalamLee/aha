@@ -90,6 +90,9 @@
 | `search` | 검색을 실행할 때(입력이 0.8초 멈춘 뒤, 두 글자 이상, 같은 검색어는 1번) | `search_target`: `board` / `job`(채용 목록 검색). 수강생 검색은 화면이 없어 제외했어요, `term_length`, `result_count`. **검색어는 보내지 않아요** | — | P1 |
 
 - `post_id`는 DB의 글 번호예요. 글 제목은 보내지 않고, 필요하면 DB에서 번호로 찾아요.
+- **익명·문의/건의(AHA-76):** `post_category` = `anon` / `ask`인 이벤트에는 `post_id`·`target_id`를 보내지 않아요. 댓글 수정·삭제와 글 스크랩에도 `post_category`를 함께 보내요. `board_category_select`에는 `anon` 값이 더해져요.
+- 게시글 상세·수정의 `page_path`는 모든 글에서 `/board/:id`이고, `screen_dwell`의 게시글 `content_id`는 보내지 않아요.
+- 한계: Clarity는 화면을 녹화하고 내부 회원 ID로 구분해요. 익명 화면의 글자는 `data-clarity-mask`로 가리지만 녹화에 주소(글 ID)는 남을 수 있어요.
 - **북극성 "주간 교류 수강생 수"** = 한 주에 `comment_create`(`is_on_own_post` = false) 또는 `like_add`(`is_own_content` = false)를 1번 이상 한 수강생(`is_admin` = `false`) 수.
 
 ### 4.4 스크랩·채용·소식·홈

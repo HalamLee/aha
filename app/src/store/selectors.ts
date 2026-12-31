@@ -48,9 +48,17 @@ export const authorLabel = (db: Db, authorId: string) => {
   const u = authorOf(db, authorId)
   return u ? displayName(u) : authorId ? UNKNOWN_NAME : displayName(undefined)
 }
-/** 글·댓글 작성자 이름: 관리자 모드로 썼으면 "관리자", 아니면 쓴 사람 이름 */
-export const authorName = (db: Db, item: { authorId: string; asAdmin?: boolean }) =>
-  item.asAdmin ? ADMIN_NAME : authorLabel(db, item.authorId)
+/** 익명 글·댓글에 보이는 이름(AHA-76) */
+export const ANON_NAME = '익명'
+/** 익명으로 보여야 하면 그 이름("익명" 또는 "익1"), 아니면 undefined. 댓글은 anonNo, 글은 anonymous로 정해요 */
+export const anonName = (item: { anonymous?: boolean; anonNo?: number; asAdmin?: boolean }): string | undefined => {
+  if (item.asAdmin) return undefined
+  if (item.anonNo !== undefined) return item.anonNo > 0 ? `익${item.anonNo}` : ANON_NAME
+  return item.anonymous ? ANON_NAME : undefined
+}
+/** 글·댓글 작성자 이름: 관리자 모드로 썼으면 "관리자", 익명이면 "익명"·"익n", 아니면 쓴 사람 이름 */
+export const authorName = (db: Db, item: { authorId: string; asAdmin?: boolean; anonymous?: boolean; anonNo?: number }) =>
+  item.asAdmin ? ADMIN_NAME : anonName(item) ?? authorLabel(db, item.authorId)
 /** 수정 권한: 내 이름으로 쓴 글은 쓴 사람만, 관리자 모드로 쓴 글·댓글은 관리자 누구나 */
 export const canEdit = (me: User | undefined, item: { authorId: string; asAdmin?: boolean }) =>
   !!me && (item.asAdmin ? me.isAdmin : me.id === item.authorId)

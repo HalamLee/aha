@@ -185,7 +185,7 @@ describe('속성 허용 목록', () => {
     const a = await load({ VITE_APP_ENV: 'production' })
     a.pageView('/board/p14?x=1', '게시글 | 아하')
     await a.analyticsReady()
-    expect(amp.track).toHaveBeenCalledWith('page_view', { screen_id: 'SCR-BOARD-02', user_state: 'guest', app_env: 'production', page_path: '/board/p14?x=1', page_title: '게시글 | 아하' })
+    expect(amp.track).toHaveBeenCalledWith('page_view', { screen_id: 'SCR-BOARD-02', user_state: 'guest', app_env: 'production', page_path: '/board/:id', page_title: '게시글 | 아하' })
   })
 })
 
@@ -338,7 +338,7 @@ describe('화면별 머문 시간(screen_dwell)', () => {
     vi.setSystemTime(Date.now() + 1_000)
     a.pageView('/')
     await a.analyticsReady()
-    expect(dwell().map(d => [d.content_type, d.content_id, d.duration_sec])).toEqual([['job', 'j7', 3], ['news', 'n3', 2], ['post', 'p14', 1]])
+    expect(dwell().map(d => [d.content_type, d.content_id, d.duration_sec])).toEqual([['job', 'j7', 3], ['news', 'n3', 2], ['post', undefined, 1]])
   })
 
   it('탭이 숨겨진 시간은 빼고, 숨겨질 때 그때까지를 보내요', async () => {
@@ -422,5 +422,17 @@ describe('Clarity(화면 녹화·히트맵)', () => {
     const a = await load({ VITE_CLARITY_ID: 'abc123xyz9' })
     a.identify({ id: 'member-0001', role: 'MEMBER', type: 'STUDENT', hasProfile: true })
     expect(clarityCalls()).toEqual([['identify', 'member-0001']])
+  })
+})
+
+describe('익명 게시판(AHA-76)', () => {
+  it.each(['anon', 'ask'])('%s 글 이벤트에는 글 번호를 보내지 않아요', async (post_category) => {
+    const { cleanEventProps } = await import('./analytics')
+    expect(cleanEventProps({ post_id: 'p1', target_id: 'p1', post_category })).toEqual({ post_category })
+  })
+
+  it('다른 카테고리의 글 번호는 그대로 보내요', async () => {
+    const { cleanEventProps } = await import('./analytics')
+    expect(cleanEventProps({ post_id: 'p1', post_category: 'free' })).toEqual({ post_id: 'p1', post_category: 'free' })
   })
 })

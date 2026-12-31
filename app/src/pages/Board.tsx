@@ -15,7 +15,7 @@ import { boardList } from '../store/selectors'
 // SCR-BOARD-01 게시판 목록 (BOARD-01·02, P1: 11 검색 · 12 공지 고정)
 
 const PER_PAGE = 20
-const CATS = ['notice', 'free', 'meetup', 'info', 'promo', 'ask'] as const
+const CATS = ['notice', 'free', 'meetup', 'info', 'promo', 'anon', 'ask'] as const
 const EMPTY_DESC: Record<string, string> = {
   all: '첫 글을 남겨 볼까요?',
   notice: '아직 올라온 공지가 없어요.',
@@ -23,6 +23,7 @@ const EMPTY_DESC: Record<string, string> = {
   meetup: '점심, 스터디, 주말 만남… 같이 하고 싶은 걸 먼저 제안해 보세요.',
   info: '질문이나 유용한 자료를 먼저 나눠 보세요.',
   promo: '만든 프로젝트나 행사를 먼저 알려 보세요.',
+  anon: '이름 없이 편하게 첫 이야기를 남겨 보세요.',
   ask: '불편한 점이나 바라는 기능을 관리자에게 알려 주세요.',
 }
 

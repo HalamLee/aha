@@ -41,13 +41,15 @@ export const GENDER_NAME = { f: '여성', m: '남성' } as const
 export const USER_TYPE_NAME = { MANAGER: '매니저', INSTRUCTOR: '강사', STUDENT: '수강생' } as const
 export const USER_TYPE_TAG = { MANAGER: 'tag-meet', INSTRUCTOR: 'tag-info', STUDENT: 'tag-free' } as const
 
-export const CATEGORY_NAME = { free: '자유', meetup: '모임', info: '정보', promo: '홍보', ask: '문의/건의', notice: '공지' } as const
-export const CATEGORY_TAG = { free: 'tag-free', meetup: 'tag-meet', info: 'tag-info', promo: 'tag-promo', ask: 'tag-ask', notice: 'tag-notice' } as const
+export const CATEGORY_NAME = { free: '자유', meetup: '모임', info: '정보', promo: '홍보', anon: '익명', ask: '문의/건의', notice: '공지' } as const
+export const CATEGORY_TAG = { free: 'tag-free', meetup: 'tag-meet', info: 'tag-info', promo: 'tag-promo', anon: 'tag-anon', ask: 'tag-ask', notice: 'tag-notice' } as const
+export const ANON_NOTICE = '작성자는 익명으로 표시돼요. 비방이나 개인정보가 담긴 글은 삭제될 수 있어요.'
 export const CATEGORY_HELP = {
   free: '편하게 나누는 이야기, 포트폴리오 피드백 요청',
   meetup: '같이 밥, 스터디, 오프라인 만남 제안',
   info: '질문, 유용한 자료·도구·취업 정보',
   promo: '내가 만든 프로젝트, 스터디·행사 알리기',
+  anon: '이름 없이 편하게 나누는 이야기',
   ask: '관리자에게 묻고 싶은 것, 불편한 점, 바라는 기능',
   notice: '관리자가 알리는 공지',
 } as const

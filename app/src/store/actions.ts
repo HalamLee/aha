@@ -1,3 +1,4 @@
+import { isAnonCategory } from '../lib/anon'
 import type { Category, Comment, Db, Job, JobLink, News, Post, Profile, Role, Scrap, ScrapSaved, UserType } from '../mock'
 import { nowIso } from '../lib/time'
 import { urlKey } from '../../server/urlKey'
@@ -66,7 +67,7 @@ type PostInput = { category: Category; title: string; body: string; pinned?: boo
 /** 고정은 공지(관리자 모드 글)만 할 수 있어요 */
 export function createPost(db: Db, authorId: string, input: PostInput, id: string, asAdmin = false): Db {
   const { pinned, ...rest } = input
-  const post: Post = { id, authorId, ...rest, views: 0, viewedBy: [], createdAt: nowIso(), ...(asAdmin ? { asAdmin: true } : {}), ...(asAdmin && pinned ? { pinned: true } : {}) }
+  const post: Post = { id, authorId, ...rest, ...(isAnonCategory(rest.category) ? { anonymous: true } : {}), views: 0, viewedBy: [], createdAt: nowIso(), ...(asAdmin ? { asAdmin: true } : {}), ...(asAdmin && pinned ? { pinned: true } : {}) }
   return { ...db, posts: [...db.posts, post] }
 }
 
@@ -74,7 +75,9 @@ export const updatePost = (db: Db, id: string, input: PostInput): Db =>
   ({ ...db, posts: mapById(db.posts, id, (p) => {
     const { pinned, ...input2 } = input
     // 공지는 다른 카테고리로, 일반 글은 공지로 바꿀 수 없어요(2.6절 변경 상자 10번 ⑧)
-    const rest = (input2.category === 'notice') !== (p.category === 'notice') ? { ...input2, category: p.category } : input2
+    // 익명·문의/건의는 다른 카테고리와 서로 바꿀 수 없어요(익명이 풀리거나 생기지 않게)
+    const locked = (input2.category === 'notice') !== (p.category === 'notice') || isAnonCategory(input2.category) || isAnonCategory(p.category)
+    const rest = locked ? { ...input2, category: p.category } : input2
     const keep = pinned === undefined || !p.asAdmin ? p.pinned : pinned // 관리자 모드 글만 고정을 바꿀 수 있어요
     const { pinned: _old, ...base } = p
     return { ...base, ...rest, ...(keep ? { pinned: true } : {}), updatedAt: nowIso() }
@@ -95,7 +98,14 @@ export const viewPost = (db: Db, id: string, userId: string): Db =>
   ({ ...db, posts: mapById(db.posts, id, (p) => (p.authorId === userId || p.viewedBy.includes(userId) ? p : { ...p, views: p.views + 1, viewedBy: [...p.viewedBy, userId] })) })
 
 export function addComment(db: Db, postId: string, authorId: string, body: string, parentId?: string, asAdmin = false): Db {
-  const c: Comment = { id: uid('c'), postId, authorId, body, createdAt: nowIso(), ...(parentId ? { parentId } : {}), ...(asAdmin ? { asAdmin: true } : {}) }
+  const post = db.posts.find((p) => p.id === postId)
+  let anonNo: number | undefined
+  if (post?.anonymous && !asAdmin) {
+    const onPost = db.comments.filter((x) => x.postId === postId)
+    anonNo = !post.asAdmin && post.authorId === authorId ? 0
+      : onPost.find((x) => x.authorId === authorId && !!x.anonNo)?.anonNo ?? Math.max(0, ...onPost.map((x) => x.anonNo ?? 0)) + 1
+  }
+  const c: Comment = { id: uid('c'), postId, authorId, body, ...(anonNo !== undefined ? { anonNo } : {}), createdAt: nowIso(), ...(parentId ? { parentId } : {}), ...(asAdmin ? { asAdmin: true } : {}) }
   return { ...db, comments: [...db.comments, c] }
 }
 

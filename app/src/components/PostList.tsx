@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react'
 import type { Post } from '../mock'
 import { listDate, stampTime } from '../lib/time'
 import { useStore } from '../store/AppStore'
-import { ADMIN_NAME, authorLabel, authorOf, commentCount, heartsOf, postNumbers } from '../store/selectors'
+import { ADMIN_NAME, anonName, authorLabel, authorOf, commentCount, heartsOf, postNumbers } from '../store/selectors'
 import { Avatar, CatTag } from './bits'
 import { AdminAvatar } from './Byline'
 import { Icon } from './Icon'
@@ -36,6 +36,8 @@ export function PostList({ posts, compact: compactProp }: { posts: Post[]; compa
             <span className="row-meta">
               {p.asAdmin
                 ? <span className="author"><AdminAvatar size="xs" /><b className="admin-name">{ADMIN_NAME}</b></span>
+                : p.anonymous
+                ? <span className="author"><Avatar size="xs" /><span>{anonName(p)}</span></span>
                 : guest
                 ? <span className="author hidden"><Icon name="user" size="sm" /><span>수강생</span></span>
                 : <span className="author"><Avatar user={author} size="xs" /><span>{authorLabel(db, p.authorId)}</span></span>}

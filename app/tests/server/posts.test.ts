@@ -183,11 +183,11 @@ describe('수정과 삭제 권한', () => {
     const other = await world.join('other@example.com');
     const made = await postOf(await post(author.cookie, draft()));
     const edit = (cookie: string) =>
-      world.call(`/api/posts/${made.id}`, { method: 'PUT', cookie, body: { category: 'ask', title: '고친 제목이에요', body: '<p>고친 본문</p>' } });
+      world.call(`/api/posts/${made.id}`, { method: 'PUT', cookie, body: { category: 'info', title: '고친 제목이에요', body: '<p>고친 본문</p>' } });
 
     expect(await errorOf(await edit(other.cookie))).toBe('forbidden');
     const edited = await postOf(await edit(author.cookie));
-    expect(edited).toMatchObject({ category: 'ask', title: '고친 제목이에요', body: '<p>고친 본문</p>' });
+    expect(edited).toMatchObject({ category: 'info', title: '고친 제목이에요', body: '<p>고친 본문</p>' });
     expect(edited.updatedAt).toBeTruthy();
   });
 

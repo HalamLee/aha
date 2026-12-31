@@ -4,6 +4,7 @@
  * - 비로그인: 글은 본문·작성자 없음, 댓글은 댓글 수 계산용 껍데기(id·postId·parentId·createdAt·deletedAt)만, 스크랩 없음
  * - 로그인: 본문·댓글 전부. 스크랩은 프로필을 등록한 사람의 것만
  * - 관리자 모드(as_admin) 글·댓글의 authorId는 쓴 사람 본인에게만 채우고 나머지는 null
+ * - 익명 글(anonymous)과 그 댓글의 authorId도 본인에게만. 댓글은 번호(anonNo)만 보내요
  * - 지운 글·댓글은 deletedAt만 남기고 제목·본문은 내보내지 않는다. 지운 글의 댓글은 보내지 않는다.
  */
 import type {
@@ -31,6 +32,7 @@ interface PostRow {
   id: string;
   author_id: string | null;
   as_admin: boolean;
+  anonymous: boolean;
   category: Category;
   title: string;
   body: string;
@@ -49,6 +51,7 @@ interface CommentRow {
   parent_id: string | null;
   author_id: string | null;
   as_admin: boolean;
+  anon_no: number | null;
   body: string;
   created_at: Date;
   updated_at: Date | null;
@@ -58,18 +61,19 @@ interface CommentRow {
 
 const iso = (date: Date): string => date.toISOString();
 
-/** 글쓴이를 알려 줄지. 비로그인과 탈퇴한 사람은 null, 관리자 모드로 쓴 것은 쓴 사람 본인에게만 */
-function authorOf(authorId: string | null, asAdmin: boolean, seer: Seer): string | null {
+/** 글쓴이를 알려 줄지. 비로그인과 탈퇴한 사람은 null, 관리자 모드·익명으로 쓴 것은 쓴 사람 본인에게만 */
+function authorOf(authorId: string | null, hidden: boolean, seer: Seer): string | null {
   if (authorId === null || seer === null) return null;
-  return asAdmin && seer.id !== authorId ? null : authorId;
+  return hidden && seer.id !== authorId ? null : authorId;
 }
 
 function toPost(row: PostRow, seer: Seer): LivePost {
   const deleted = row.deleted_at !== null;
   return {
     id: row.id,
-    authorId: authorOf(row.author_id, row.as_admin, seer),
+    authorId: authorOf(row.author_id, row.as_admin || row.anonymous, seer),
     asAdmin: row.as_admin,
+    ...(row.anonymous ? { anonymous: true } : {}),
     category: row.category,
     title: deleted ? '' : row.title,
     ...(seer !== null && !deleted ? { body: row.body } : {}),
@@ -94,8 +98,9 @@ function toComment(row: CommentRow, seer: Seer): LiveComment {
   if (seer === null) return shell;
   return {
     ...shell,
-    authorId: authorOf(row.author_id, row.as_admin, seer),
+    authorId: authorOf(row.author_id, row.as_admin || row.anon_no !== null, seer),
     asAdmin: row.as_admin,
+    ...(row.anon_no !== null ? { anonNo: row.anon_no } : {}),
     ...(row.deleted_at ? {} : { body: row.body }),
     ...(row.updated_at ? { updatedAt: iso(row.updated_at) } : {}),
     ...(row.deleted_at && row.deleted_by ? { deletedBy: row.deleted_by } : {}),
@@ -103,7 +108,7 @@ function toComment(row: CommentRow, seer: Seer): LiveComment {
 }
 
 const POST_SQL = `
-  select p.id, p.author_id, p.as_admin, p.category, p.title, p.body, p.pinned,
+  select p.id, p.author_id, p.as_admin, p.anonymous, p.category, p.title, p.body, p.pinned,
          p.created_at, p.updated_at, p.deleted_at, p.deleted_by,
          (select count(*)::int from post_view v where v.post_id = p.id) as views,
          exists (select 1 from post_view v where v.post_id = p.id and v.user_id = $1::text) as viewed
@@ -112,7 +117,7 @@ const POST_SQL = `
   order by p.created_at desc, p.id`;
 
 const COMMENT_SQL = `
-  select c.id, c.post_id, c.parent_id, c.author_id, c.as_admin, c.body,
+  select c.id, c.post_id, c.parent_id, c.author_id, c.as_admin, c.anon_no, c.body,
          c.created_at, c.updated_at, c.deleted_at, c.deleted_by
   from comment c join post p on p.id = c.post_id
   where ($1::uuid is null and p.deleted_at is null) or c.id = $1::uuid
